@@ -6,6 +6,8 @@ import {
   fetchWarehouses,
   toAppError,
 } from '../lib/api';
+import { fetchCompanyTotals, type CompanyTotals } from '../lib/reports';
+import { formatMoney } from '../constants';
 import { Card, EmptyState, ErrorBox, Spinner } from '../components/ui';
 import { Icon } from '../components/Icon';
 import type { FactoryRow, Warehouse, WarehouseLocation } from '../types';
@@ -16,6 +18,7 @@ export function DatabaseOverviewScreen() {
   const [locations, setLocations] = useState<Record<string, WarehouseLocation[]>>({});
   const [openWarehouse, setOpenWarehouse] = useState<string | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [totals, setTotals] = useState<CompanyTotals | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +29,7 @@ export function DatabaseOverviewScreen() {
       const facs = await fetchFactories();
       setFactories(facs);
       setWarehouses(await fetchWarehouses());
+      setTotals(await fetchCompanyTotals());
     } catch (err) {
       setError(toAppError(err, 'Could not load the database overview.').friendly);
     } finally {
@@ -76,41 +80,42 @@ export function DatabaseOverviewScreen() {
             <span>Locations (loaded)</span>
           </div>
           <div className="overview-cell">
-            <strong>0</strong>
-            <span>Products · Phase 3</span>
+            <strong>{totals?.products ?? '—'}</strong>
+            <span>Products</span>
           </div>
           <div className="overview-cell">
-            <strong>0</strong>
-            <span>Raw Materials · Phase 3</span>
+            <strong>{totals?.rawMaterials ?? '—'}</strong>
+            <span>Raw Materials</span>
           </div>
           <div className="overview-cell">
-            <strong>—</strong>
-            <span>Inventory Value · Phase 4</span>
+            <strong>{totals ? formatMoney(totals.inventoryValue) : '—'}</strong>
+            <span>Inventory Value</span>
           </div>
           <div className="overview-cell">
-            <strong>0</strong>
-            <span>Customers · Phase 7</span>
+            <strong>{totals?.customers ?? '—'}</strong>
+            <span>Customers</span>
           </div>
           <div className="overview-cell">
-            <strong>0</strong>
-            <span>Suppliers · Phase 5</span>
+            <strong>{totals?.suppliers ?? '—'}</strong>
+            <span>Suppliers</span>
           </div>
           <div className="overview-cell">
-            <strong>0</strong>
-            <span>Sales · Phase 7</span>
+            <strong>{totals?.sales ?? '—'}</strong>
+            <span>Sales</span>
           </div>
           <div className="overview-cell">
-            <strong>0</strong>
-            <span>Production Batches · Phase 6</span>
+            <strong>{totals?.productionBatches ?? '—'}</strong>
+            <span>Production Batches</span>
           </div>
-          <div className="overview-cell danger">
-            <strong>—</strong>
-            <span>Outstanding Balances · Phase 7</span>
+          <div className={`overview-cell${(totals?.outstanding ?? 0) > 0 ? ' danger' : ''}`}>
+            <strong>{totals ? formatMoney(totals.outstanding) : '—'}</strong>
+            <span>Outstanding Balances</span>
           </div>
         </div>
         <p className="card-note">
-          Counts show real records only. Zero means the module has not recorded data yet;
-          a dash means the module is delivered in a later phase.
+          Counts show real records visible to your access scope. Sales exclude draft/cancelled/reversed
+          orders; production batches exclude cancelled ones; outstanding balances combine open customer
+          and supplier balances.
         </p>
       </Card>
 

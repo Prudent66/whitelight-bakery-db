@@ -127,6 +127,67 @@ async function all(opts: {
   return (data ?? []) as unknown[];
 }
 
+// Company totals for the Database Overview screen — read-only counts over
+// the existing tables; RLS governs row visibility server-side.
+export type CompanyTotals = {
+  products: number;
+  rawMaterials: number;
+  inventoryValue: number;
+  customers: number;
+  suppliers: number;
+  sales: number;
+  productionBatches: number;
+  outstanding: number;
+};
+
+export async function fetchCompanyTotals(): Promise<CompanyTotals> {
+  const [items, inv, custCount, supCount, sales, batches, custOut, supOut] = await Promise.all([
+    (async () => {
+      const { data, error } = await supabase.from('items').select('item_type');
+      if (error) throw toAppError(error, 'Could not count items.');
+      return (data ?? []) as { item_type: string }[];
+    })(),
+    (async () => {
+      const { data, error } = await supabase.from('inventory_balances').select('quantity, avg_unit_cost');
+      if (error) throw toAppError(error, 'Could not compute inventory value.');
+      return (data ?? []) as { quantity: number; avg_unit_cost: number }[];
+    })(),
+    (async () => {
+      const { count, error } = await supabase.from('customers').select('id', { count: 'exact', head: true });
+      if (error) throw toAppError(error, 'Could not count customers.');
+      return count ?? 0;
+    })(),
+    (async () => {
+      const { count, error } = await supabase.from('suppliers').select('id', { count: 'exact', head: true });
+      if (error) throw toAppError(error, 'Could not count suppliers.');
+      return count ?? 0;
+    })(),
+    (async () => {
+      const { data, error } = await supabase.from('sales_orders').select('status');
+      if (error) throw toAppError(error, 'Could not count sales.');
+      return (data ?? []) as { status: string }[];
+    })(),
+    (async () => {
+      const { data, error } = await supabase.from('production_batches').select('status');
+      if (error) throw toAppError(error, 'Could not count production batches.');
+      return (data ?? []) as { status: string }[];
+    })(),
+    currentSalesOutstanding([]),
+    currentSupplierOutstanding([]),
+  ]);
+
+  return {
+    products: items.filter((i) => i.item_type === 'finished_product').length,
+    rawMaterials: items.filter((i) => i.item_type === 'raw_material').length,
+    inventoryValue: inv.reduce((s, b) => s + b.quantity * b.avg_unit_cost, 0),
+    customers: custCount,
+    suppliers: supCount,
+    sales: sales.filter((s) => !['draft', 'cancelled', 'reversed'].includes(s.status)).length,
+    productionBatches: batches.filter((b) => b.status !== 'cancelled').length,
+    outstanding: custOut + supOut,
+  };
+}
+
 // Current (all-time) outstanding per factory scope, computed from open sales.
 async function currentSalesOutstanding(factoryIds: string[]): Promise<number> {
   let q = supabase
