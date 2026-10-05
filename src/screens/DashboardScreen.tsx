@@ -84,14 +84,6 @@ function ScopeSelector() {
   );
 }
 
-function FutureNote({ phase, label }: { phase: string; label: string }) {
-  return (
-    <span className="future-note">
-      {label} available in Phase {phase}
-    </span>
-  );
-}
-
 export function DashboardScreen() {
   const { scope, factories, isOwner, navigate } = useApp();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -399,14 +391,22 @@ export function DashboardScreen() {
 
           <Card title="Business Metrics">
             <div className="future-grid">
+              <div className="future-row"><span>Live reports (sales, purchasing, inventory, production, expenses, accounting)</span><button className="btn btn-sm" onClick={() => navigate('/reports')}>Open Reports</button></div>
+              <div className="future-row"><span>Monthly management presentation</span><button className="btn btn-sm" onClick={() => navigate('/monthly')}>Open</button></div>
+              <div className="future-row"><span>Distributor performance ranking</span><button className="btn btn-sm" onClick={() => navigate('/distributors')}>Open</button></div>
+              <div className="future-row"><span>General Ledger &amp; Journals</span><button className="btn btn-sm" onClick={() => navigate('/general-ledger')}>Open</button></div>
+              <div className="future-row"><span>Trial Balance</span><button className="btn btn-sm" onClick={() => navigate('/trial-balance')}>Open</button></div>
+              <div className="future-row"><span>Profit &amp; Loss</span><button className="btn btn-sm" onClick={() => navigate('/profit-loss')}>Open</button></div>
+              <div className="future-row"><span>Balance Sheet</span><button className="btn btn-sm" onClick={() => navigate('/balance-sheet')}>Open</button></div>
+              <div className="future-row"><span>Accounts Receivable / Payable</span><button className="btn btn-sm" onClick={() => navigate('/accounts-receivable')}>Open</button></div>
               <div className="future-row">
-                <span>Advanced accounting (general ledger, P&amp;L, cash flow)</span>
-                <FutureNote phase="8" label="" />
+                <span>Cash-flow statement</span>
+                <span className="future-note">Not implemented</span>
               </div>
             </div>
             <p className="card-note">
-              These metrics will display live database figures as each module is delivered.
-              No sample or hard-coded numbers are shown.
+              Accounting statements run on the implemented Phase 8 journal engine. All links open live screens
+              computed from real database records; no sample or hard-coded numbers are shown.
             </p>
           </Card>
 

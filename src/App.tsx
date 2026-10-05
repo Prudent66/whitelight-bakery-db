@@ -54,6 +54,11 @@ import {
   NotificationsScreen,
 } from './screens/OperationsScreens';
 import {
+  ReportsScreen,
+  MonthlyPresentationScreen,
+  DistributorPerformanceScreen,
+} from './screens/ReportsScreens';
+import {
   AccountingDashboardScreen,
   ChartOfAccountsScreen,
   JournalsScreen,
@@ -204,6 +209,12 @@ function Router() {
       return <DistributorAwardsScreen />;
     case '/notifications':
       return <NotificationsScreen />;
+    case '/reports':
+      return <ReportsScreen />;
+    case '/monthly':
+      return <MonthlyPresentationScreen />;
+    case '/distributors':
+      return <DistributorPerformanceScreen />;
     case '/users':
       return <UsersRolesScreen />;
     case '/audit':
