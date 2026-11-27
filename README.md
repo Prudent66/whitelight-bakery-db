@@ -1,2 +1,2 @@
-# whitelight-bakery-db
+# whitelight-bakery
 Whitelight Bakery Multi Factory Database
