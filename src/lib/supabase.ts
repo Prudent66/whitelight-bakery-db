@@ -5,7 +5,7 @@ const isLocalHost =
   typeof window !== 'undefined' &&
   /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(window.location.hostname);
 
-// On Verdent preview/publish the same-origin BaaS proxy is used.
+// On preview/publish the same-origin BaaS proxy is used.
 // Local dev falls back to the public VITE_ configuration.
 const supabaseUrl = isLocalHost
   ? import.meta.env.VITE_SUPABASE_URL
