@@ -1,0 +1,152 @@
+package com.whitelight.bakery.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.SalesOrderItemInput
+import com.whitelight.bakery.state.BakeryAppState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Order creation validates stock; confirmation validates the credit limit. */
+@Composable
+fun SalesOrdersScreen(state: BakeryAppState) {
+    var showForm by remember { mutableStateOf(false) }
+    var customerId by remember { mutableStateOf<String?>(null) }
+    var itemId by remember { mutableStateOf<String?>(null) }
+    var quantityText by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    fun customerLabel(id: String?): String =
+        state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
+
+    fun itemLabel(id: String?): String =
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (state.canCreateSalesOrders) {
+            Button(onClick = { showForm = !showForm }) {
+                Text(if (showForm) "Hide order form" else "New sales order")
+            }
+        }
+        if (showForm && state.canCreateSalesOrders) {
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    PickerMenu(
+                        label = "Customer",
+                        options = state.customers.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = customerId,
+                        onSelect = { customerId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Item",
+                        options = state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = itemId,
+                        onSelect = { itemId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Unit price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    ErrorBanner(formError)
+                    Button(
+                        onClick = {
+                            val quantity = quantityText.toDoubleOrNull()
+                            val price = priceText.toDoubleOrNull()
+                            if (customerId == null || itemId == null || quantity == null || quantity <= 0 || price == null || price < 0) {
+                                formError = "Choose customer and item, then enter a positive quantity and non-negative price."
+                            } else {
+                                state.createSalesOrder(
+                                    customerId = customerId!!,
+                                    orderDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    notes = notes.takeIf { it.isNotBlank() },
+                                    items = listOf(SalesOrderItemInput(itemId!!, quantity, price)),
+                                ) { error ->
+                                    formError = error
+                                    if (error == null) {
+                                        showForm = false
+                                        quantityText = ""
+                                        priceText = ""
+                                        notes = ""
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Create order") }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        ErrorBanner(actionError)
+        Text("Sales orders (${state.salesOrders.size})", style = MaterialTheme.typography.titleMedium)
+        if (state.salesOrders.isEmpty()) {
+            EmptyState("No sales orders yet.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(state.salesOrders, key = { it.id }) { order ->
+                    val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("${order.soNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium)
+                            Text(customerLabel(order.customerId), style = MaterialTheme.typography.bodyMedium)
+                            lines.forEach { line ->
+                                Text(
+                                    text = "${itemLabel(line.itemId)}: ${line.quantityDelivered}/${line.quantityOrdered} @ ${money(line.unitPrice)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Row {
+                                if (state.canConfirmSalesOrders && order.status == "draft") {
+                                    Button(onClick = { state.confirmSalesOrder(order.id) { actionError = it } }) { Text("Confirm") }
+                                }
+                                if (state.canConfirmSalesOrders && order.status in setOf("draft", "confirmed")) {
+                                    TextButton(onClick = { state.cancelSalesOrder(order.id) { actionError = it } }) { Text("Cancel") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

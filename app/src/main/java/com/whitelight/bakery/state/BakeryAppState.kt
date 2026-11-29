@@ -7,14 +7,31 @@ import com.whitelight.bakery.BakeryAppContainer
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.BakeryException
 import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.Customer
+import com.whitelight.bakery.shared.CustomerBalance
+import com.whitelight.bakery.shared.Delivery
+import com.whitelight.bakery.shared.DeliveryLineInput
 import com.whitelight.bakery.shared.Employee
 import com.whitelight.bakery.shared.FactoryInfo
+import com.whitelight.bakery.shared.GoodsReceipt
 import com.whitelight.bakery.shared.InterFactoryTransfer
 import com.whitelight.bakery.shared.InventoryBalance
 import com.whitelight.bakery.shared.Item
 import com.whitelight.bakery.shared.PayrollItem
 import com.whitelight.bakery.shared.PayrollRun
+import com.whitelight.bakery.shared.PoItemInput
+import com.whitelight.bakery.shared.PurchaseOrder
+import com.whitelight.bakery.shared.PurchaseOrderItem
+import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.shared.SalesOrder
+import com.whitelight.bakery.shared.SalesOrderItem
+import com.whitelight.bakery.shared.SalesOrderItemInput
+import com.whitelight.bakery.shared.SalesPayment
 import com.whitelight.bakery.shared.StockLedgerEntry
+import com.whitelight.bakery.shared.Supplier
+import com.whitelight.bakery.shared.SupplierBalance
+import com.whitelight.bakery.shared.SupplierPayment
+import com.whitelight.bakery.shared.TopDistributor
 import com.whitelight.bakery.shared.WarehouseInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -48,6 +65,29 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.PRODUCTION_SUPERVISOR ||
         role == BakeryRole.STORE_KEEPER
     val canApproveTransfers: Boolean get() = role == BakeryRole.OWNER
+    val canUsePurchasing: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.STORE_KEEPER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+    val canCreatePurchaseOrders: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.STORE_KEEPER
+    val canApprovePurchaseOrders: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER
+    val canRecordSupplierPayments: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+    val canUseSales: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+    val canCreateSalesOrders: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER
+    val canConfirmSalesOrders: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER
+    val canRecordSalesPayments: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER
 
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
         private set
@@ -68,6 +108,32 @@ class BakeryAppState(private val scope: CoroutineScope) {
     var ledger by mutableStateOf<List<StockLedgerEntry>>(emptyList())
         private set
     var transfers by mutableStateOf<List<InterFactoryTransfer>>(emptyList())
+        private set
+    var suppliers by mutableStateOf<List<Supplier>>(emptyList())
+        private set
+    var purchaseOrders by mutableStateOf<List<PurchaseOrder>>(emptyList())
+        private set
+    var purchaseOrderItems by mutableStateOf<List<PurchaseOrderItem>>(emptyList())
+        private set
+    var goodsReceipts by mutableStateOf<List<GoodsReceipt>>(emptyList())
+        private set
+    var supplierPayments by mutableStateOf<List<SupplierPayment>>(emptyList())
+        private set
+    var supplierBalances by mutableStateOf<List<SupplierBalance>>(emptyList())
+        private set
+    var customers by mutableStateOf<List<Customer>>(emptyList())
+        private set
+    var salesOrders by mutableStateOf<List<SalesOrder>>(emptyList())
+        private set
+    var salesOrderItems by mutableStateOf<List<SalesOrderItem>>(emptyList())
+        private set
+    var salesPayments by mutableStateOf<List<SalesPayment>>(emptyList())
+        private set
+    var deliveries by mutableStateOf<List<Delivery>>(emptyList())
+        private set
+    var customerBalances by mutableStateOf<List<CustomerBalance>>(emptyList())
+        private set
+    var topDistributors by mutableStateOf<List<TopDistributor>>(emptyList())
         private set
 
     var selectedFactoryId by mutableStateOf<String?>(null)
@@ -123,6 +189,19 @@ class BakeryAppState(private val scope: CoroutineScope) {
             balances = emptyList()
             ledger = emptyList()
             transfers = emptyList()
+            suppliers = emptyList()
+            purchaseOrders = emptyList()
+            purchaseOrderItems = emptyList()
+            goodsReceipts = emptyList()
+            supplierPayments = emptyList()
+            supplierBalances = emptyList()
+            customers = emptyList()
+            salesOrders = emptyList()
+            salesOrderItems = emptyList()
+            salesPayments = emptyList()
+            deliveries = emptyList()
+            customerBalances = emptyList()
+            topDistributors = emptyList()
             selectedFactoryId = null
             message = null
             onComplete()
@@ -141,12 +220,32 @@ class BakeryAppState(private val scope: CoroutineScope) {
             attendance = repository.listAttendance(selectedFactoryId, attendanceDate)
             payrollRuns = repository.listPayrollRuns(selectedFactoryId, payrollMonth)
             payrollItems = repository.listPayrollItems(selectedFactoryId)
-            if (canUseStockTools) {
+            // Sales roles also need the item/warehouse catalogues for order and delivery forms.
+            if (canUseStockTools || canUseSales) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
+            }
+            if (canUseStockTools) {
                 balances = repository.listInventoryBalances(selectedFactoryId)
                 ledger = repository.listStockLedger(selectedFactoryId)
                 transfers = repository.listTransfers()
+            }
+            if (canUsePurchasing) {
+                suppliers = repository.listSuppliers(selectedFactoryId)
+                purchaseOrders = repository.listPurchaseOrders(selectedFactoryId)
+                purchaseOrderItems = repository.listPurchaseOrderItems(selectedFactoryId)
+                goodsReceipts = repository.listGoodsReceipts(selectedFactoryId)
+                supplierPayments = repository.listSupplierPayments(selectedFactoryId)
+                supplierBalances = repository.listSupplierBalances(selectedFactoryId)
+            }
+            if (canUseSales) {
+                customers = repository.listCustomers(selectedFactoryId)
+                salesOrders = repository.listSalesOrders(selectedFactoryId)
+                salesOrderItems = repository.listSalesOrderItems(selectedFactoryId)
+                salesPayments = repository.listSalesPayments(selectedFactoryId)
+                deliveries = repository.listDeliveries(selectedFactoryId)
+                customerBalances = repository.listCustomerBalances(selectedFactoryId)
+                topDistributors = repository.listTopDistributors(selectedFactoryId)
             }
             message = null
         } catch (e: BakeryException) {
@@ -235,6 +334,118 @@ class BakeryAppState(private val scope: CoroutineScope) {
         transferAction(onComplete) { repository.cancelTransfer(transferId) }
 
     private fun transferAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun createPurchaseOrder(
+        supplierId: String,
+        orderDate: String,
+        expectedDate: String?,
+        notes: String?,
+        items: List<PoItemInput>,
+        onComplete: (String?) -> Unit,
+    ) = purchasingAction(onComplete) {
+        repository.createPurchaseOrder(supplierId, orderDate, expectedDate, notes, items)
+    }
+
+    fun approvePurchaseOrder(purchaseOrderId: String, onComplete: (String?) -> Unit) =
+        purchasingAction(onComplete) { repository.approvePurchaseOrder(purchaseOrderId) }
+
+    fun cancelPurchaseOrder(purchaseOrderId: String, onComplete: (String?) -> Unit) =
+        purchasingAction(onComplete) { repository.cancelPurchaseOrder(purchaseOrderId) }
+
+    fun receiveGoods(
+        purchaseOrderId: String,
+        warehouseId: String,
+        receiptDate: String,
+        lines: List<ReceiptLineInput>,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = purchasingAction(onComplete) {
+        repository.receiveGoods(purchaseOrderId, warehouseId, receiptDate, lines, notes)
+    }
+
+    fun recordSupplierPayment(
+        supplierId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = purchasingAction(onComplete) {
+        repository.recordSupplierPayment(supplierId, paymentDate, amount, method, reference, notes)
+    }
+
+    private fun purchasingAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun createSalesOrder(
+        customerId: String,
+        orderDate: String,
+        notes: String?,
+        items: List<SalesOrderItemInput>,
+        onComplete: (String?) -> Unit,
+    ) = salesAction(onComplete) {
+        repository.createSalesOrder(customerId, orderDate, notes, items)
+    }
+
+    fun confirmSalesOrder(salesOrderId: String, onComplete: (String?) -> Unit) =
+        salesAction(onComplete) { repository.confirmSalesOrder(salesOrderId) }
+
+    fun cancelSalesOrder(salesOrderId: String, onComplete: (String?) -> Unit) =
+        salesAction(onComplete) { repository.cancelSalesOrder(salesOrderId) }
+
+    fun createDelivery(
+        salesOrderId: String,
+        warehouseId: String,
+        deliveryDate: String,
+        lines: List<DeliveryLineInput>,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = salesAction(onComplete) {
+        repository.createDelivery(salesOrderId, warehouseId, deliveryDate, lines, notes)
+    }
+
+    fun dispatchDelivery(deliveryId: String, driverName: String, onComplete: (String?) -> Unit) =
+        salesAction(onComplete) { repository.dispatchDelivery(deliveryId, driverName) }
+
+    fun completeDelivery(deliveryId: String, onComplete: (String?) -> Unit) =
+        salesAction(onComplete) { repository.completeDelivery(deliveryId) }
+
+    fun cancelDelivery(deliveryId: String, onComplete: (String?) -> Unit) =
+        salesAction(onComplete) { repository.cancelDelivery(deliveryId) }
+
+    fun recordSalesPayment(
+        customerId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = salesAction(onComplete) {
+        repository.recordSalesPayment(customerId, paymentDate, amount, method, reference, notes)
+    }
+
+    private fun salesAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         scope.launch {
             try {
                 action()

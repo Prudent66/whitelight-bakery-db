@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 @Composable
 fun DesktopOwnerScreen(state: DesktopAppState) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Overview", "Stock", "Ledger", "Transfers")
+    val tabs = listOf("Overview", "Stock", "Ledger", "Transfers", "Purchasing", "Sales")
 
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
@@ -33,6 +33,8 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
             1 -> DesktopStockScreen(state)
             2 -> DesktopLedgerScreen(state)
             3 -> DesktopTransferScreen(state)
+            4 -> DesktopPurchasingScreen(state)
+            5 -> DesktopSalesScreen(state)
         }
     }
 }

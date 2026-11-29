@@ -1,0 +1,174 @@
+package com.whitelight.bakery.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.state.BakeryAppState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Partial deliveries post stock via the Phase 3 ledger; over-receiving is rejected by SQL. */
+@Composable
+fun GoodsReceiptsScreen(state: BakeryAppState) {
+    var showForm by remember { mutableStateOf(false) }
+    var orderId by remember { mutableStateOf<String?>(null) }
+    var warehouseId by remember { mutableStateOf<String?>(null) }
+    var lineId by remember { mutableStateOf<String?>(null) }
+    var quantityText by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    fun supplierLabel(id: String): String =
+        state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
+
+    fun itemLabel(id: String): String =
+        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+
+    fun warehouseLabel(id: String): String =
+        state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
+
+    fun orderLabel(id: String): String =
+        state.purchaseOrders.firstOrNull { it.id == id }?.poNumber ?: id.take(8)
+
+    val receivableOrders = state.purchaseOrders.filter {
+        it.status == "approved" || it.status == "partially_received"
+    }
+    val openLines = state.purchaseOrderItems.filter {
+        it.purchaseOrderId == orderId && it.quantityReceived < it.quantityOrdered
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (state.canCreatePurchaseOrders) {
+            Button(onClick = { showForm = !showForm }) {
+                Text(if (showForm) "Hide receipt form" else "Post goods receipt")
+            }
+        }
+        if (showForm && state.canCreatePurchaseOrders) {
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    PickerMenu(
+                        label = "Purchase order",
+                        options = receivableOrders.map { it.id to "${it.poNumber} (${supplierLabel(it.supplierId)})" },
+                        selectedId = orderId,
+                        onSelect = { orderId = it; lineId = null },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Warehouse",
+                        options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
+                        selectedId = warehouseId,
+                        onSelect = { warehouseId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Order line",
+                        options = openLines.map { line ->
+                            line.id to "${itemLabel(line.itemId)} (${line.quantityOrdered - line.quantityReceived} left)"
+                        },
+                        selectedId = lineId,
+                        onSelect = { lineId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = quantityText,
+                        onValueChange = { quantityText = it },
+                        label = { Text("Quantity received") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ErrorBanner(formError)
+                    Button(
+                        onClick = {
+                            val quantity = quantityText.toDoubleOrNull()
+                            if (orderId == null || warehouseId == null || lineId == null ||
+                                quantity == null || quantity <= 0
+                            ) {
+                                formError = "Choose an order, warehouse and line, then enter a positive quantity."
+                            } else {
+                                state.receiveGoods(
+                                    purchaseOrderId = orderId!!,
+                                    warehouseId = warehouseId!!,
+                                    receiptDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    lines = listOf(ReceiptLineInput(lineId!!, quantity)),
+                                    notes = notes.takeIf { it.isNotBlank() },
+                                ) { error ->
+                                    formError = error
+                                    if (error == null) {
+                                        quantityText = ""
+                                        notes = ""
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Post receipt") }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text("Goods receipts (${state.goodsReceipts.size})", style = MaterialTheme.typography.titleMedium)
+        if (state.goodsReceipts.isEmpty()) {
+            EmptyState("No goods receipts posted yet.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(state.goodsReceipts, key = { it.id }) { receipt ->
+                    val line = state.purchaseOrderItems.firstOrNull { it.id == receipt.purchaseOrderItemId }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    ) {
+                        Row(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${receipt.receiptNumber}  |  ${receipt.receiptDate}", style = MaterialTheme.typography.titleMedium)
+                                Text("${orderLabel(receipt.purchaseOrderId)}  |  ${supplierLabel(receipt.supplierId)}", style = MaterialTheme.typography.bodyMedium)
+                                Text(itemLabel(line?.itemId ?: ""), style = MaterialTheme.typography.bodySmall)
+                                Text("Warehouse ${warehouseLabel(receipt.warehouseId)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Column {
+                                Text("${receipt.quantity}", style = MaterialTheme.typography.titleMedium)
+                                Text("@ ${money(receipt.unitCost)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,130 @@
+package com.whitelight.bakery.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.SalesOrderItemInput
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Order creation validates stock; confirmation validates the credit limit. */
+@Composable
+fun DesktopSalesOrdersScreen(state: DesktopAppState) {
+    var customerId by remember { mutableStateOf<String?>(null) }
+    var itemId by remember { mutableStateOf<String?>(null) }
+    var quantityText by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    fun customerLabel(id: String): String =
+        state.customers.firstOrNull { it.id == id }?.code ?: id.take(8)
+
+    fun itemLabel(id: String): String =
+        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+
+    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+        Text("Sales orders (${state.salesOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Spacer(Modifier.height(8.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        ) {
+            Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    DesktopPickerMenu("Customer", state.customers.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, customerId) { customerId = it }
+                    Spacer(Modifier.height(8.dp))
+                    DesktopPickerMenu("Item", state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, itemId) { itemId = it }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Unit price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        val quantity = quantityText.toDoubleOrNull()
+                        val price = priceText.toDoubleOrNull()
+                        if (customerId == null || itemId == null || quantity == null || quantity <= 0 || price == null || price < 0) {
+                            formError = "Choose customer and item, then enter a positive quantity and non-negative price."
+                        } else {
+                            state.createSalesOrder(
+                                customerId!!,
+                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                notes.takeIf { it.isNotBlank() },
+                                listOf(SalesOrderItemInput(itemId!!, quantity, price)),
+                            ) { error ->
+                                formError = error
+                                if (error == null) {
+                                    quantityText = ""
+                                    priceText = ""
+                                    notes = ""
+                                }
+                            }
+                        }
+                    }) { Text("Create order") }
+                }
+            }
+            if (formError != null) {
+                Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        if (actionError != null) {
+            Text(actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.salesOrders, key = { it.id }) { order ->
+                val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${order.soNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                            Text("Customer ${customerLabel(order.customerId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            lines.forEach { line ->
+                                Text("${itemLabel(line.itemId)}: ${line.quantityDelivered}/${line.quantityOrdered} @ ${money(line.unitPrice)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            }
+                        }
+                        if (order.status == "draft") {
+                            Button(onClick = { state.confirmSalesOrder(order.id) { actionError = it } }) { Text("Confirm") }
+                        }
+                        if (order.status in setOf("draft", "confirmed")) {
+                            TextButton(onClick = { state.cancelSalesOrder(order.id) { actionError = it } }) { Text("Cancel") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

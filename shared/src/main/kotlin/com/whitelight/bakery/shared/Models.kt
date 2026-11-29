@@ -147,6 +147,221 @@ data class InterFactoryTransfer(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+/** Mirrors public.suppliers (004). */
+@Serializable
+data class Supplier(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    val code: String,
+    val name: String,
+    @SerialName("contact_person") val contactPerson: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val address: String? = null,
+    @SerialName("payment_terms_days") val paymentTermsDays: Int = 0,
+    @SerialName("is_active") val isActive: Boolean = true,
+)
+
+/** Mirrors public.purchase_orders (004). */
+@Serializable
+data class PurchaseOrder(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("supplier_id") val supplierId: String,
+    @SerialName("po_number") val poNumber: String,
+    @SerialName("order_date") val orderDate: String,
+    @SerialName("expected_date") val expectedDate: String? = null,
+    val status: String = "draft",
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.purchase_order_items (004). */
+@Serializable
+data class PurchaseOrderItem(
+    val id: String,
+    @SerialName("purchase_order_id") val purchaseOrderId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("quantity_ordered") val quantityOrdered: Double = 0.0,
+    @SerialName("quantity_received") val quantityReceived: Double = 0.0,
+    @SerialName("unit_cost") val unitCost: Double = 0.0,
+)
+
+/** Mirrors public.goods_receipts (004); each row is one received line, append-only. */
+@Serializable
+data class GoodsReceipt(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("supplier_id") val supplierId: String,
+    @SerialName("purchase_order_id") val purchaseOrderId: String,
+    @SerialName("purchase_order_item_id") val purchaseOrderItemId: String,
+    @SerialName("receipt_number") val receiptNumber: String,
+    @SerialName("receipt_date") val receiptDate: String,
+    @SerialName("warehouse_id") val warehouseId: String,
+    val quantity: Double = 0.0,
+    @SerialName("unit_cost") val unitCost: Double = 0.0,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.supplier_payments (004). */
+@Serializable
+data class SupplierPayment(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("supplier_id") val supplierId: String,
+    @SerialName("payment_number") val paymentNumber: String,
+    @SerialName("payment_date") val paymentDate: String,
+    val amount: Double = 0.0,
+    val method: String = "bank_transfer",
+    val reference: String? = null,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Input line for public.create_purchase_order (jsonb item_id/quantity/unit_cost). */
+@Serializable
+data class PoItemInput(
+    @SerialName("item_id") val itemId: String,
+    val quantity: Double,
+    @SerialName("unit_cost") val unitCost: Double,
+)
+
+/** Input line for public.receive_goods (jsonb purchase_order_item_id/quantity). */
+@Serializable
+data class ReceiptLineInput(
+    @SerialName("purchase_order_item_id") val purchaseOrderItemId: String,
+    val quantity: Double,
+)
+
+/** Derived from public.supplier_balances(uuid); no stored paid flag. */
+@Serializable
+data class SupplierBalance(
+    @SerialName("supplier_id") val supplierId: String,
+    @SerialName("supplier_code") val supplierCode: String,
+    @SerialName("supplier_name") val supplierName: String,
+    @SerialName("received_total") val receivedTotal: Double = 0.0,
+    @SerialName("paid_total") val paidTotal: Double = 0.0,
+    val outstanding: Double = 0.0,
+)
+
+/** Mirrors public.customers (005): distributors are flagged and typed. */
+@Serializable
+data class Customer(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    val code: String,
+    val name: String,
+    @SerialName("customer_type") val customerType: String = "retailer",
+    @SerialName("is_distributor") val isDistributor: Boolean = false,
+    @SerialName("credit_limit") val creditLimit: Double = 0.0,
+    @SerialName("contact_person") val contactPerson: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val address: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+)
+
+/** Mirrors public.sales_orders (005). */
+@Serializable
+data class SalesOrder(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("customer_id") val customerId: String,
+    @SerialName("so_number") val soNumber: String,
+    @SerialName("order_date") val orderDate: String,
+    val status: String = "draft",
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.sales_order_items (005). */
+@Serializable
+data class SalesOrderItem(
+    val id: String,
+    @SerialName("sales_order_id") val salesOrderId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("quantity_ordered") val quantityOrdered: Double = 0.0,
+    @SerialName("quantity_delivered") val quantityDelivered: Double = 0.0,
+    @SerialName("unit_price") val unitPrice: Double = 0.0,
+)
+
+/** Mirrors public.sales_payments (005). */
+@Serializable
+data class SalesPayment(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("customer_id") val customerId: String,
+    @SerialName("payment_number") val paymentNumber: String,
+    @SerialName("payment_date") val paymentDate: String,
+    val amount: Double = 0.0,
+    val method: String = "cash",
+    val reference: String? = null,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.deliveries (005); driver assignment alone never means delivered. */
+@Serializable
+data class Delivery(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("sales_order_id") val salesOrderId: String,
+    @SerialName("customer_id") val customerId: String,
+    @SerialName("sales_order_item_id") val salesOrderItemId: String,
+    @SerialName("delivery_number") val deliveryNumber: String,
+    @SerialName("delivery_date") val deliveryDate: String,
+    @SerialName("warehouse_id") val warehouseId: String,
+    val quantity: Double = 0.0,
+    @SerialName("unit_cost") val unitCost: Double = 0.0,
+    @SerialName("unit_price") val unitPrice: Double = 0.0,
+    @SerialName("driver_name") val driverName: String? = null,
+    val status: String = "scheduled",
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Derived from public.customer_balances(uuid). */
+@Serializable
+data class CustomerBalance(
+    @SerialName("customer_id") val customerId: String,
+    @SerialName("customer_code") val customerCode: String,
+    @SerialName("customer_name") val customerName: String,
+    @SerialName("is_distributor") val isDistributor: Boolean = false,
+    @SerialName("delivered_total") val deliveredTotal: Double = 0.0,
+    @SerialName("paid_total") val paidTotal: Double = 0.0,
+    val outstanding: Double = 0.0,
+    @SerialName("credit_limit") val creditLimit: Double = 0.0,
+)
+
+/** Derived from public.top_distributor_sales(uuid, integer). */
+@Serializable
+data class TopDistributor(
+    @SerialName("customer_id") val customerId: String,
+    @SerialName("customer_code") val customerCode: String,
+    @SerialName("customer_name") val customerName: String,
+    @SerialName("delivered_value") val deliveredValue: Double = 0.0,
+    val paid: Double = 0.0,
+    val outstanding: Double = 0.0,
+)
+
+/** Input line for public.create_sales_order. */
+@Serializable
+data class SalesOrderItemInput(
+    @SerialName("item_id") val itemId: String,
+    val quantity: Double,
+    @SerialName("unit_price") val unitPrice: Double,
+)
+
+/** Input line for public.create_delivery. */
+@Serializable
+data class DeliveryLineInput(
+    @SerialName("sales_order_item_id") val salesOrderItemId: String,
+    val quantity: Double,
+)
+
 /** Local, in-memory auth state. Never persisted or bundled with secrets. */
 class AuthSession {
     var accessToken: String? = null
@@ -181,3 +396,47 @@ fun canUseStockTools(role: BakeryRole?): Boolean =
 
 /** Only the owner may move stock across factories. */
 fun canApproveTransfers(role: BakeryRole?): Boolean = role == BakeryRole.OWNER
+
+/** Roles with any purchasing visibility: read suppliers, POs, receipts and payments. */
+fun canUsePurchasing(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.STORE_KEEPER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+
+/** Who may create purchase orders and post goods receipts. */
+fun canCreatePurchaseOrders(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.STORE_KEEPER
+
+/** Who may approve/cancel purchase orders and maintain suppliers. */
+fun canApprovePurchaseOrders(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER || role == BakeryRole.FACTORY_MANAGER
+
+/** Supplier payments are recorded only by owner or accounts/payroll officer. */
+fun canRecordSupplierPayments(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER || role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+
+/** Roles with sales visibility. */
+fun canUseSales(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+
+/** Who may create sales orders and schedule/dispatch/complete deliveries. */
+fun canCreateSalesOrders(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER
+
+/** Who may confirm/cancel sales orders. */
+fun canConfirmSalesOrders(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER || role == BakeryRole.FACTORY_MANAGER
+
+/** Who may record customer payments. */
+fun canRecordSalesPayments(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER

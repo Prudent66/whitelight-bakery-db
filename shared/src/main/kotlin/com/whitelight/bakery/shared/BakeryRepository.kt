@@ -297,6 +297,202 @@ class BakeryRepository(
         StockMovementRequest(factoryId, warehouseId, itemId, movementType, quantityChange, unitCost, notes),
     )
 
+    // -----------------------------------------------------------------------
+    // Phase 4: suppliers, purchase orders, goods receipts, supplier payments
+    // -----------------------------------------------------------------------
+    suspend fun listSuppliers(factoryId: String?): List<Supplier> {
+        val filters = buildList {
+            add("select" to "id,factory_id,code,name,contact_person,phone,email,address,payment_terms_days,is_active")
+            add("order" to "code.asc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("suppliers", *filters.toTypedArray())
+    }
+
+    suspend fun listPurchaseOrders(factoryId: String?): List<PurchaseOrder> {
+        val filters = buildList {
+            add("select" to "id,factory_id,supplier_id,po_number,order_date,expected_date,status,notes,created_at")
+            add("order" to "order_date.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("purchase_orders", *filters.toTypedArray())
+    }
+
+    suspend fun listPurchaseOrderItems(factoryId: String?): List<PurchaseOrderItem> {
+        val filters = buildList {
+            add("select" to "id,purchase_order_id,factory_id,item_id,quantity_ordered,quantity_received,unit_cost")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("purchase_order_items", *filters.toTypedArray())
+    }
+
+    suspend fun listGoodsReceipts(factoryId: String?): List<GoodsReceipt> {
+        val filters = buildList {
+            add("select" to "id,factory_id,supplier_id,purchase_order_id,purchase_order_item_id,receipt_number,receipt_date,warehouse_id,quantity,unit_cost,notes,created_at")
+            add("order" to "created_at.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("goods_receipts", *filters.toTypedArray())
+    }
+
+    suspend fun listSupplierPayments(factoryId: String?): List<SupplierPayment> {
+        val filters = buildList {
+            add("select" to "id,factory_id,supplier_id,payment_number,payment_date,amount,method,reference,notes,created_at")
+            add("order" to "payment_date.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("supplier_payments", *filters.toTypedArray())
+    }
+
+    /** Outstanding is derived from receipt value minus recorded payments, never a stored flag. */
+    suspend fun listSupplierBalances(factoryId: String?): List<SupplierBalance> =
+        rpcReturning("supplier_balances", SupplierBalanceRequest(factoryId))
+
+    suspend fun createPurchaseOrder(
+        supplierId: String,
+        orderDate: String,
+        expectedDate: String? = null,
+        notes: String? = null,
+        items: List<PoItemInput>,
+    ): String = rpcReturning(
+        "create_purchase_order",
+        CreatePurchaseOrderRequest(supplierId, orderDate, expectedDate, notes, items),
+    )
+
+    suspend fun approvePurchaseOrder(purchaseOrderId: String) =
+        rpc("approve_purchase_order", PurchaseOrderIdRequest(purchaseOrderId))
+
+    suspend fun cancelPurchaseOrder(purchaseOrderId: String) =
+        rpc("cancel_purchase_order", PurchaseOrderIdRequest(purchaseOrderId))
+
+    /** Each line is a partial delivery; the RPC posts stock via Phase 3 and blocks over-receiving. */
+    suspend fun receiveGoods(
+        purchaseOrderId: String,
+        warehouseId: String,
+        receiptDate: String,
+        lines: List<ReceiptLineInput>,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "receive_goods",
+        ReceiveGoodsRequest(purchaseOrderId, warehouseId, receiptDate, lines, notes),
+    )
+
+    suspend fun recordSupplierPayment(
+        supplierId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String? = null,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "record_supplier_payment",
+        RecordPaymentRequest(supplierId, paymentDate, amount, method, reference, notes),
+    )
+
+    // -----------------------------------------------------------------------
+    // Phase 5: customers, sales orders, payments, deliveries, top distributors
+    // -----------------------------------------------------------------------
+    suspend fun listCustomers(factoryId: String?): List<Customer> {
+        val filters = buildList {
+            add("select" to "id,factory_id,code,name,customer_type,is_distributor,credit_limit,contact_person,phone,email,address,is_active")
+            add("order" to "code.asc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("customers", *filters.toTypedArray())
+    }
+
+    suspend fun listSalesOrders(factoryId: String?): List<SalesOrder> {
+        val filters = buildList {
+            add("select" to "id,factory_id,customer_id,so_number,order_date,status,notes,created_at")
+            add("order" to "order_date.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("sales_orders", *filters.toTypedArray())
+    }
+
+    suspend fun listSalesOrderItems(factoryId: String?): List<SalesOrderItem> {
+        val filters = buildList {
+            add("select" to "id,sales_order_id,factory_id,item_id,quantity_ordered,quantity_delivered,unit_price")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("sales_order_items", *filters.toTypedArray())
+    }
+
+    suspend fun listSalesPayments(factoryId: String?): List<SalesPayment> {
+        val filters = buildList {
+            add("select" to "id,factory_id,customer_id,payment_number,payment_date,amount,method,reference,notes,created_at")
+            add("order" to "payment_date.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("sales_payments", *filters.toTypedArray())
+    }
+
+    suspend fun listDeliveries(factoryId: String?): List<Delivery> {
+        val filters = buildList {
+            add("select" to "id,factory_id,sales_order_id,customer_id,sales_order_item_id,delivery_number,delivery_date,warehouse_id,quantity,unit_cost,unit_price,driver_name,status,notes,created_at")
+            add("order" to "created_at.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("deliveries", *filters.toTypedArray())
+    }
+
+    /** Derived balances: delivered value minus recorded payments, never a stored flag. */
+    suspend fun listCustomerBalances(factoryId: String?): List<CustomerBalance> =
+        rpcReturning("customer_balances", CustomerBalanceRequest(factoryId))
+
+    suspend fun listTopDistributors(factoryId: String?, limit: Int = 10): List<TopDistributor> =
+        rpcReturning("top_distributor_sales", TopDistributorsRequest(factoryId, limit))
+
+    suspend fun createSalesOrder(
+        customerId: String,
+        orderDate: String,
+        notes: String? = null,
+        items: List<SalesOrderItemInput>,
+    ): String = rpcReturning(
+        "create_sales_order",
+        CreateSalesOrderRequest(customerId, orderDate, notes, items),
+    )
+
+    suspend fun confirmSalesOrder(salesOrderId: String) =
+        rpc("confirm_sales_order", SalesOrderIdRequest(salesOrderId))
+
+    suspend fun cancelSalesOrder(salesOrderId: String) =
+        rpc("cancel_sales_order", SalesOrderIdRequest(salesOrderId))
+
+    /** Scheduling validates stock; a driver is assigned only in dispatch_delivery. */
+    suspend fun createDelivery(
+        salesOrderId: String,
+        warehouseId: String,
+        deliveryDate: String,
+        lines: List<DeliveryLineInput>,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "create_delivery",
+        CreateDeliveryRequest(salesOrderId, warehouseId, deliveryDate, lines, notes),
+    )
+
+    suspend fun dispatchDelivery(deliveryId: String, driverName: String) =
+        rpc("dispatch_delivery", DispatchDeliveryRequest(deliveryId, driverName))
+
+    /** Issues stock through Phase 3 and marks delivered in one transaction. */
+    suspend fun completeDelivery(deliveryId: String): String =
+        rpcReturning("complete_delivery", DeliveryIdRequest(deliveryId))
+
+    suspend fun cancelDelivery(deliveryId: String) =
+        rpc("cancel_delivery", DeliveryIdRequest(deliveryId))
+
+    suspend fun recordSalesPayment(
+        customerId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String? = null,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "record_sales_payment",
+        RecordSalesPaymentRequest(customerId, paymentDate, amount, method, reference, notes),
+    )
+
     @Serializable
     private data class TokenRequest(val email: String, val password: String)
 
@@ -343,6 +539,98 @@ class BakeryRepository(
         @SerialName("p_movement_type") val movementType: String,
         @SerialName("p_quantity_change") val quantityChange: Double,
         @SerialName("p_unit_cost") val unitCost: Double = 0.0,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class SupplierBalanceRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class PurchaseOrderIdRequest(
+        @SerialName("p_purchase_order_id") val purchaseOrderId: String,
+    )
+
+    @Serializable
+    private data class CreatePurchaseOrderRequest(
+        @SerialName("p_supplier_id") val supplierId: String,
+        @SerialName("p_order_date") val orderDate: String,
+        @SerialName("p_expected_date") val expectedDate: String? = null,
+        @SerialName("p_notes") val notes: String? = null,
+        @SerialName("p_items") val items: List<PoItemInput>,
+    )
+
+    @Serializable
+    private data class ReceiveGoodsRequest(
+        @SerialName("p_purchase_order_id") val purchaseOrderId: String,
+        @SerialName("p_warehouse_id") val warehouseId: String,
+        @SerialName("p_receipt_date") val receiptDate: String,
+        @SerialName("p_lines") val lines: List<ReceiptLineInput>,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class RecordPaymentRequest(
+        @SerialName("p_supplier_id") val supplierId: String,
+        @SerialName("p_payment_date") val paymentDate: String,
+        @SerialName("p_amount") val amount: Double,
+        @SerialName("p_method") val method: String,
+        @SerialName("p_reference") val reference: String? = null,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class CustomerBalanceRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class TopDistributorsRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+        @SerialName("p_limit") val limit: Int = 10,
+    )
+
+    @Serializable
+    private data class CreateSalesOrderRequest(
+        @SerialName("p_customer_id") val customerId: String,
+        @SerialName("p_order_date") val orderDate: String,
+        @SerialName("p_notes") val notes: String? = null,
+        @SerialName("p_items") val items: List<SalesOrderItemInput>,
+    )
+
+    @Serializable
+    private data class SalesOrderIdRequest(
+        @SerialName("p_sales_order_id") val salesOrderId: String,
+    )
+
+    @Serializable
+    private data class CreateDeliveryRequest(
+        @SerialName("p_sales_order_id") val salesOrderId: String,
+        @SerialName("p_warehouse_id") val warehouseId: String,
+        @SerialName("p_delivery_date") val deliveryDate: String,
+        @SerialName("p_lines") val lines: List<DeliveryLineInput>,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class DispatchDeliveryRequest(
+        @SerialName("p_delivery_id") val deliveryId: String,
+        @SerialName("p_driver_name") val driverName: String,
+    )
+
+    @Serializable
+    private data class DeliveryIdRequest(
+        @SerialName("p_delivery_id") val deliveryId: String,
+    )
+
+    @Serializable
+    private data class RecordSalesPaymentRequest(
+        @SerialName("p_customer_id") val customerId: String,
+        @SerialName("p_payment_date") val paymentDate: String,
+        @SerialName("p_amount") val amount: Double,
+        @SerialName("p_method") val method: String,
+        @SerialName("p_reference") val reference: String? = null,
         @SerialName("p_notes") val notes: String? = null,
     )
 }

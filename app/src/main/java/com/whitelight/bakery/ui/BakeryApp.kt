@@ -47,6 +47,8 @@ private fun BakeryShell(state: BakeryAppState) {
         if (state.canUseStockTools) {
             addAll(listOf("Stock", "Ledger", "Transfers"))
         }
+        if (state.canUsePurchasing) add("Purchasing")
+        if (state.canUseSales) add("Sales")
         if (isEmpty()) add("Home")
     }
     var selectedTab by remember { mutableStateOf(0) }
@@ -99,6 +101,8 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Stock" -> StockScreen(state)
                 "Ledger" -> LedgerScreen(state)
                 "Transfers" -> TransfersScreen(state)
+                "Purchasing" -> PurchasingScreen(state)
+                "Sales" -> SalesScreen(state)
                 else -> HomeScreen(state)
             }
         }

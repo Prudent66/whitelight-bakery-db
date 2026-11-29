@@ -1,0 +1,171 @@
+package com.whitelight.bakery.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.Delivery
+import com.whitelight.bakery.shared.DeliveryLineInput
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Scheduling checks stock; assigning a driver only dispatches; completion issues stock. */
+@Composable
+fun DesktopDeliveriesScreen(state: DesktopAppState) {
+    var orderId by remember { mutableStateOf<String?>(null) }
+    var warehouseId by remember { mutableStateOf<String?>(null) }
+    var lineId by remember { mutableStateOf<String?>(null) }
+    var quantityText by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    fun itemLabel(id: String): String =
+        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+
+    fun warehouseLabel(id: String): String =
+        state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
+
+    val deliverableOrders = state.salesOrders.filter {
+        it.status == "confirmed" || it.status == "partially_delivered"
+    }
+    val openLines = state.salesOrderItems.filter {
+        it.salesOrderId == orderId && it.quantityDelivered < it.quantityOrdered
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+        Text("Deliveries (${state.deliveries.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Spacer(Modifier.height(8.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        ) {
+            Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    DesktopPickerMenu("Sales order", deliverableOrders.map { it.id to it.soNumber }, orderId) {
+                        orderId = it; lineId = null
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    DesktopPickerMenu("Warehouse", state.warehouses.map { it.id to "${it.code} (${it.name})" }, warehouseId) { warehouseId = it }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    DesktopPickerMenu(
+                        "Order line",
+                        openLines.map { line -> line.id to "${itemLabel(line.itemId)} (${line.quantityOrdered - line.quantityDelivered} left)" },
+                        lineId,
+                    ) { lineId = it }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        val quantity = quantityText.toDoubleOrNull()
+                        if (orderId == null || warehouseId == null || lineId == null || quantity == null || quantity <= 0) {
+                            formError = "Choose an order, warehouse and line, then enter a positive quantity."
+                        } else {
+                            state.createDelivery(
+                                orderId!!,
+                                warehouseId!!,
+                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                listOf(DeliveryLineInput(lineId!!, quantity)),
+                                notes.takeIf { it.isNotBlank() },
+                            ) { error ->
+                                formError = error
+                                if (error == null) {
+                                    quantityText = ""
+                                    notes = ""
+                                }
+                            }
+                        }
+                    }) { Text("Schedule delivery") }
+                }
+            }
+            if (formError != null) {
+                Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        if (actionError != null) {
+            Text(actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.deliveries, key = { it.id }) { delivery ->
+                DeliveryRow(state, delivery, ::itemLabel, ::warehouseLabel) { error -> actionError = error }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeliveryRow(
+    state: DesktopAppState,
+    delivery: Delivery,
+    itemLabel: (String) -> String,
+    warehouseLabel: (String) -> String,
+    onError: (String?) -> Unit,
+) {
+    var driverName by remember { mutableStateOf("") }
+    val line = state.salesOrderItems.firstOrNull { it.id == delivery.salesOrderItemId }
+    val order = state.salesOrders.firstOrNull { it.id == delivery.salesOrderId }
+    val resolvedItem = line?.let { itemLabel(it.itemId) } ?: ""
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("${delivery.deliveryNumber}  |  ${delivery.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                Text(
+                    "${order?.soNumber ?: ""}  |  $resolvedItem  |  ${warehouseLabel(delivery.warehouseId)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopPrimary,
+                )
+                Text(
+                    "${delivery.quantity} @ ${money(delivery.unitPrice)}" +
+                        (delivery.driverName?.let { "  |  Driver: $it" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopPrimary,
+                )
+            }
+            Column {
+                if (delivery.status == "scheduled") {
+                    OutlinedTextField(value = driverName, onValueChange = { driverName = it }, label = { Text("Driver") }, singleLine = true)
+                    Button(onClick = { state.dispatchDelivery(delivery.id, driverName) { onError(it) } }) { Text("Dispatch") }
+                }
+                if (delivery.status == "dispatched") {
+                    Button(onClick = { state.completeDelivery(delivery.id) { onError(it) } }) { Text("Complete") }
+                }
+                if (delivery.status in setOf("scheduled", "dispatched")) {
+                    TextButton(onClick = { state.cancelDelivery(delivery.id) { onError(it) } }) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
