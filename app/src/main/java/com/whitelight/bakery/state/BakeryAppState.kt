@@ -7,6 +7,7 @@ import com.whitelight.bakery.BakeryAppContainer
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.BakeryException
 import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.BatchSummary
 import com.whitelight.bakery.shared.Customer
 import com.whitelight.bakery.shared.CustomerBalance
 import com.whitelight.bakery.shared.Delivery
@@ -17,12 +18,19 @@ import com.whitelight.bakery.shared.GoodsReceipt
 import com.whitelight.bakery.shared.InterFactoryTransfer
 import com.whitelight.bakery.shared.InventoryBalance
 import com.whitelight.bakery.shared.Item
+import com.whitelight.bakery.shared.ProductionBatch
+import com.whitelight.bakery.shared.ProductionConsumption
+import com.whitelight.bakery.shared.ProductionOutput
+import com.whitelight.bakery.shared.ProductionWaste
 import com.whitelight.bakery.shared.PayrollItem
 import com.whitelight.bakery.shared.PayrollRun
 import com.whitelight.bakery.shared.PoItemInput
 import com.whitelight.bakery.shared.PurchaseOrder
 import com.whitelight.bakery.shared.PurchaseOrderItem
 import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.shared.Recipe
+import com.whitelight.bakery.shared.RecipeIngredient
+import com.whitelight.bakery.shared.RecipeIngredientInput
 import com.whitelight.bakery.shared.SalesOrder
 import com.whitelight.bakery.shared.SalesOrderItem
 import com.whitelight.bakery.shared.SalesOrderItemInput
@@ -33,6 +41,7 @@ import com.whitelight.bakery.shared.SupplierBalance
 import com.whitelight.bakery.shared.SupplierPayment
 import com.whitelight.bakery.shared.TopDistributor
 import com.whitelight.bakery.shared.WarehouseInfo
+import com.whitelight.bakery.shared.WasteLineInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -88,6 +97,13 @@ class BakeryAppState(private val scope: CoroutineScope) {
     val canRecordSalesPayments: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER ||
         role == BakeryRole.SALES_DELIVERY_OFFICER
+    val canUseProduction: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR ||
+        role == BakeryRole.STORE_KEEPER
+    val canManageProduction: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR
 
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
         private set
@@ -134,6 +150,20 @@ class BakeryAppState(private val scope: CoroutineScope) {
     var customerBalances by mutableStateOf<List<CustomerBalance>>(emptyList())
         private set
     var topDistributors by mutableStateOf<List<TopDistributor>>(emptyList())
+        private set
+    var recipes by mutableStateOf<List<Recipe>>(emptyList())
+        private set
+    var recipeIngredients by mutableStateOf<List<RecipeIngredient>>(emptyList())
+        private set
+    var productionBatches by mutableStateOf<List<ProductionBatch>>(emptyList())
+        private set
+    var productionConsumptions by mutableStateOf<List<ProductionConsumption>>(emptyList())
+        private set
+    var productionOutputs by mutableStateOf<List<ProductionOutput>>(emptyList())
+        private set
+    var productionWaste by mutableStateOf<List<ProductionWaste>>(emptyList())
+        private set
+    var batchSummaries by mutableStateOf<List<BatchSummary>>(emptyList())
         private set
 
     var selectedFactoryId by mutableStateOf<String?>(null)
@@ -202,6 +232,13 @@ class BakeryAppState(private val scope: CoroutineScope) {
             deliveries = emptyList()
             customerBalances = emptyList()
             topDistributors = emptyList()
+            recipes = emptyList()
+            recipeIngredients = emptyList()
+            productionBatches = emptyList()
+            productionConsumptions = emptyList()
+            productionOutputs = emptyList()
+            productionWaste = emptyList()
+            batchSummaries = emptyList()
             selectedFactoryId = null
             message = null
             onComplete()
@@ -246,6 +283,15 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 deliveries = repository.listDeliveries(selectedFactoryId)
                 customerBalances = repository.listCustomerBalances(selectedFactoryId)
                 topDistributors = repository.listTopDistributors(selectedFactoryId)
+            }
+            if (canUseProduction) {
+                recipes = repository.listRecipes(selectedFactoryId)
+                recipeIngredients = repository.listRecipeIngredients(selectedFactoryId)
+                productionBatches = repository.listProductionBatches(selectedFactoryId)
+                productionConsumptions = repository.listProductionConsumptions(selectedFactoryId)
+                productionOutputs = repository.listProductionOutputs(selectedFactoryId)
+                productionWaste = repository.listProductionWaste(selectedFactoryId)
+                batchSummaries = repository.listBatchSummaries(selectedFactoryId)
             }
             message = null
         } catch (e: BakeryException) {
@@ -446,6 +492,65 @@ class BakeryAppState(private val scope: CoroutineScope) {
     }
 
     private fun salesAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun createRecipe(
+        factoryId: String,
+        code: String,
+        name: String,
+        description: String?,
+        outputItemId: String,
+        outputQuantity: Double,
+        ingredients: List<RecipeIngredientInput>,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.createRecipe(
+            factoryId, code, name, description, outputItemId, outputQuantity, ingredients,
+        )
+    }
+
+    fun setRecipeActive(recipeId: String, isActive: Boolean, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.setRecipeActive(recipeId, isActive) }
+
+    fun createProductionBatch(
+        recipeId: String,
+        inputWarehouseId: String,
+        outputWarehouseId: String,
+        plannedDate: String,
+        multiplier: Double,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.createProductionBatch(
+            recipeId, inputWarehouseId, outputWarehouseId, plannedDate, multiplier, notes,
+        )
+    }
+
+    fun startProductionBatch(batchId: String, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.startProductionBatch(batchId) }
+
+    fun completeProductionBatch(
+        batchId: String,
+        producedQuantity: Double,
+        wasteLines: List<WasteLineInput>,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.completeProductionBatch(batchId, producedQuantity, wasteLines)
+    }
+
+    fun cancelProductionBatch(batchId: String, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.cancelProductionBatch(batchId) }
+
+    private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         scope.launch {
             try {
                 action()

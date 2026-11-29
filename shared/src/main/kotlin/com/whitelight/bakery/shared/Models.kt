@@ -362,7 +362,126 @@ data class DeliveryLineInput(
     val quantity: Double,
 )
 
+/** Mirrors public.recipes (006). Factory comes from the dynamic factories table. */
+@Serializable
+data class Recipe(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    val code: String,
+    val name: String,
+    val description: String? = null,
+    @SerialName("output_item_id") val outputItemId: String,
+    @SerialName("output_quantity") val outputQuantity: Double = 0.0,
+    @SerialName("is_active") val isActive: Boolean = true,
+)
+
+/** Mirrors public.recipe_ingredients (006); is_optional marks non-critical inputs. */
+@Serializable
+data class RecipeIngredient(
+    val id: String,
+    @SerialName("recipe_id") val recipeId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("item_id") val itemId: String,
+    val quantity: Double = 0.0,
+    @SerialName("is_optional") val isOptional: Boolean = false,
+    @SerialName("sort_order") val sortOrder: Int = 0,
+)
+
+/** Mirrors public.production_batches (006). */
+@Serializable
+data class ProductionBatch(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("recipe_id") val recipeId: String,
+    @SerialName("batch_number") val batchNumber: String,
+    @SerialName("planned_date") val plannedDate: String,
+    val status: String = "planned",
+    val multiplier: Double = 1.0,
+    @SerialName("planned_output_quantity") val plannedOutputQuantity: Double = 0.0,
+    @SerialName("produced_quantity") val producedQuantity: Double = 0.0,
+    @SerialName("input_warehouse_id") val inputWarehouseId: String,
+    @SerialName("output_warehouse_id") val outputWarehouseId: String,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.production_consumptions (006). */
+@Serializable
+data class ProductionConsumption(
+    val id: String,
+    @SerialName("batch_id") val batchId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("recipe_ingredient_id") val recipeIngredientId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("planned_quantity") val plannedQuantity: Double = 0.0,
+    @SerialName("consumed_quantity") val consumedQuantity: Double = 0.0,
+    @SerialName("unit_cost") val unitCost: Double = 0.0,
+    @SerialName("is_optional") val isOptional: Boolean = false,
+    val status: String = "pending",
+)
+
+/** Mirrors public.production_outputs (006). */
+@Serializable
+data class ProductionOutput(
+    val id: String,
+    @SerialName("batch_id") val batchId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("planned_quantity") val plannedQuantity: Double = 0.0,
+    @SerialName("produced_quantity") val producedQuantity: Double = 0.0,
+    @SerialName("unit_cost") val unitCost: Double = 0.0,
+    val status: String = "pending",
+)
+
+/** Mirrors public.production_waste (006). */
+@Serializable
+data class ProductionWaste(
+    val id: String,
+    @SerialName("batch_id") val batchId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("warehouse_id") val warehouseId: String,
+    val quantity: Double = 0.0,
+    val reason: String? = null,
+    @SerialName("unit_cost") val unitCost: Double = 0.0,
+    val status: String = "pending",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Derived from public.production_batch_summaries(uuid). */
+@Serializable
+data class BatchSummary(
+    @SerialName("batch_id") val batchId: String,
+    @SerialName("batch_number") val batchNumber: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("planned_output") val plannedOutput: Double = 0.0,
+    @SerialName("produced_quantity") val producedQuantity: Double = 0.0,
+    @SerialName("consumed_cost") val consumedCost: Double = 0.0,
+    @SerialName("waste_quantity") val wasteQuantity: Double = 0.0,
+    @SerialName("yield_pct") val yieldPct: Double = 0.0,
+    @SerialName("cost_per_unit") val costPerUnit: Double = 0.0,
+)
+
+/** Input line for public.create_recipe. */
+@Serializable
+data class RecipeIngredientInput(
+    @SerialName("item_id") val itemId: String,
+    val quantity: Double,
+    @SerialName("is_optional") val isOptional: Boolean = false,
+)
+
+/** Input line for public.complete_production_batch. */
+@Serializable
+data class WasteLineInput(
+    @SerialName("item_id") val itemId: String,
+    val quantity: Double,
+    val reason: String? = null,
+)
+
 /** Local, in-memory auth state. Never persisted or bundled with secrets. */
+
 class AuthSession {
     var accessToken: String? = null
     var role: BakeryRole? = null
@@ -440,3 +559,16 @@ fun canRecordSalesPayments(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER ||
         role == BakeryRole.SALES_DELIVERY_OFFICER
+
+/** Roles with production visibility: read recipes, batches, outputs and waste. */
+fun canUseProduction(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR ||
+        role == BakeryRole.STORE_KEEPER
+
+/** Who may create recipes and run batches (store_keeper is read-only here). */
+fun canManageProduction(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR

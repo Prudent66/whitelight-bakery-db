@@ -1,0 +1,225 @@
+package com.whitelight.bakery.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.RecipeIngredientInput
+import com.whitelight.bakery.state.BakeryAppState
+
+private data class IngredientDraft(
+    val itemId: String? = null,
+    val quantity: String = "",
+    val isOptional: Boolean = false,
+)
+
+/** Recipes are scoped to whatever factories exist in the factories table. */
+@Composable
+fun RecipesScreen(state: BakeryAppState) {
+    var showForm by remember { mutableStateOf(false) }
+    var formFactoryId by remember { mutableStateOf<String?>(null) }
+    var code by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var outputItemId by remember { mutableStateOf<String?>(null) }
+    var outputQuantity by remember { mutableStateOf("") }
+    val drafts = remember { mutableStateListOf(IngredientDraft()) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+
+    fun itemLabel(id: String?): String =
+        state.items.firstOrNull { it.id == id }?.name ?: "Select item"
+
+    fun factoryLabel(id: String): String =
+        state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
+
+    // Owner may create a recipe in any factory; staff always use their assigned factory.
+    val targetFactoryId = if (state.isOwner) {
+        formFactoryId ?: state.selectedFactoryId
+    } else {
+        state.selectedFactoryId
+    }
+    val visibleRecipes = if (state.selectedFactoryId == null) {
+        state.recipes
+    } else {
+        state.recipes.filter { it.factoryId == state.selectedFactoryId }
+    }
+    val finishedGoods = state.items.filter { it.isActive && it.kind == "finished_product" }
+    val rawMaterials = state.items.filter { it.isActive && it.kind == "raw_material" }
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (state.canManageProduction) {
+            Button(onClick = { showForm = !showForm }) {
+                Text(if (showForm) "Hide recipe form" else "New recipe")
+            }
+        }
+        if (showForm && state.canManageProduction) {
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    if (state.isOwner) {
+                        PickerMenu(
+                            label = "Factory",
+                            options = state.factories.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
+                            selectedId = formFactoryId,
+                            onSelect = { formFactoryId = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Output product",
+                        options = finishedGoods.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = outputItemId,
+                        onSelect = { outputItemId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = outputQuantity, onValueChange = { outputQuantity = it }, label = { Text("Standard output per batch") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    Text("Ingredients", style = MaterialTheme.typography.titleSmall)
+                    drafts.forEachIndexed { index, draft ->
+                        Spacer(Modifier.height(6.dp))
+                        PickerMenu(
+                            label = "Ingredient ${index + 1}",
+                            options = rawMaterials.map { it.id to "${it.code} - ${it.name}" },
+                            selectedId = draft.itemId,
+                            onSelect = { drafts[index] = draft.copy(itemId = it) },
+                        )
+                        OutlinedTextField(
+                            value = draft.quantity,
+                            onValueChange = { drafts[index] = draft.copy(quantity = it) },
+                            label = { Text("Quantity per batch") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = draft.isOptional,
+                                onCheckedChange = { drafts[index] = draft.copy(isOptional = it) },
+                            )
+                            Text("Optional ingredient (skipped if stock is short)")
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { if (drafts.size > 1) drafts.removeAt(index) }) {
+                                Text("Remove")
+                            }
+                        }
+                    }
+                    TextButton(onClick = { drafts.add(IngredientDraft()) }) { Text("+ Add ingredient") }
+                    ErrorBanner(formError)
+                    Button(
+                        onClick = {
+                            val quantity = outputQuantity.toDoubleOrNull()
+                            val lines = drafts.mapNotNull { draft ->
+                                val qty = draft.quantity.toDoubleOrNull()
+                                if (draft.itemId == null || qty == null || qty <= 0) null
+                                else RecipeIngredientInput(draft.itemId!!, qty, draft.isOptional)
+                            }
+                            if (targetFactoryId == null || code.isBlank() || name.isBlank() ||
+                                outputItemId == null || quantity == null || quantity <= 0 || lines.isEmpty()
+                            ) {
+                                formError = "Choose a factory, output product and at least one valid ingredient."
+                            } else {
+                                state.createRecipe(
+                                    factoryId = targetFactoryId,
+                                    code = code.trim(),
+                                    name = name.trim(),
+                                    description = description.takeIf { it.isNotBlank() },
+                                    outputItemId = outputItemId!!,
+                                    outputQuantity = quantity,
+                                    ingredients = lines,
+                                ) { error ->
+                                    formError = error
+                                    if (error == null) {
+                                        showForm = false
+                                        code = ""
+                                        name = ""
+                                        description = ""
+                                        outputQuantity = ""
+                                        drafts.clear()
+                                        drafts.add(IngredientDraft())
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Save recipe") }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        ErrorBanner(actionError)
+        Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleMedium)
+        if (visibleRecipes.isEmpty()) {
+            EmptyState("No recipes yet for this factory.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(visibleRecipes, key = { it.id }) { recipe ->
+                    val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "${recipe.code} - ${recipe.name}" +
+                                    if (state.selectedFactoryId == null) " [${factoryLabel(recipe.factoryId)}]" else "",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "Output: ${itemLabel(recipe.outputItemId)} x ${recipe.outputQuantity}" +
+                                    "  |  ${if (recipe.isActive) "Active" else "Inactive"}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            ingredients.forEach { ingredient ->
+                                Text(
+                                    text = "- ${itemLabel(ingredient.itemId)}: ${ingredient.quantity}" +
+                                        if (ingredient.isOptional) " (optional)" else " (required)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (state.canManageProduction) {
+                                TextButton(onClick = {
+                                    state.setRecipeActive(recipe.id, !recipe.isActive) { actionError = it }
+                                }) { Text(if (recipe.isActive) "Deactivate" else "Activate") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

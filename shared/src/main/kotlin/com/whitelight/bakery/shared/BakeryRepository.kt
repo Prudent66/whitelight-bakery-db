@@ -633,4 +633,48 @@ class BakeryRepository(
         @SerialName("p_reference") val reference: String? = null,
         @SerialName("p_notes") val notes: String? = null,
     )
+
+    @Serializable
+    private data class ProductionFactoryRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class CreateRecipeRequest(
+        @SerialName("p_factory_id") val factoryId: String,
+        @SerialName("p_code") val code: String,
+        @SerialName("p_name") val name: String,
+        @SerialName("p_description") val description: String? = null,
+        @SerialName("p_output_item_id") val outputItemId: String,
+        @SerialName("p_output_quantity") val outputQuantity: Double,
+        @SerialName("p_ingredients") val ingredients: List<RecipeIngredientInput>,
+    )
+
+    @Serializable
+    private data class SetRecipeActiveRequest(
+        @SerialName("p_recipe_id") val recipeId: String,
+        @SerialName("p_is_active") val isActive: Boolean,
+    )
+
+    @Serializable
+    private data class CreateProductionBatchRequest(
+        @SerialName("p_recipe_id") val recipeId: String,
+        @SerialName("p_input_warehouse_id") val inputWarehouseId: String,
+        @SerialName("p_output_warehouse_id") val outputWarehouseId: String,
+        @SerialName("p_planned_date") val plannedDate: String,
+        @SerialName("p_multiplier") val multiplier: Double,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class BatchIdRequest(
+        @SerialName("p_batch_id") val batchId: String,
+    )
+
+    @Serializable
+    private data class CompleteProductionBatchRequest(
+        @SerialName("p_batch_id") val batchId: String,
+        @SerialName("p_produced_quantity") val producedQuantity: Double,
+        @SerialName("p_waste_lines") val wasteLines: List<WasteLineInput>,
+    )
 }

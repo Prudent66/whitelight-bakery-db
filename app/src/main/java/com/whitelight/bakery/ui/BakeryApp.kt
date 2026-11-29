@@ -48,6 +48,7 @@ private fun BakeryShell(state: BakeryAppState) {
             addAll(listOf("Stock", "Ledger", "Transfers"))
         }
         if (state.canUsePurchasing) add("Purchasing")
+        if (state.canUseProduction) add("Production")
         if (state.canUseSales) add("Sales")
         if (isEmpty()) add("Home")
     }
@@ -102,6 +103,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Ledger" -> LedgerScreen(state)
                 "Transfers" -> TransfersScreen(state)
                 "Purchasing" -> PurchasingScreen(state)
+                "Production" -> ProductionScreen(state)
                 "Sales" -> SalesScreen(state)
                 else -> HomeScreen(state)
             }
