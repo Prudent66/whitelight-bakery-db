@@ -24,6 +24,8 @@ private val DesktopColorScheme = lightColorScheme(
     onBackground = DesktopPrimary,
     surface = DesktopWhite,
     onSurface = DesktopPrimary,
+    surfaceVariant = DesktopLightBlue,
+    onSurfaceVariant = DesktopPrimary,
     error = DesktopDanger,
     onError = DesktopWhite,
 )

@@ -4,19 +4,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.whitelight.bakery.shared.AttendanceRecord
+import com.whitelight.bakery.shared.AuditLogEntry
 import com.whitelight.bakery.shared.BakeryException
 import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.shared.BatchSummary
 import com.whitelight.bakery.shared.Customer
 import com.whitelight.bakery.shared.CustomerBalance
+import com.whitelight.bakery.shared.CompanySnapshot
 import com.whitelight.bakery.shared.Delivery
 import com.whitelight.bakery.shared.DeliveryLineInput
 import com.whitelight.bakery.shared.Employee
 import com.whitelight.bakery.shared.FactoryInfo
+import com.whitelight.bakery.shared.FactorySnapshot
 import com.whitelight.bakery.shared.GoodsReceipt
 import com.whitelight.bakery.shared.InterFactoryTransfer
 import com.whitelight.bakery.shared.InventoryBalance
 import com.whitelight.bakery.shared.Item
+import com.whitelight.bakery.shared.LowStockAlert
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.ProductionConsumption
 import com.whitelight.bakery.shared.ProductionOutput
@@ -146,6 +150,14 @@ class DesktopAppState(private val scope: CoroutineScope) {
         private set
     var batchSummaries by mutableStateOf<List<BatchSummary>>(emptyList())
         private set
+    var factorySnapshots by mutableStateOf<List<FactorySnapshot>>(emptyList())
+        private set
+    var companySnapshot by mutableStateOf<CompanySnapshot?>(null)
+        private set
+    var lowStockAlerts by mutableStateOf<List<LowStockAlert>>(emptyList())
+        private set
+    var auditLogs by mutableStateOf<List<AuditLogEntry>>(emptyList())
+        private set
 
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
@@ -222,6 +234,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 productionWaste = repository.listProductionWaste(selectedFactoryId)
                 batchSummaries = repository.listBatchSummaries(selectedFactoryId)
             }
+            if (isOwner) {
+                factorySnapshots = repository.listFactorySnapshots(selectedFactoryId)
+                lowStockAlerts = repository.listLowStockAlerts(selectedFactoryId)
+                companySnapshot = repository.companySnapshot()
+                auditLogs = repository.listRecentAuditLogs(selectedFactoryId)
+            }
             message = null
         } catch (e: BakeryException) {
             message = e.message
@@ -279,6 +297,10 @@ class DesktopAppState(private val scope: CoroutineScope) {
             productionOutputs = emptyList()
             productionWaste = emptyList()
             batchSummaries = emptyList()
+            factorySnapshots = emptyList()
+            companySnapshot = null
+            lowStockAlerts = emptyList()
+            auditLogs = emptyList()
             selectedFactoryId = null
             message = null
             onComplete()

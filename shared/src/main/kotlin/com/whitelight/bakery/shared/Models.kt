@@ -480,6 +480,70 @@ data class WasteLineInput(
     val reason: String? = null,
 )
 
+/** Mirrors one row of public.factory_snapshots(uuid). */
+@Serializable
+data class FactorySnapshot(
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("factory_code") val factoryCode: String,
+    @SerialName("factory_name") val factoryName: String,
+    @SerialName("stock_value") val stockValue: Double = 0.0,
+    @SerialName("low_stock_items") val lowStockItems: Long = 0,
+    @SerialName("purchasing_spend") val purchasingSpend: Double = 0.0,
+    @SerialName("supplier_payables") val supplierPayables: Double = 0.0,
+    @SerialName("sales_revenue") val salesRevenue: Double = 0.0,
+    @SerialName("customer_receivables") val customerReceivables: Double = 0.0,
+    @SerialName("production_output") val productionOutput: Double = 0.0,
+    @SerialName("production_waste") val productionWaste: Double = 0.0,
+    @SerialName("payroll_net") val payrollNet: Double = 0.0,
+    @SerialName("attendance_today") val attendanceToday: Long = 0,
+    @SerialName("active_staff") val activeStaff: Long = 0,
+)
+
+/** Mirrors public.company_snapshot() — owner-only company-wide totals. */
+@Serializable
+data class CompanySnapshot(
+    @SerialName("factory_count") val factoryCount: Int = 0,
+    @SerialName("stock_value") val stockValue: Double = 0.0,
+    @SerialName("low_stock_items") val lowStockItems: Long = 0,
+    @SerialName("purchasing_spend") val purchasingSpend: Double = 0.0,
+    @SerialName("supplier_payables") val supplierPayables: Double = 0.0,
+    @SerialName("sales_revenue") val salesRevenue: Double = 0.0,
+    @SerialName("customer_receivables") val customerReceivables: Double = 0.0,
+    @SerialName("production_output") val productionOutput: Double = 0.0,
+    @SerialName("production_waste") val productionWaste: Double = 0.0,
+    @SerialName("payroll_net") val payrollNet: Double = 0.0,
+    @SerialName("attendance_today") val attendanceToday: Long = 0,
+    @SerialName("active_staff") val activeStaff: Long = 0,
+)
+
+/** Mirrors a capped row from public.low_stock_alerts(uuid, integer). */
+@Serializable
+data class LowStockAlert(
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("factory_code") val factoryCode: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("warehouse_id") val warehouseId: String,
+    @SerialName("warehouse_code") val warehouseCode: String,
+    val quantity: Double = 0.0,
+    @SerialName("reorder_threshold") val reorderThreshold: Double = 0.0,
+)
+
+/** Mirrors a capped row from public.recent_audit_logs(integer, uuid). */
+@Serializable
+data class AuditLogEntry(
+    val id: Long,
+    @SerialName("actor_label") val actorLabel: String,
+    val action: String,
+    @SerialName("entity_type") val entityType: String,
+    @SerialName("entity_id") val entityId: String? = null,
+    @SerialName("factory_id") val factoryId: String? = null,
+    @SerialName("factory_code") val factoryCode: String? = null,
+    val details: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
 /** Local, in-memory auth state. Never persisted or bundled with secrets. */
 
 class AuthSession {
@@ -572,3 +636,6 @@ fun canManageProduction(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
+
+/** Audit trail inspection is owner-only in the UI (SQL still scopes factory reads). */
+fun canViewAuditTrail(role: BakeryRole?): Boolean = role == BakeryRole.OWNER

@@ -37,7 +37,7 @@ fun SectionTitle(text: String) {
 fun InfoCard(title: String, value: String, subtitle: String? = null) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = LightBlue, contentColor = BrandPrimary),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

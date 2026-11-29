@@ -493,6 +493,22 @@ class BakeryRepository(
         RecordSalesPaymentRequest(customerId, paymentDate, amount, method, reference, notes),
     )
 
+    // -----------------------------------------------------------------------
+    // Phase 7: read-only reporting and capped audit inspection
+    // -----------------------------------------------------------------------
+    suspend fun listFactorySnapshots(factoryId: String?): List<FactorySnapshot> =
+        rpcReturning("factory_snapshots", ProductionFactoryRequest(factoryId))
+
+    /** Owner-only RPC; non-owners never call it. */
+    suspend fun companySnapshot(): CompanySnapshot =
+        rpcReturning("company_snapshot", EmptyRequest())
+
+    suspend fun listLowStockAlerts(factoryId: String?, limit: Int = 20): List<LowStockAlert> =
+        rpcReturning("low_stock_alerts", ReportRequest(factoryId, limit))
+
+    suspend fun listRecentAuditLogs(factoryId: String?, limit: Int = 50): List<AuditLogEntry> =
+        rpcReturning("recent_audit_logs", AuditRequest(limit, factoryId))
+
     @Serializable
     private data class TokenRequest(val email: String, val password: String)
 
@@ -676,5 +692,20 @@ class BakeryRepository(
         @SerialName("p_batch_id") val batchId: String,
         @SerialName("p_produced_quantity") val producedQuantity: Double,
         @SerialName("p_waste_lines") val wasteLines: List<WasteLineInput>,
+    )
+
+    @Serializable
+    private data class EmptyRequest
+
+    @Serializable
+    private data class ReportRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+        @SerialName("p_limit") val limit: Int = 20,
+    )
+
+    @Serializable
+    private data class AuditRequest(
+        @SerialName("p_limit") val limit: Int = 50,
+        @SerialName("p_factory_id") val factoryId: String? = null,
     )
 }
