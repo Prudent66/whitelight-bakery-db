@@ -1,6 +1,27 @@
-node_modules/
-dist/
-*.txt
-.env.local
-backups/
-tsconfig.tsbuildinfo
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+
+# IDE and editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS / device artifacts
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local secrets and environment (keep the tracked example)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pepk
