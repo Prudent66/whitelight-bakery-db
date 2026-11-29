@@ -1,0 +1,64 @@
+package com.whitelight.bakery.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/** Append-only stock movement ledger for the selected scope. */
+@Composable
+fun DesktopLedgerScreen(state: DesktopAppState) {
+    fun itemName(id: String): String =
+        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+
+    fun warehouseLabel(id: String): String =
+        state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
+
+    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+        Text("Stock ledger (last ${state.ledger.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Spacer(Modifier.height(8.dp))
+        Text("Append-only: corrections are posted as new adjustment movements.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.ledger, key = { it.id }) { entry ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Row(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(itemName(entry.itemId), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                            Text(
+                                text = "${entry.movementType}  |  ${warehouseLabel(entry.warehouseId)}  |  ${entry.createdAt?.take(10) ?: ""}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = if (entry.quantityChange > 0) "+${entry.quantityChange}" else "${entry.quantityChange}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = DesktopPrimary,
+                            )
+                            Text("Balance ${entry.balanceAfter}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

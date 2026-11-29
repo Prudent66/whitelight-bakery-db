@@ -22,3 +22,6 @@ project(":androidApp").projectDir = file("app")
 
 // Owner-only Compose Desktop dashboard, packaged as a Windows .exe.
 include(":desktopApp")
+
+// Platform-neutral models + Supabase REST repository used by both apps.
+include(":shared")
