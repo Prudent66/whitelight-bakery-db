@@ -1,0 +1,82 @@
+name: Build Artifacts
+
+# Build the staff Android APK and the owner-only Windows desktop installer.
+# Supabase values are read from repository secrets, never hardcoded here.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-android:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platforms and build tools
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager --install \
+            "platforms;android-34" \
+            "platforms;android-35" \
+            "build-tools;34.0.0" \
+            "build-tools;35.0.0"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build Android APK
+        run: ./gradlew :androidApp:assembleDebug --no-daemon
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  build-windows-exe:
+    name: Windows desktop EXE
+    runs-on: windows-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install WiX Toolset 3 (required by Compose Desktop Exe packaging)
+        shell: pwsh
+        run: choco install wixtoolset -y --no-progress
+
+      - name: Build Windows desktop installer
+        shell: pwsh
+        run: .\gradlew.bat :desktopApp:packageExe --no-daemon
+
+      - name: Upload Windows EXE / binary distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-desktop-exe
+          path: desktopApp/build/compose/binaries/**
+          if-no-files-found: error
