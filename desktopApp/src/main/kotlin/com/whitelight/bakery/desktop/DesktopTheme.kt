@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 val DesktopPrimary = Color(0xFF1E3A8A)
 val DesktopPrimaryDark = Color(0xFF172E6E)
 val DesktopAccent = Color(0xFF2563EB)
+val DesktopWheatGold = Color(0xFFE3B341)
 val DesktopWhite = Color(0xFFFFFFFF)
 val DesktopLightBlue = Color(0xFFDBEAFE)
 val DesktopHighlight = Color(0xFFEFF6FF)

@@ -31,9 +31,21 @@ private val BakeryJson = Json {
 
 /** Install JSON negotiation once; each platform supplies its own HTTP engine. */
 fun HttpClientConfig<*>.configureBakerySerialization() {
+    // We inspect every status ourselves so PostgREST/GoTrue error JSON is parsed
+    // before any array/object decoding is attempted.
+    expectSuccess = false
     install(ContentNegotiation) {
         json(BakeryJson)
     }
+}
+
+/**
+ * Only a real JWT may be sent as a bearer token. A publishable `sb_publishable_...`
+ * key is an API key (apikey header), never an Authorization credential.
+ */
+private fun isJwt(value: String?): Boolean {
+    val token = value?.trim().orEmpty()
+    return token.startsWith("eyJ") && token.count { it == '.' } == 2
 }
 
 /** Pull the most useful human-readable message out of a Supabase JSON error body. */
@@ -60,9 +72,61 @@ class BakeryRepository(
 
     fun isSignedIn(): Boolean = session.accessToken != null
 
-    private fun HttpRequestBuilder.authHeaders() {
+    /**
+     * Always send the anon/publishable key as `apikey`. Attach `Authorization` only
+     * when a valid JWT exists: first the signed-in user's access token, otherwise a
+     * legacy JWT anon key. Blank tokens and `sb_publishable_...` keys never become
+     * `Bearer` values (that was the cause of PGRST301).
+     */
+    private fun HttpRequestBuilder.supabaseHeaders() {
         header("apikey", anonKey)
-        header("Authorization", "Bearer ${session.accessToken.orEmpty()}")
+        val bearer = session.accessToken?.takeIf(::isJwt)
+            ?: anonKey.takeIf(::isJwt)
+        if (!bearer.isNullOrBlank()) {
+            header("Authorization", "Bearer $bearer")
+        }
+    }
+
+    /** Turn a Supabase `{code, message, details, hint}` error body into one clear message. */
+    private fun postgrestError(body: String?, status: Int): String {
+        val json = try {
+            body?.takeIf { it.isNotBlank() }?.let { BakeryJson.parseToJsonElement(it) as? JsonObject }
+        } catch (_: Exception) {
+            null
+        }
+        val message = errorMessage(json)
+        val code = (json?.get("code") as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+        return when {
+            !message.isNullOrBlank() -> message
+            !code.isNullOrBlank() -> "$code (HTTP $status)"
+            else -> when (status) {
+                401 -> "Session expired. Please sign in again."
+                403 -> "Your role cannot perform this action."
+                else -> "Supabase request failed (HTTP $status)."
+            }
+        }
+    }
+
+    /** Check status before decoding; never attempt array/object parsing on an error body. */
+    private suspend fun HttpResponse.requireSuccessBody(): String {
+        val text = try {
+            body<String>()
+        } catch (_: Exception) {
+            ""
+        }
+        if (status.value !in 200..299) {
+            throw BakeryException(postgrestError(text, status.value))
+        }
+        return text
+    }
+
+    private suspend inline fun <reified T> HttpResponse.decodeSuccess(): T {
+        val text = requireSuccessBody()
+        return try {
+            BakeryJson.decodeFromString<T>(text)
+        } catch (e: Exception) {
+            throw BakeryException("Unexpected Supabase response: ${e.message ?: "invalid JSON"}")
+        }
     }
 
     private suspend fun responseMessage(response: HttpResponse): String? = try {
@@ -93,9 +157,9 @@ class BakeryRepository(
         vararg filters: Pair<String, String>,
     ): List<T> = try {
         client.get("$baseUrl/rest/v1/$table") {
-            authHeaders()
+            supabaseHeaders()
             filters.forEach { (key, value) -> parameter(key, value) }
-        }.body()
+        }.decodeSuccess()
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -104,10 +168,10 @@ class BakeryRepository(
     private suspend inline fun <reified T : Any> rpc(function: String, body: T) {
         try {
             client.post("$baseUrl/rest/v1/rpc/$function") {
-                authHeaders()
+                supabaseHeaders()
                 contentType(ContentType.Application.Json)
                 setBody(body)
-            }
+            }.requireSuccessBody()
         } catch (e: Exception) {
             throw mapFailure(e)
         }
@@ -119,10 +183,10 @@ class BakeryRepository(
         body: T,
     ): R = try {
         client.post("$baseUrl/rest/v1/rpc/$function") {
-            authHeaders()
+            supabaseHeaders()
             contentType(ContentType.Application.Json)
             setBody(body)
-        }.body()
+        }.decodeSuccess()
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -137,10 +201,10 @@ class BakeryRepository(
         body: T,
     ): List<R> = try {
         client.post("$baseUrl/rest/v1/rpc/$function") {
-            authHeaders()
+            supabaseHeaders()
             contentType(ContentType.Application.Json)
             setBody(body)
-        }.body<List<R>>()
+        }.decodeSuccess()
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -148,45 +212,29 @@ class BakeryRepository(
     suspend fun signIn(email: String, password: String) {
         session.clear()
         try {
-            // GoTrue returns descriptive JSON on 4xx too; read it before mapping the
-            // HTTP failure, and never assume access_token is present on a success body.
-            val response = try {
-                client.post("$baseUrl/auth/v1/token?grant_type=password") {
-                    header("apikey", anonKey)
-                    contentType(ContentType.Application.Json)
-                    setBody(TokenRequest(email.trim(), password))
-                }
-            } catch (e: ClientRequestException) {
-                throw BakeryException(
-                    responseMessage(e.response) ?: when (e.response.status.value) {
-                        400, 401, 403 -> "Invalid email or password."
-                        429 -> "Too many sign-in attempts. Please wait and try again."
-                        else -> "Supabase sign-in failed (HTTP ${e.response.status.value})."
-                    },
-                )
-            } catch (e: ServerResponseException) {
-                throw BakeryException(
-                    responseMessage(e.response)
-                        ?: "Supabase sign-in is temporarily unavailable (HTTP ${e.response.status.value}).",
-                )
-            }
+            // Auth requests always carry apikey. A publishable key is NOT a bearer
+            // token; only a legacy JWT anon key may be attached as Authorization.
+            val authText = client.post("$baseUrl/auth/v1/token?grant_type=password") {
+                supabaseHeaders()
+                contentType(ContentType.Application.Json)
+                setBody(TokenRequest(email.trim(), password))
+            }.requireSuccessBody()
+
             val token: TokenResponse = try {
-                response.body()
+                BakeryJson.decodeFromString(authText)
             } catch (_: Exception) {
                 TokenResponse()
             }
-            val status = response.status.value
             val authError = token.authErrorMessage()
-            if (status !in 200..299 || authError != null || token.accessToken.isNullOrBlank()) {
-                throw BakeryException(
-                    authError ?: when (status) {
-                        400, 401, 403 -> "Invalid email or password."
-                        429 -> "Too many sign-in attempts. Please wait and try again."
-                        500, 502, 503, 504 -> "Supabase sign-in is temporarily unavailable."
-                        else -> "Supabase sign-in failed (HTTP $status)."
-                    },
-                )
+            if (authError != null) {
+                throw BakeryException(authError)
             }
+            val jwt = token.accessToken?.takeIf { isJwt(it) }
+                ?: throw BakeryException("Supabase did not return a valid access token.")
+
+            // Store the JWT *before* any profile/RPC read so RLS sees the signed-in user
+            // and no request ever falls back to an empty Authorization header.
+            session.accessToken = jwt
 
             val userId = token.user?.id
                 ?: throw BakeryException("Supabase did not return a user id for this account.")
@@ -198,7 +246,6 @@ class BakeryRepository(
             val profile = profiles.firstOrNull()
                 ?: throw BakeryException("No staff profile exists for this account.")
 
-            session.accessToken = token.accessToken
             session.role = profile.role
             session.factoryId = profile.factoryId
             session.email = token.user?.email ?: email.trim()
@@ -216,7 +263,7 @@ class BakeryRepository(
 
     suspend fun signOut() {
         try {
-            client.post("$baseUrl/auth/v1/logout") { authHeaders() }
+            client.post("$baseUrl/auth/v1/logout") { supabaseHeaders() }.requireSuccessBody()
         } catch (_: Exception) {
             // Offline sign-out still clears local state.
         }
@@ -258,11 +305,11 @@ class BakeryRepository(
         notes: String? = null,
     ): AttendanceRecord = try {
         client.post("$baseUrl/rest/v1/attendance_records") {
-            authHeaders()
+            supabaseHeaders()
             header("Prefer", "return=representation")
             contentType(ContentType.Application.Json)
             setBody(AttendanceInsert(employeeId, factoryId, workDate, status, notes))
-        }.body<List<AttendanceRecord>>().first()
+        }.decodeSuccess<List<AttendanceRecord>>().first()
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -288,11 +335,11 @@ class BakeryRepository(
     /** Only draft -> approved; the paid status is reachable via an explicit RPC, never here. */
     suspend fun approvePayrollRun(runId: String): PayrollRun = try {
         client.patch("$baseUrl/rest/v1/payroll_runs?id=eq.$runId") {
-            authHeaders()
+            supabaseHeaders()
             header("Prefer", "return=representation")
             contentType(ContentType.Application.Json)
             setBody(StatusPatch("approved"))
-        }.body<List<PayrollRun>>().first()
+        }.decodeSuccess<List<PayrollRun>>().first()
     } catch (e: Exception) {
         throw mapFailure(e)
     }

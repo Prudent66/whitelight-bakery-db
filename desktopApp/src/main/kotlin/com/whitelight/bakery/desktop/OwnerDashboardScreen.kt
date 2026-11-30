@@ -49,6 +49,8 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
             subtitle = "Company-wide view. Choose a factory to focus the operational screens.",
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    WhitelightLogo(size = 36.dp, showMonogram = false)
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         "Signed in as ${state.email}",
                         style = MaterialTheme.typography.bodyMedium,

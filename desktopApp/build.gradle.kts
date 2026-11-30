@@ -36,6 +36,7 @@ compose.desktop {
                 menu = true
                 shortcut = true
                 upgradeUuid = "6E7F4B2A-1C93-4D52-9A6B-0F8D3B1E7C24"
+                iconFile.set(project.file("icons/whitelight-bakery.ico"))
             }
         }
     }

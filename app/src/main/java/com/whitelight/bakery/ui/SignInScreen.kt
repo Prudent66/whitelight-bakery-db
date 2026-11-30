@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,11 +59,15 @@ fun SignInScreen(state: BakeryAppState) {
                     modifier = Modifier.padding(if (compact) 24.dp else 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = "WHITELIGHT BAKERY",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BrandAccent,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WhitelightLogo(size = 28.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "WHITELIGHT BAKERY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BrandAccent,
+                        )
+                    }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "Staff sign in",

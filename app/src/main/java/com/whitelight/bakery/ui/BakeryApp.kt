@@ -75,6 +75,8 @@ private fun BakeryShell(state: BakeryAppState) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        WhitelightLogo(size = 28.dp, showMonogram = false)
+                        Spacer(Modifier.width(8.dp))
                         Text("Whitelight Bakery", color = BrandPrimary)
                         Spacer(Modifier.width(8.dp))
                         state.role?.let {

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -42,11 +44,15 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                     .background(Brush.horizontalGradient(listOf(DesktopPrimary, DesktopAccent))),
             )
             Column(Modifier.padding(32.dp)) {
-                Text(
-                    "WHITELIGHT BAKERY",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = DesktopAccent,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WhitelightLogo(size = 28.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "WHITELIGHT BAKERY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DesktopAccent,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Owner desktop sign in",
