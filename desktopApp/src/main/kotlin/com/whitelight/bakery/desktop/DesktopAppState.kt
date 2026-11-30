@@ -199,7 +199,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 role = repository.session.role
                 isApproved = repository.session.isApproved
                 isRemoved = repository.session.isRemoved
-                this.email = repository.session.email
+                this@DesktopAppState.email = repository.session.email
                 displayName = repository.session.fullName
                 selectedFactoryId = if (isOwner) null else repository.session.factoryId
                 isSignedIn = true

@@ -590,6 +590,102 @@ class BakeryRepository(
     suspend fun removeUserFromApp(userId: String, reason: String? = null) =
         rpc("remove_user_from_app", RemoveUserRequest(userId, reason))
 
+    // -----------------------------------------------------------------------
+    // Phase 6: recipes, production batches, outputs and waste
+    // -----------------------------------------------------------------------
+    suspend fun listRecipes(factoryId: String?): List<Recipe> {
+        val filters = buildList {
+            add("select" to "id,factory_id,code,name,description,output_item_id,output_quantity,is_active")
+            add("order" to "code.asc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("recipes", *filters.toTypedArray())
+    }
+
+    suspend fun listRecipeIngredients(factoryId: String?): List<RecipeIngredient> {
+        val filters = buildList {
+            add("select" to "id,recipe_id,factory_id,item_id,quantity,is_optional,sort_order")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("recipe_ingredients", *filters.toTypedArray())
+    }
+
+    suspend fun listProductionBatches(factoryId: String?): List<ProductionBatch> {
+        val filters = buildList {
+            add("select" to "id,factory_id,recipe_id,batch_number,planned_date,status,multiplier,planned_output_quantity,produced_quantity,input_warehouse_id,output_warehouse_id,started_at,completed_at,notes,created_at")
+            add("order" to "planned_date.desc")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("production_batches", *filters.toTypedArray())
+    }
+
+    suspend fun listProductionConsumptions(factoryId: String?): List<ProductionConsumption> {
+        val filters = buildList {
+            add("select" to "id,batch_id,factory_id,recipe_ingredient_id,item_id,planned_quantity,consumed_quantity,unit_cost,is_optional,status")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("production_consumptions", *filters.toTypedArray())
+    }
+
+    suspend fun listProductionOutputs(factoryId: String?): List<ProductionOutput> {
+        val filters = buildList {
+            add("select" to "id,batch_id,factory_id,item_id,planned_quantity,produced_quantity,unit_cost,status")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("production_outputs", *filters.toTypedArray())
+    }
+
+    suspend fun listProductionWaste(factoryId: String?): List<ProductionWaste> {
+        val filters = buildList {
+            add("select" to "id,batch_id,factory_id,item_id,warehouse_id,quantity,reason,unit_cost,status,created_at")
+            if (factoryId != null) add("factory_id" to "eq.$factoryId")
+        }
+        return restGet("production_waste", *filters.toTypedArray())
+    }
+
+    suspend fun listBatchSummaries(factoryId: String?): List<BatchSummary> =
+        rpcReturning("production_batch_summaries", ProductionFactoryRequest(factoryId))
+
+    suspend fun createRecipe(
+        factoryId: String,
+        code: String,
+        name: String,
+        description: String?,
+        outputItemId: String,
+        outputQuantity: Double,
+        ingredients: List<RecipeIngredientInput>,
+    ): String = rpcReturning(
+        "create_recipe",
+        CreateRecipeRequest(factoryId, code, name, description, outputItemId, outputQuantity, ingredients),
+    )
+
+    suspend fun setRecipeActive(recipeId: String, isActive: Boolean) =
+        rpc("set_recipe_active", SetRecipeActiveRequest(recipeId, isActive))
+
+    suspend fun createProductionBatch(
+        recipeId: String,
+        inputWarehouseId: String,
+        outputWarehouseId: String,
+        plannedDate: String,
+        multiplier: Double,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "create_production_batch",
+        CreateProductionBatchRequest(recipeId, inputWarehouseId, outputWarehouseId, plannedDate, multiplier, notes),
+    )
+
+    suspend fun startProductionBatch(batchId: String) =
+        rpc("start_production_batch", BatchIdRequest(batchId))
+
+    suspend fun completeProductionBatch(
+        batchId: String,
+        producedQuantity: Double,
+        wasteLines: List<WasteLineInput>,
+    ) = rpc("complete_production_batch", CompleteProductionBatchRequest(batchId, producedQuantity, wasteLines))
+
+    suspend fun cancelProductionBatch(batchId: String) =
+        rpc("cancel_production_batch", BatchIdRequest(batchId))
+
     @Serializable
     private data class TokenRequest(val email: String, val password: String)
 

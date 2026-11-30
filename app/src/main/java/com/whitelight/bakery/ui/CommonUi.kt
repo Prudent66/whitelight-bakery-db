@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.LightBlue
 import java.text.NumberFormat
 import java.util.Locale
 

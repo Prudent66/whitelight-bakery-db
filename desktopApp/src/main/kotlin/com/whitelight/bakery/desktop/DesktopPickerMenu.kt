@@ -20,8 +20,8 @@ fun DesktopPickerMenu(
     label: String,
     options: List<Pair<String, String>>,
     selectedId: String?,
-    onSelect: (String) -> Unit,
     modifier: Modifier = Modifier.width(280.dp),
+    onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val labelText = options.firstOrNull { it.first == selectedId }?.second ?: "Select $label"
