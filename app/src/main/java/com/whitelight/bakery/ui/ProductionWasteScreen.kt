@@ -43,7 +43,7 @@ fun ProductionWasteScreen(state: BakeryAppState) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(waste, key = { it.id }) { row ->
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -31,7 +31,7 @@ fun AuditLogScreen(state: BakeryAppState) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.auditLogs, key = { it.id }) { entry ->
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

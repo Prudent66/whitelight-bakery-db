@@ -2,11 +2,25 @@ package com.whitelight.bakery.theme
 
 import androidx.compose.ui.graphics.Color
 
-/** Whitelight Bakery brand palette (blue and white). */
-val BrandPrimary = Color(0xFF1E3A8A)   // #1E3A8A
-val White = Color(0xFFFFFFFF)          // #FFFFFF
-val LightBlue = Color(0xFFDBEAFE)      // #DBEAFE
-val AppBackground = Color(0xFFF8FAFC)  // #F8FAFC
-val Success = Color(0xFF16A34A)        // #16A34A
-val Warning = Color(0xFFF59E0B)        // #F59E0B
-val Danger = Color(0xFFDC2626)         // #DC2626
+/**
+ * Whitelight Bakery brand palette.
+ * Deep blue for identity, soft blues for highlights, and slate borders for calm,
+ * scannable cards on both compact phones and wide desktop windows.
+ */
+val BrandPrimary = Color(0xFF1E3A8A)      // #1E3A8A
+val BrandPrimaryDark = Color(0xFF172E6E)
+val BrandAccent = Color(0xFF2563EB)
+val White = Color(0xFFFFFFFF)
+val LightBlue = Color(0xFFDBEAFE)         // #DBEAFE
+val Highlight = Color(0xFFEFF6FF)         // #EFF6FF
+val Border = Color(0xFFE2E8F0)            // #E2E8F0
+val AppBackground = Color(0xFFF8FAFC)
+val MutedText = Color(0xFF64748B)
+
+val Success = Color(0xFF16A34A)
+val SuccessContainer = Color(0xFFDCFCE7)
+val Warning = Color(0xFFF59E0B)
+val WarningContainer = Color(0xFFFEF3C7)
+val Danger = Color(0xFFDC2626)
+val DangerContainer = Color(0xFFFEE2E2)
+val InfoContainer = Color(0xFFDBEAFE)

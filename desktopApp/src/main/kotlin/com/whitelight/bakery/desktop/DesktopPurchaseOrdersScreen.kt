@@ -50,7 +50,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Purchase orders (${state.purchaseOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -107,7 +107,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.purchaseOrders, key = { it.id }) { order ->
                 val lines = state.purchaseOrderItems.filter { it.purchaseOrderId == order.id }
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -1,35 +1,52 @@
 package com.whitelight.bakery.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
 private val WhitelightColorScheme = lightColorScheme(
     primary = BrandPrimary,
     onPrimary = White,
-    primaryContainer = LightBlue,
-    onPrimaryContainer = BrandPrimary,
-    secondary = BrandPrimary,
+    primaryContainer = Highlight,
+    onPrimaryContainer = BrandPrimaryDark,
+    secondary = BrandAccent,
     onSecondary = White,
     secondaryContainer = LightBlue,
-    onSecondaryContainer = BrandPrimary,
+    onSecondaryContainer = BrandPrimaryDark,
+    tertiary = BrandPrimaryDark,
+    onTertiary = White,
     background = AppBackground,
-    onBackground = BrandPrimary,
+    onBackground = BrandPrimaryDark,
     surface = White,
-    onSurface = BrandPrimary,
-    surfaceVariant = LightBlue,
-    onSurfaceVariant = BrandPrimary,
+    onSurface = BrandPrimaryDark,
+    surfaceVariant = Highlight,
+    onSurfaceVariant = MutedText,
+    outline = Border,
+    outlineVariant = Border,
     error = Danger,
     onError = White,
+    errorContainer = DangerContainer,
+    onErrorContainer = Danger,
+    surfaceTint = BrandPrimary,
 )
 
-/** Single app-wide Material 3 theme. Success and Warning are exposed from Color.kt. */
+private val WhitelightShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+)
+
+/** Single app-wide Material 3 theme with the Whitelight blue-and-white identity. */
 @Composable
 fun WhitelightTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = WhitelightColorScheme,
         typography = Typography(),
+        shapes = WhitelightShapes,
         content = content,
     )
 }

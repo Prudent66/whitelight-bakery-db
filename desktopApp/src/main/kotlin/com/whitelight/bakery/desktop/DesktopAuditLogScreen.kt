@@ -25,7 +25,7 @@ fun DesktopAuditLogScreen(state: DesktopAppState) {
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.auditLogs, key = { it.id }) { entry ->
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite, contentColor = DesktopPrimary),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

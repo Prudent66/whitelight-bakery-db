@@ -29,7 +29,7 @@ fun DesktopCustomersScreen(state: DesktopAppState) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.customers, key = { it.id }) { customer ->
                 val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

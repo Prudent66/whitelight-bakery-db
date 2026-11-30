@@ -65,7 +65,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -158,7 +158,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleRecipes, key = { it.id }) { recipe ->
                 val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

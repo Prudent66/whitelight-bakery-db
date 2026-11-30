@@ -28,7 +28,7 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Card(
+            DesktopSurfaceCard(
                 colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
@@ -36,6 +36,8 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
                     modifier = Modifier.width(460.dp).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    DesktopStatusPill("Access removed", DesktopStatusTone.DANGER)
+                    Spacer(Modifier.height(16.dp))
                     Text("Access Removed", style = MaterialTheme.typography.headlineMedium, color = DesktopPrimary)
                     Spacer(Modifier.height(16.dp))
                     Text(

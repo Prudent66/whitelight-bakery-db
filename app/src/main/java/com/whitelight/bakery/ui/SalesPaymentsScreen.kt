@@ -45,7 +45,7 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (state.canRecordSalesPayments) {
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -110,7 +110,7 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.salesPayments, key = { it.id }) { payment ->
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

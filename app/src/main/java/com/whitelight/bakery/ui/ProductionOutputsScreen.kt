@@ -43,7 +43,7 @@ fun ProductionOutputsScreen(state: BakeryAppState) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(outputs, key = { it.id }) { output ->
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -68,7 +68,7 @@ private fun UserRow(
     var restrictionModule by remember { mutableStateOf(AppModules.ALL_MODULES.first()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

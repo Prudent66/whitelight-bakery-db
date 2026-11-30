@@ -29,7 +29,7 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.suppliers, key = { it.id }) { supplier ->
                 val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

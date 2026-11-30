@@ -36,7 +36,7 @@ fun StockScreen(state: BakeryAppState) {
             item { EmptyState("No items configured yet.") }
         }
         items(state.items, key = { "item-${it.id}" }) { item ->
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -64,7 +64,7 @@ fun StockScreen(state: BakeryAppState) {
         items(state.balances, key = { "balance-${it.id}" }) { balance ->
             val item = state.items.firstOrNull { it.id == balance.itemId }
             val low = item != null && balance.quantity <= item.reorderThreshold
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -60,7 +60,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Deadline & deduction rules", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -121,7 +121,7 @@ private fun DesktopRuleRow(state: DesktopAppState, rule: PenaltyRule) {
     var error by remember { mutableStateOf<String?>(null) }
     val factoryLabel = state.factories.firstOrNull { it.id == rule.factoryId }?.code ?: "All factories"
 
-    Card(
+    DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DesktopWhite, contentColor = DesktopPrimary),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -157,7 +157,7 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Penalty review", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -206,7 +206,7 @@ private fun DesktopPenaltyRow(state: DesktopAppState, penalty: CompliancePenalty
     val employee = state.employees.firstOrNull { it.id == penalty.employeeId }
     val draftRuns = state.companyRuns.filter { it.status == "draft" }
 
-    Card(
+    DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DesktopWhite, contentColor = DesktopPrimary),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

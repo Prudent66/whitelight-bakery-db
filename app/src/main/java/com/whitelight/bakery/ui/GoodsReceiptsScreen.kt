@@ -67,7 +67,7 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
         }
         if (showForm && state.canCreatePurchaseOrders) {
             Spacer(Modifier.height(8.dp))
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -149,7 +149,7 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.goodsReceipts, key = { it.id }) { receipt ->
                     val line = state.purchaseOrderItems.firstOrNull { it.id == receipt.purchaseOrderItemId }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -57,7 +57,7 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Deliveries (${state.deliveries.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -134,7 +134,7 @@ private fun DeliveryRow(
     val order = state.salesOrders.firstOrNull { it.id == delivery.salesOrderId }
     val resolvedItem = line?.let { itemLabel(it.itemId) } ?: ""
 
-    Card(
+    DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

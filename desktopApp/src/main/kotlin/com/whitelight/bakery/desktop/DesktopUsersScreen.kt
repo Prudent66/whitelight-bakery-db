@@ -69,7 +69,7 @@ private fun DesktopUserRow(
     var restrictionModule by remember { mutableStateOf(AppModules.ALL_MODULES.first()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Card(
+    DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DesktopWhite, contentColor = DesktopPrimary),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

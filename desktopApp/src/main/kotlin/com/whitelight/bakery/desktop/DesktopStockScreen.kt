@@ -36,7 +36,7 @@ fun DesktopStockScreen(state: DesktopAppState) {
             Spacer(Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.items, key = { "item-${it.id}" }) { item ->
-                    Card(
+                    DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -61,7 +61,7 @@ fun DesktopStockScreen(state: DesktopAppState) {
             Spacer(Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.balances, key = { "balance-${it.id}" }) { balance ->
-                    Card(
+                    DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

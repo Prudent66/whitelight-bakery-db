@@ -59,7 +59,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -121,7 +121,7 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
     var error by remember { mutableStateOf<String?>(null) }
     val factoryLabel = state.factories.firstOrNull { it.id == rule.factoryId }?.code ?: "All factories"
 
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -162,7 +162,7 @@ private fun PenaltiesScreen(state: BakeryAppState) {
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -220,7 +220,7 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
     val employee = state.employees.firstOrNull { it.id == penalty.employeeId }
     val draftRuns = state.payrollRuns.filter { it.status == "draft" }
 
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

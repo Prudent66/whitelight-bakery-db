@@ -1,33 +1,61 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-// Same blue/white palette as the Android app theme.
-val DesktopPrimary = Color(0xFF1E3A8A)   // #1E3A8A
-val DesktopWhite = Color(0xFFFFFFFF)     // #FFFFFF
-val DesktopLightBlue = Color(0xFFDBEAFE) // #DBEAFE
-val DesktopBackground = Color(0xFFF8FAFC) // #F8FAFC
-val DesktopSuccess = Color(0xFF16A34A)   // #16A34A
-val DesktopWarning = Color(0xFFF59E0B)   // #F59E0B
-val DesktopDanger = Color(0xFFDC2626)    // #DC2626
+// Same blue/white identity as the Android app, tuned for a wide desktop canvas.
+val DesktopPrimary = Color(0xFF1E3A8A)
+val DesktopPrimaryDark = Color(0xFF172E6E)
+val DesktopAccent = Color(0xFF2563EB)
+val DesktopWhite = Color(0xFFFFFFFF)
+val DesktopLightBlue = Color(0xFFDBEAFE)
+val DesktopHighlight = Color(0xFFEFF6FF)
+val DesktopBorder = Color(0xFFE2E8F0)
+val DesktopBackground = Color(0xFFF8FAFC)
+val DesktopMuted = Color(0xFF64748B)
+val DesktopSuccess = Color(0xFF16A34A)
+val DesktopSuccessContainer = Color(0xFFDCFCE7)
+val DesktopWarning = Color(0xFFF59E0B)
+val DesktopWarningContainer = Color(0xFFFEF3C7)
+val DesktopDanger = Color(0xFFDC2626)
+val DesktopDangerContainer = Color(0xFFFEE2E2)
 
 private val DesktopColorScheme = lightColorScheme(
     primary = DesktopPrimary,
     onPrimary = DesktopWhite,
-    primaryContainer = DesktopLightBlue,
-    onPrimaryContainer = DesktopPrimary,
+    primaryContainer = DesktopHighlight,
+    onPrimaryContainer = DesktopPrimaryDark,
+    secondary = DesktopAccent,
+    onSecondary = DesktopWhite,
+    secondaryContainer = DesktopLightBlue,
+    onSecondaryContainer = DesktopPrimaryDark,
+    tertiary = DesktopPrimaryDark,
+    onTertiary = DesktopWhite,
     background = DesktopBackground,
-    onBackground = DesktopPrimary,
+    onBackground = DesktopPrimaryDark,
     surface = DesktopWhite,
-    onSurface = DesktopPrimary,
-    surfaceVariant = DesktopLightBlue,
-    onSurfaceVariant = DesktopPrimary,
+    onSurface = DesktopPrimaryDark,
+    surfaceVariant = DesktopHighlight,
+    onSurfaceVariant = DesktopMuted,
+    outline = DesktopBorder,
+    outlineVariant = DesktopBorder,
     error = DesktopDanger,
     onError = DesktopWhite,
+    errorContainer = DesktopDangerContainer,
+    onErrorContainer = DesktopDanger,
+    surfaceTint = DesktopPrimary,
+)
+
+private val DesktopShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
 )
 
 @Composable
@@ -35,6 +63,7 @@ fun WhitelightDesktopTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = DesktopColorScheme,
         typography = Typography(),
+        shapes = DesktopShapes,
         content = content,
     )
 }

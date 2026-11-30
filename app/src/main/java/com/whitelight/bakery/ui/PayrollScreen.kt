@@ -47,7 +47,7 @@ fun PayrollScreen(state: BakeryAppState) {
                 items(state.payrollRuns, key = { it.id }) { run ->
                     val items = state.payrollItems.filter { it.payrollRunId == run.id }
                     val netTotal = items.sumOf { it.netPay }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

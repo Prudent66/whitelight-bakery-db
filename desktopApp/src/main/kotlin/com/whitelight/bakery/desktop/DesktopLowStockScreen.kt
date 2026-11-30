@@ -26,7 +26,7 @@ fun DesktopLowStockScreen(state: DesktopAppState) {
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.lowStockAlerts, key = { "${it.factoryId}-${it.warehouseId}-${it.itemId}" }) { alert ->
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

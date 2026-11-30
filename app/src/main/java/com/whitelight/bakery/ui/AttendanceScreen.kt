@@ -3,8 +3,10 @@ package com.whitelight.bakery.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,18 +35,20 @@ fun AttendanceScreen(state: BakeryAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        PageHeader(
+            eyebrow = "Workforce",
+            title = "Attendance",
+            subtitle = "Records are append-only and cannot be edited after posting.",
+            action = { StatusPill("${state.attendance.size} recorded", StatusTone.INFO) },
+        )
         OutlinedTextField(
             value = state.attendanceDate,
             onValueChange = { state.updateAttendanceDate(it) },
             label = { Text("Work date (YYYY-MM-DD)") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
-        Text(
-            text = "${state.attendance.size} record(s) on ${state.attendanceDate}. Records are immutable.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Spacer(Modifier.height(8.dp))
         ErrorBanner(actionError)
 
         if (state.employees.isEmpty()) {
@@ -53,18 +57,32 @@ fun AttendanceScreen(state: BakeryAppState) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.employees, key = { it.id }) { employee ->
                     val recorded = state.attendance.firstOrNull { it.employeeId == employee.id }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = employee.fullName, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = if (recorded != null) "Recorded: ${recorded.status}" else "Not recorded yet",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(
+                                    text = employee.fullName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (recorded != null) {
+                                    StatusPill(
+                                        recorded.status.replaceFirstChar { it.uppercase() },
+                                        when (recorded.status) {
+                                            "present" -> StatusTone.POSITIVE
+                                            "absent" -> StatusTone.DANGER
+                                            "late", "leave" -> StatusTone.WARNING
+                                            else -> StatusTone.NEUTRAL
+                                        },
+                                    )
+                                } else {
+                                    StatusPill("Not recorded", StatusTone.NEUTRAL)
+                                }
+                            }
                             Row(modifier = Modifier.padding(top = 8.dp)) {
                                 STATUSES.forEach { status ->
                                     OutlinedButton(

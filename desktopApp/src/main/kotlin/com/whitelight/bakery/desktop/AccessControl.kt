@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,21 +42,30 @@ private fun AccessDeniedScreen(role: BakeryRole?, onSignOut: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = "Owner access only",
-                style = MaterialTheme.typography.headlineMedium,
-                color = DesktopPrimary,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "The desktop dashboard is available to the owner role only. " +
-                    "Your role ($roleLabel) can use the Whitelight Bakery Android app instead.",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = DesktopPrimary,
-            )
-            Spacer(Modifier.height(24.dp))
-            Button(onClick = onSignOut) { Text("Sign out") }
+            DesktopSurfaceCard(modifier = Modifier.widthIn(max = 560.dp)) {
+                Column(
+                    modifier = Modifier.padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    DesktopStatusPill("Owner only", DesktopStatusTone.DANGER)
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Owner access only",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = DesktopPrimary,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "The desktop dashboard is available to the owner role only. " +
+                            "Your role ($roleLabel) can use the Whitelight Bakery Android app instead.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = DesktopPrimary,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    Button(onClick = onSignOut) { Text("Sign out") }
+                }
+            }
         }
     }
 }

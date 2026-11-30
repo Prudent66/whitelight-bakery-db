@@ -28,7 +28,7 @@ fun DesktopAwaitingApprovalScreen(state: DesktopAppState) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Card(
+            DesktopSurfaceCard(
                 colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
@@ -36,6 +36,8 @@ fun DesktopAwaitingApprovalScreen(state: DesktopAppState) {
                     modifier = Modifier.width(460.dp).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    DesktopStatusPill("Pending owner approval", DesktopStatusTone.WARNING)
+                    Spacer(Modifier.height(16.dp))
                     Text(
                         "Awaiting Owner Approval",
                         style = MaterialTheme.typography.headlineMedium,

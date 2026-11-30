@@ -33,7 +33,7 @@ fun SuppliersScreen(state: BakeryAppState) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.suppliers, key = { it.id }) { supplier ->
                     val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -57,7 +57,7 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Goods receipts (${state.goodsReceipts.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -113,7 +113,7 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.goodsReceipts, key = { it.id }) { receipt ->
                 val line = state.purchaseOrderItems.firstOrNull { it.id == receipt.purchaseOrderItemId }
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

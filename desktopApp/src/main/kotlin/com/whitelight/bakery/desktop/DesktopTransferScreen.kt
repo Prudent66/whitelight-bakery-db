@@ -60,7 +60,7 @@ fun DesktopTransferScreen(state: DesktopAppState) {
         )
         Spacer(Modifier.height(12.dp))
 
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -126,7 +126,7 @@ fun DesktopTransferScreen(state: DesktopAppState) {
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.transfers, key = { it.id }) { transfer ->
-                Card(
+                DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

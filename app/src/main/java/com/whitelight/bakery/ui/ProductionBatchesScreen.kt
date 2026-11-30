@@ -74,7 +74,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
         }
         if (showForm && state.canManageProduction) {
             Spacer(Modifier.height(8.dp))
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -170,7 +170,7 @@ private fun BatchRow(
     var wasteQty by remember { mutableStateOf("") }
     var wasteReason by remember { mutableStateOf("") }
 
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

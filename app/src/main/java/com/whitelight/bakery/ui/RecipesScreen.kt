@@ -77,7 +77,7 @@ fun RecipesScreen(state: BakeryAppState) {
         }
         if (showForm && state.canManageProduction) {
             Spacer(Modifier.height(8.dp))
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -187,7 +187,7 @@ fun RecipesScreen(state: BakeryAppState) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(visibleRecipes, key = { it.id }) { recipe ->
                     val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

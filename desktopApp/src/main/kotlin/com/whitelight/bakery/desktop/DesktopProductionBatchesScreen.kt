@@ -64,7 +64,7 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Production batches (${visibleBatches.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        Card(
+        DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -146,7 +146,7 @@ private fun BatchRow(
     var wasteQty by remember { mutableStateOf("") }
     var wasteReason by remember { mutableStateOf("") }
 
-    Card(
+    DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

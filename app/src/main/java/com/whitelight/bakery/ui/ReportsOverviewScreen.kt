@@ -1,15 +1,14 @@
 package com.whitelight.bakery.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.FactorySnapshot
 import com.whitelight.bakery.state.BakeryAppState
+import com.whitelight.bakery.theme.BrandPrimary
 
 /** Blue-on-white summary cards; sections follow the signed-in role. */
 @Composable
@@ -26,29 +26,35 @@ fun ReportsOverviewScreen(state: BakeryAppState) {
     } else {
         state.factories.firstOrNull { it.id == state.selectedFactoryId }?.code ?: "My Factory"
     }
+    val company = state.companySnapshot
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Text(
-                "Reporting scope: $scopeLabel",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 8.dp),
+            PageHeader(
+                eyebrow = "Reporting",
+                title = "Factory overview",
+                subtitle = "Read-only figures derived from scoped Supabase RPCs.",
+                action = { StatusPill(scopeLabel, StatusTone.INFO) },
             )
-            val company = state.companySnapshot
-            if (state.isOwner && company != null) {
-                InfoCard(
-                    title = "Company-wide",
-                    value = "${company.factoryCount} factories",
-                    subtitle = "Stock ${money(company.stockValue)}  |  Sales ${money(company.salesRevenue)}  |  Spend ${money(company.purchasingSpend)}",
+        }
+        if (state.isOwner && company != null) {
+            item {
+                val companyCards: List<@Composable () -> Unit> = listOf(
+                    { InfoCard("Factories", "${company.factoryCount}", "live sites") },
+                    { InfoCard("Stock value", money(company.stockValue), "${company.lowStockItems} low-stock lines") },
+                    { InfoCard("Sales revenue", money(company.salesRevenue), "receivables ${money(company.customerReceivables)}") },
+                    { InfoCard("Purchasing", money(company.purchasingSpend), "payables ${money(company.supplierPayables)}") },
                 )
+                ResponsiveCardRow(cards = companyCards)
+                Spacer(Modifier.height(12.dp))
             }
         }
+        item { SectionTitle("Factory summaries (${state.factorySnapshots.size})") }
         items(state.factorySnapshots, key = { it.factoryId }) { snapshot ->
             FactoryReportCard(state, snapshot)
+            Spacer(Modifier.height(8.dp))
         }
         item {
             if (state.factorySnapshots.isEmpty()) {
@@ -60,19 +66,24 @@ fun ReportsOverviewScreen(state: BakeryAppState) {
 
 @Composable
 private fun FactoryReportCard(state: BakeryAppState, snapshot: FactorySnapshot) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    SurfaceCard(
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = com.whitelight.bakery.theme.Highlight,
+            contentColor = BrandPrimary,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "${snapshot.factoryCode} - ${snapshot.factoryName}",
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(
+                    text = "${snapshot.factoryCode} - ${snapshot.factoryName}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BrandPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                StatusPill("Active", StatusTone.POSITIVE)
+            }
+            Spacer(Modifier.height(8.dp))
             if (state.canUseStockTools) {
                 Text("Stock value ${money(snapshot.stockValue)}  |  Low stock ${snapshot.lowStockItems} item(s)")
             }

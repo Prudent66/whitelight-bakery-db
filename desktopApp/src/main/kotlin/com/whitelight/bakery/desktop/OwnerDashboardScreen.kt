@@ -1,6 +1,6 @@
 package com.whitelight.bakery.desktop
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -45,30 +42,25 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
     val activeStaff = state.companyEmployees.count { it.status == "active" }
     val companyNet = state.companyItems.sumOf { it.netPay }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Owner Dashboard",
-                style = MaterialTheme.typography.headlineLarge,
-                color = DesktopPrimary,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "Signed in as ${state.email}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = DesktopPrimary,
-            )
-            TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Company-wide view. Select a factory to focus the lists below.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = DesktopPrimary,
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopPageHeader(
+            eyebrow = "Overview",
+            title = "Owner Dashboard",
+            subtitle = "Company-wide view. Choose a factory to focus the operational screens.",
+            action = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Signed in as ${state.email}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DesktopMuted,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                }
+            },
         )
 
-        Spacer(Modifier.height(12.dp))
-        androidx.compose.foundation.layout.Box {
+        Box {
             OutlinedButton(onClick = { expanded = true }) { Text("Scope: $scopeLabel") }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(
@@ -84,36 +76,31 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
             }
         }
 
-        if (state.message != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(text = state.message ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-        }
+        DesktopErrorCard(state.message)
         if (state.isLoading) {
             Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            DesktopLoadingState("Refreshing scoped bakery data...")
         }
 
         Spacer(Modifier.height(20.dp))
-        Text("Company-wide summary", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            SummaryCard("Factories", "${state.factories.size}", "frozen sites")
-            SummaryCard("Staff", "${state.companyEmployees.size}", "$activeStaff active")
-            SummaryCard("Latest payroll", money(companyNet), latestPeriod)
-            SummaryCard("Attendance today", "${state.attendance.size}", state.attendanceDate)
-        }
+        DesktopSectionTitle("Company-wide summary")
+        val summaryCards: List<@Composable () -> Unit> = listOf(
+            { DesktopInfoCard("Factories", "${state.factories.size}", "frozen sites") },
+            { DesktopInfoCard("Staff", "${state.companyEmployees.size}", "$activeStaff active") },
+            { DesktopInfoCard("Latest payroll", money(companyNet), latestPeriod) },
+            { DesktopInfoCard("Attendance today", "${state.attendance.size}", state.attendanceDate) },
+        )
+        DesktopResponsiveCardRow(cards = summaryCards)
 
         Spacer(Modifier.height(24.dp))
-        Text("Factories (${state.factories.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DesktopSectionTitle("Factories (${state.factories.size})")
+        LazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             items(state.factories, key = { it.id }) { factory ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = DesktopWhite),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                DesktopSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${factory.code} - ${factory.name}",
@@ -123,28 +110,17 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
                             Text(
                                 text = "${state.companyEmployees.count { it.factoryId == factory.id }} staff",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = DesktopPrimary,
+                                color = DesktopMuted,
                             )
                         }
+                        DesktopStatusPill(
+                            if (factory.isActive) "Active" else "Inactive",
+                            if (factory.isActive) DesktopStatusTone.POSITIVE else DesktopStatusTone.NEUTRAL,
+                        )
                         TextButton(onClick = { state.selectFactory(factory.id) }) { Text("View") }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SummaryCard(title: String, value: String, subtitle: String) {
-    Card(
-        modifier = Modifier.width(220.dp),
-        colors = CardDefaults.cardColors(containerColor = DesktopWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
-            Text(value, style = MaterialTheme.typography.headlineMedium, color = DesktopPrimary)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
         }
     }
 }

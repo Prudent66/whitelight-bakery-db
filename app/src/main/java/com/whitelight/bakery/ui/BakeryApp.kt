@@ -1,16 +1,19 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -20,11 +23,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.AppBackground
+import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.WhitelightTheme
 
 @Composable
@@ -68,35 +73,67 @@ private fun BakeryShell(state: BakeryAppState) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Whitelight Bakery") },
-                actions = { TextButton(onClick = { state.signOut {} }) { Text("Sign out") } },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Whitelight Bakery", color = BrandPrimary)
+                        Spacer(Modifier.width(8.dp))
+                        state.role?.let {
+                            StatusPill(
+                                text = it.name.lowercase().replace('_', ' '),
+                                tone = if (state.isOwner) StatusTone.INFO else StatusTone.NEUTRAL,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                },
             )
         },
+        containerColor = AppBackground,
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                if (state.isOwner) {
-                    FactorySwitcher(
-                        factories = state.factories,
-                        selectedId = state.selectedFactoryId,
-                        isOwner = true,
-                        onSelect = { state.selectFactory(it) },
-                    )
-                } else {
-                    val factory = state.factories.firstOrNull { it.id == state.selectedFactoryId }
-                    Text(
-                        text = "Factory: ${factory?.code ?: "Not assigned"}",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Factory scope",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        StatusPill(
+                            text = if (state.selectedFactoryId == null) "All factories"
+                            else state.factories.firstOrNull { it.id == state.selectedFactoryId }?.code ?: "Assigned",
+                            tone = StatusTone.INFO,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (state.isOwner) {
+                        FactorySwitcher(
+                            factories = state.factories,
+                            selectedId = state.selectedFactoryId,
+                            isOwner = true,
+                            onSelect = { state.selectFactory(it) },
+                        )
+                    } else {
+                        val factory = state.factories.firstOrNull { it.id == state.selectedFactoryId }
+                        Text(
+                            text = "Factory: ${factory?.code ?: "Not assigned"}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    ErrorBanner(state.message, onDismiss = { state.clearMessage() })
                 }
-                ErrorBanner(state.message, onDismiss = { state.clearMessage() })
             }
 
             if (state.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LoadingState()
             }
 
-            TabRow(selectedTabIndex = selectedTab) {
+            ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 12.dp) {
                 tabs.forEachIndexed { index, title ->
                     Tab(
                         selected = selectedTab == index,

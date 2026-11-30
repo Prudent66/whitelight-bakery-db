@@ -1,0 +1,328 @@
+package com.whitelight.bakery.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CardElevation
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Desktop status tones; mirrors the Android app vocabulary. */
+enum class DesktopStatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
+
+/** Standard desktop card: rounded, subtly bordered and softly elevated. */
+@Composable
+fun DesktopSurfaceCard(
+    modifier: Modifier = Modifier,
+    colors: CardColors = CardDefaults.cardColors(
+        containerColor = DesktopWhite,
+        contentColor = DesktopPrimary,
+    ),
+    elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier,
+        colors = colors,
+        elevation = elevation,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, DesktopBorder),
+        content = content,
+    )
+}
+
+/** Page header that uses the extra desktop width for a right-aligned action slot. */
+@Composable
+fun DesktopPageHeader(
+    eyebrow: String,
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = eyebrow.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = DesktopAccent,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = DesktopPrimary,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopMuted,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (action != null) action()
+    }
+}
+
+@Composable
+fun DesktopSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(DesktopAccent))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text.uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                color = DesktopPrimary,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DesktopBorder))
+    }
+}
+
+/** Highlighted metric card with a brand-coloured top rule. */
+@Composable
+fun DesktopInfoCard(
+    title: String,
+    value: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    DesktopSurfaceCard(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = DesktopHighlight, contentColor = DesktopPrimary),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(Brush.horizontalGradient(listOf(DesktopPrimary, DesktopAccent))),
+        )
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                color = DesktopPrimary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopMuted,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun DesktopStatusPill(text: String, tone: DesktopStatusTone = DesktopStatusTone.NEUTRAL) {
+    val (container, content) = when (tone) {
+        DesktopStatusTone.POSITIVE -> DesktopSuccessContainer to DesktopSuccess
+        DesktopStatusTone.WARNING -> DesktopWarningContainer to DesktopWarning
+        DesktopStatusTone.DANGER -> DesktopDangerContainer to DesktopDanger
+        DesktopStatusTone.INFO -> DesktopLightBlue to DesktopPrimary
+        DesktopStatusTone.NEUTRAL -> DesktopHighlight to DesktopPrimary
+    }
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = RoundedCornerShape(50),
+        shadowElevation = 0.dp,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun DesktopErrorCard(message: String?, onDismiss: (() -> Unit)? = null) {
+    if (message == null) return
+    DesktopSurfaceCard(
+        colors = CardDefaults.cardColors(
+            containerColor = DesktopDangerContainer,
+            contentColor = DesktopDanger,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            DesktopStatusPill("Error", DesktopStatusTone.DANGER)
+            Spacer(Modifier.width(12.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (onDismiss != null) TextButton(onClick = onDismiss) { Text("Dismiss") }
+        }
+    }
+}
+
+@Composable
+fun DesktopEmptyState(text: String) {
+    DesktopSurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = DesktopHighlight, contentColor = DesktopPrimary),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(DesktopLightBlue),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("•", style = MaterialTheme.typography.headlineMedium, color = DesktopPrimary)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+        }
+    }
+}
+
+@Composable
+fun DesktopLoadingState(message: String = "Loading bakery data...") {
+    DesktopSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = DesktopAccent,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+        }
+    }
+}
+
+/** Dropdown with a visible field label and a wide, easy-to-hit desktop button. */
+@Composable
+fun DesktopPickerMenu(
+    label: String,
+    options: List<Pair<String, String>>,
+    selectedId: String?,
+    modifier: Modifier = Modifier.width(280.dp),
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val labelText = options.firstOrNull { it.first == selectedId }?.second ?: "Select $label"
+    Column(modifier = modifier) {
+        Text(
+            label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = DesktopMuted,
+        )
+        Spacer(Modifier.height(4.dp))
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+            ) {
+                Text(labelText, maxLines = 1)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { (id, text) ->
+                    DropdownMenuItem(
+                        text = { Text(text) },
+                        onClick = { onSelect(id); expanded = false },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Equal-width metric cards on wide windows; a single column when the window is narrow. */
+@Composable
+fun DesktopResponsiveCardRow(
+    modifier: Modifier = Modifier,
+    minCardWidth: Dp = 280.dp,
+    cards: List<@Composable () -> Unit>,
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        if (maxWidth >= minCardWidth * cards.size.coerceAtLeast(1) + 16.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                cards.forEach { card -> Box(Modifier.weight(1f)) { card() } }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                cards.forEach { card -> card() }
+            }
+        }
+    }
+}
+
+/**
+ * Wide desktop windows get a persistent navigation pane beside the content;
+ * narrower windows fall back to a single column.
+ */
+@Composable
+fun DesktopTwoPane(
+    modifier: Modifier = Modifier,
+    minSplitWidth: Dp = 980.dp,
+    navigation: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        if (maxWidth >= minSplitWidth) {
+            Row {
+                Box(
+                    Modifier
+                        .width(240.dp)
+                        .background(DesktopHighlight)
+                        .padding(16.dp),
+                ) { navigation() }
+                Box(Modifier.weight(1f).padding(24.dp)) { content() }
+            }
+        } else {
+            Column {
+                Box(Modifier.fillMaxWidth().background(DesktopHighlight).padding(12.dp)) { navigation() }
+                Box(Modifier.weight(1f).padding(16.dp)) { content() }
+            }
+        }
+    }
+}

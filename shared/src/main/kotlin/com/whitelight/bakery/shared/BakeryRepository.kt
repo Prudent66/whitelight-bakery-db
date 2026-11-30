@@ -13,18 +13,35 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Shared, lenient JSON configuration: Supabase may add fields at any time. */
+private val BakeryJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+}
 
 /** Install JSON negotiation once; each platform supplies its own HTTP engine. */
 fun HttpClientConfig<*>.configureBakerySerialization() {
     install(ContentNegotiation) {
-        json(Json { ignoreUnknownKeys = true; isLenient = true })
+        json(BakeryJson)
     }
+}
+
+/** Pull the most useful human-readable message out of a Supabase JSON error body. */
+private fun errorMessage(json: JsonObject?): String? {
+    if (json == null) return null
+    return listOf("message", "error_description", "error", "msg", "details", "hint")
+        .mapNotNull { key -> (json[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } }
+        .firstOrNull()
 }
 
 /**
@@ -48,17 +65,25 @@ class BakeryRepository(
         header("Authorization", "Bearer ${session.accessToken.orEmpty()}")
     }
 
-    private fun mapFailure(e: Exception): BakeryException = when (e) {
+    private suspend fun responseMessage(response: HttpResponse): String? = try {
+        val json: JsonObject = response.body()
+        errorMessage(json)
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun mapFailure(e: Exception): BakeryException = when (e) {
         is BakeryException -> e
         is ClientRequestException -> BakeryException(
-            when (e.response.status.value) {
+            responseMessage(e.response) ?: when (e.response.status.value) {
                 401 -> "Session expired. Please sign in again."
                 403 -> "Your role cannot perform this action."
                 else -> "Request failed (${e.response.status.value})."
             },
         )
         is ServerResponseException -> BakeryException(
-            "Supabase is unavailable right now (${e.response.status.value}).",
+            responseMessage(e.response)
+                ?: "Supabase is unavailable right now (${e.response.status.value}).",
         )
         else -> BakeryException("Could not reach Supabase: ${e.message ?: "unknown error"}")
     }
@@ -102,17 +127,69 @@ class BakeryRepository(
         throw mapFailure(e)
     }
 
-    suspend fun signIn(email: String, password: String) {
-        try {
-            val token: TokenResponse = client.post("$baseUrl/auth/v1/token?grant_type=password") {
-                header("apikey", anonKey)
-                contentType(ContentType.Application.Json)
-                setBody(TokenRequest(email.trim(), password))
-            }.body()
+    /**
+     * PostgREST serialises `returns table (...)` functions as a top-level JSON array,
+     * never as an object. Decode explicitly as a list so callers can take the row they
+     * need (`.firstOrNull()` for single-row summaries) without a "Expected object" failure.
+     */
+    private suspend inline fun <reified R, reified T : Any> rpcList(
+        function: String,
+        body: T,
+    ): List<R> = try {
+        client.post("$baseUrl/rest/v1/rpc/$function") {
+            authHeaders()
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.body<List<R>>()
+    } catch (e: Exception) {
+        throw mapFailure(e)
+    }
 
-            session.accessToken = token.accessToken
+    suspend fun signIn(email: String, password: String) {
+        session.clear()
+        try {
+            // GoTrue returns descriptive JSON on 4xx too; read it before mapping the
+            // HTTP failure, and never assume access_token is present on a success body.
+            val response = try {
+                client.post("$baseUrl/auth/v1/token?grant_type=password") {
+                    header("apikey", anonKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(TokenRequest(email.trim(), password))
+                }
+            } catch (e: ClientRequestException) {
+                throw BakeryException(
+                    responseMessage(e.response) ?: when (e.response.status.value) {
+                        400, 401, 403 -> "Invalid email or password."
+                        429 -> "Too many sign-in attempts. Please wait and try again."
+                        else -> "Supabase sign-in failed (HTTP ${e.response.status.value})."
+                    },
+                )
+            } catch (e: ServerResponseException) {
+                throw BakeryException(
+                    responseMessage(e.response)
+                        ?: "Supabase sign-in is temporarily unavailable (HTTP ${e.response.status.value}).",
+                )
+            }
+            val token: TokenResponse = try {
+                response.body()
+            } catch (_: Exception) {
+                TokenResponse()
+            }
+            val status = response.status.value
+            val authError = token.authErrorMessage()
+            if (status !in 200..299 || authError != null || token.accessToken.isNullOrBlank()) {
+                throw BakeryException(
+                    authError ?: when (status) {
+                        400, 401, 403 -> "Invalid email or password."
+                        429 -> "Too many sign-in attempts. Please wait and try again."
+                        500, 502, 503, 504 -> "Supabase sign-in is temporarily unavailable."
+                        else -> "Supabase sign-in failed (HTTP $status)."
+                    },
+                )
+            }
+
             val userId = token.user?.id
-                ?: throw BakeryException("Supabase did not return a user id.")
+                ?: throw BakeryException("Supabase did not return a user id for this account.")
             val profiles: List<StaffProfile> = restGet(
                 "profiles",
                 "select" to "id,full_name,role,factory_id,is_approved,is_active,is_removed",
@@ -121,12 +198,16 @@ class BakeryRepository(
             val profile = profiles.firstOrNull()
                 ?: throw BakeryException("No staff profile exists for this account.")
 
+            session.accessToken = token.accessToken
             session.role = profile.role
             session.factoryId = profile.factoryId
             session.email = token.user?.email ?: email.trim()
             session.fullName = profile.fullName
             session.isApproved = profile.isApproved
             session.isRemoved = profile.isRemoved
+        } catch (e: BakeryException) {
+            session.clear()
+            throw e
         } catch (e: Exception) {
             session.clear()
             throw mapFailure(e)
@@ -348,7 +429,7 @@ class BakeryRepository(
 
     /** Outstanding is derived from receipt value minus recorded payments, never a stored flag. */
     suspend fun listSupplierBalances(factoryId: String?): List<SupplierBalance> =
-        rpcReturning("supplier_balances", SupplierBalanceRequest(factoryId))
+        rpcList("supplier_balances", SupplierBalanceRequest(factoryId))
 
     suspend fun createPurchaseOrder(
         supplierId: String,
@@ -440,10 +521,10 @@ class BakeryRepository(
 
     /** Derived balances: delivered value minus recorded payments, never a stored flag. */
     suspend fun listCustomerBalances(factoryId: String?): List<CustomerBalance> =
-        rpcReturning("customer_balances", CustomerBalanceRequest(factoryId))
+        rpcList("customer_balances", CustomerBalanceRequest(factoryId))
 
     suspend fun listTopDistributors(factoryId: String?, limit: Int = 10): List<TopDistributor> =
-        rpcReturning("top_distributor_sales", TopDistributorsRequest(factoryId, limit))
+        rpcList("top_distributor_sales", TopDistributorsRequest(factoryId, limit))
 
     suspend fun createSalesOrder(
         customerId: String,
@@ -499,23 +580,26 @@ class BakeryRepository(
     // Phase 7: read-only reporting and capped audit inspection
     // -----------------------------------------------------------------------
     suspend fun listFactorySnapshots(factoryId: String?): List<FactorySnapshot> =
-        rpcReturning("factory_snapshots", ProductionFactoryRequest(factoryId))
+        rpcList("factory_snapshots", ProductionFactoryRequest(factoryId))
 
-    /** Owner-only RPC; non-owners never call it. */
-    suspend fun companySnapshot(): CompanySnapshot =
-        rpcReturning("company_snapshot", EmptyRequest())
+    /** Owner-only RPC; PostgREST returns a one-row array, not a JSON object. */
+    suspend fun companySnapshot(): CompanySnapshot {
+        val rows: List<CompanySnapshot> = rpcList("company_snapshot", EmptyRequest())
+        return rows.firstOrNull()
+            ?: throw BakeryException("Company snapshot is not available for this account.")
+    }
 
     suspend fun listLowStockAlerts(factoryId: String?, limit: Int = 20): List<LowStockAlert> =
-        rpcReturning("low_stock_alerts", ReportRequest(factoryId, limit))
+        rpcList("low_stock_alerts", ReportRequest(factoryId, limit))
 
     suspend fun listRecentAuditLogs(factoryId: String?, limit: Int = 50): List<AuditLogEntry> =
-        rpcReturning("recent_audit_logs", AuditRequest(limit, factoryId))
+        rpcList("recent_audit_logs", AuditRequest(limit, factoryId))
 
     // -----------------------------------------------------------------------
     // Phase 8: owner-only account approval and role assignment
     // -----------------------------------------------------------------------
     suspend fun listManageableProfiles(): List<UserProfileInfo> =
-        rpcReturning("manageable_profiles", EmptyRequest())
+        rpcList("manageable_profiles", EmptyRequest())
 
     suspend fun approveUserAccount(
         userId: String,
@@ -537,7 +621,7 @@ class BakeryRepository(
         restGet("compliance_penalties", "select" to "*", "order" to "due_at.desc")
 
     suspend fun listModulePermissions(): List<ModulePermission> =
-        rpcReturning("my_module_permissions", EmptyRequest())
+        rpcList("my_module_permissions", EmptyRequest())
 
     suspend fun listModuleRestrictions(): List<ModuleRestriction> =
         restGet("user_module_restrictions", "select" to "*", "order" to "created_at.desc")
@@ -644,7 +728,7 @@ class BakeryRepository(
     }
 
     suspend fun listBatchSummaries(factoryId: String?): List<BatchSummary> =
-        rpcReturning("production_batch_summaries", ProductionFactoryRequest(factoryId))
+        rpcList("production_batch_summaries", ProductionFactoryRequest(factoryId))
 
     suspend fun createRecipe(
         factoryId: String,
@@ -689,14 +773,34 @@ class BakeryRepository(
     @Serializable
     private data class TokenRequest(val email: String, val password: String)
 
+    /** GoTrue may return either a token payload or an error payload - every field is optional. */
     @Serializable
     private data class TokenResponse(
-        @SerialName("access_token") val accessToken: String,
+        @SerialName("access_token") val accessToken: String? = null,
+        @SerialName("token_type") val tokenType: String? = null,
         val user: AuthUser? = null,
-    )
+        val error: String? = null,
+        @SerialName("error_description") val errorDescription: String? = null,
+        @SerialName("error_code") val errorCode: String? = null,
+        val message: String? = null,
+        val msg: String? = null,
+        val details: String? = null,
+    ) {
+        fun authErrorMessage(): String? = listOf(
+            errorDescription,
+            error,
+            message,
+            msg,
+            details,
+            errorCode,
+        ).firstOrNull { !it.isNullOrBlank() }
+    }
 
     @Serializable
-    private data class AuthUser(val id: String, val email: String? = null)
+    private data class AuthUser(
+        val id: String? = null,
+        val email: String? = null,
+    )
 
     @Serializable
     private data class AttendanceInsert(

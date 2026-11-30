@@ -58,7 +58,7 @@ fun TransfersScreen(state: BakeryAppState) {
 
         if (showForm) {
             Spacer(Modifier.height(8.dp))
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -145,7 +145,7 @@ fun TransfersScreen(state: BakeryAppState) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.transfers, key = { it.id }) { transfer ->
                     val item = state.items.firstOrNull { it.id == transfer.itemId }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

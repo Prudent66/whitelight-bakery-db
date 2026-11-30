@@ -67,7 +67,7 @@ fun DeliveriesScreen(state: BakeryAppState) {
         }
         if (showForm && state.canCreateSalesOrders) {
             Spacer(Modifier.height(8.dp))
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -159,7 +159,7 @@ private fun DeliveryRow(
     val resolvedItem = line?.let { state.items.firstOrNull { item -> item.id == it.itemId }?.name }
         ?: itemName
 
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

@@ -56,7 +56,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
         }
         if (showForm && state.canCreateSalesOrders) {
             Spacer(Modifier.height(8.dp))
-            Card(
+            SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -121,7 +121,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.salesOrders, key = { it.id }) { order ->
                     val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
-                    Card(
+                    SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
