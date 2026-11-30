@@ -776,7 +776,7 @@ class BakeryRepository(
     )
 
     @Serializable
-    private data class EmptyRequest
+    private class EmptyRequest
 
     @Serializable
     private data class ReportRequest(
