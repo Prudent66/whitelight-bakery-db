@@ -54,7 +54,7 @@ as $$
         select s.factory_id,
             coalesce(pg_catalog.sum(rb.total), 0) as spend,
             coalesce(pg_catalog.sum(
-                pg_catalog.greatest(coalesce(rb.total, 0) - coalesce(pb.total, 0), 0)
+                greatest(coalesce(rb.total, 0) - coalesce(pb.total, 0), 0)
             ), 0) as payables
         from public.suppliers s
         left join received_by_supplier rb on rb.supplier_id = s.id
@@ -75,7 +75,7 @@ as $$
         select c.factory_id,
             coalesce(pg_catalog.sum(db.total), 0) as revenue,
             coalesce(pg_catalog.sum(
-                pg_catalog.greatest(coalesce(db.total, 0) - coalesce(pb.total, 0), 0)
+                greatest(coalesce(db.total, 0) - coalesce(pb.total, 0), 0)
             ), 0) as receivables
         from public.customers c
         left join delivered_by_customer db on db.customer_id = c.id
@@ -215,7 +215,7 @@ as $$
       and public.can_access_factory(b.factory_id)
       and (p_factory_id is null or b.factory_id = p_factory_id)
     order by (i.reorder_threshold - b.quantity) desc, f.code, i.code
-    limit pg_catalog.least(pg_catalog.greatest(coalesce(p_limit, 20), 1), 100)
+    limit least(greatest(coalesce(p_limit, 20), 1), 100)
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -256,7 +256,7 @@ as $$
     )
       and (p_factory_id is null or a.factory_id = p_factory_id)
     order by a.created_at desc, a.id desc
-    limit pg_catalog.least(pg_catalog.greatest(coalesce(p_limit, 50), 1), 200)
+    limit least(greatest(coalesce(p_limit, 50), 1), 200)
 $$;
 
 -- ---------------------------------------------------------------------------

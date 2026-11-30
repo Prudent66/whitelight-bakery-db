@@ -784,7 +784,7 @@ as $$
       and public.can_access_factory(c.factory_id)
       and (p_factory_id is null or c.factory_id = p_factory_id)
     order by coalesce(delivered.total, 0) desc, c.code
-    limit pg_catalog.greatest(coalesce(p_limit, 10), 1)
+    limit greatest(coalesce(p_limit, 10), 1)
 $$;
 
 -- ---------------------------------------------------------------------------
