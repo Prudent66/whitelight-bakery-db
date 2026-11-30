@@ -301,7 +301,7 @@ set factory_id = excluded.factory_id, name = excluded.name, is_main = true;
 -- Bootstrap (run manually in the SQL editor after the first owner signs in):
 -- update public.profiles
 -- set role = 'owner', factory_id = null
--- where id = (select id from auth.users where email = 'owner@whitelightbakery.example');
+-- where id = (select id from auth.users where email = 'whitelightbakerynigeria@gmail.com');
 --
 -- Then assign each non-owner to exactly one factory, e.g.:
 -- update public.profiles set factory_id = '00000000-0000-4000-8000-000000000001'
