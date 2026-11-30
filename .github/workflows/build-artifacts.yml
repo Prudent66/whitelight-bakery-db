@@ -32,7 +32,11 @@ jobs:
       - name: Install Android SDK platforms and build tools
         shell: bash
         run: |
+          # sdkmanager stops reading early; without this, `yes` gets SIGPIPE and
+          # pipefail would fail the step even though license acceptance succeeded.
+          set +o pipefail
           yes | sdkmanager --licenses > /dev/null
+          set -o pipefail
           sdkmanager --install \
             "platforms;android-34" \
             "platforms;android-35" \
