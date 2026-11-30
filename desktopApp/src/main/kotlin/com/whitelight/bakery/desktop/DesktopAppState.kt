@@ -3,8 +3,10 @@ package com.whitelight.bakery.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.AuditLogEntry
+import com.whitelight.bakery.shared.CompliancePenalty
 import com.whitelight.bakery.shared.BakeryException
 import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.shared.BatchSummary
@@ -21,6 +23,9 @@ import com.whitelight.bakery.shared.InterFactoryTransfer
 import com.whitelight.bakery.shared.InventoryBalance
 import com.whitelight.bakery.shared.Item
 import com.whitelight.bakery.shared.LowStockAlert
+import com.whitelight.bakery.shared.ModulePermission
+import com.whitelight.bakery.shared.ModuleRestriction
+import com.whitelight.bakery.shared.PenaltyRule
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.ProductionConsumption
 import com.whitelight.bakery.shared.ProductionOutput
@@ -43,6 +48,7 @@ import com.whitelight.bakery.shared.Supplier
 import com.whitelight.bakery.shared.SupplierBalance
 import com.whitelight.bakery.shared.SupplierPayment
 import com.whitelight.bakery.shared.TopDistributor
+import com.whitelight.bakery.shared.UserProfileInfo
 import com.whitelight.bakery.shared.WarehouseInfo
 import com.whitelight.bakery.shared.WasteLineInput
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +64,10 @@ class DesktopAppState(private val scope: CoroutineScope) {
     val hasConfig: Boolean get() = DesktopAppContainer.hasConfig
 
     var isSignedIn by mutableStateOf(false)
+        private set
+    var isApproved by mutableStateOf(false)
+        private set
+    var isRemoved by mutableStateOf(false)
         private set
     var role by mutableStateOf<BakeryRole?>(null)
         private set
@@ -158,6 +168,19 @@ class DesktopAppState(private val scope: CoroutineScope) {
         private set
     var auditLogs by mutableStateOf<List<AuditLogEntry>>(emptyList())
         private set
+    var manageableProfiles by mutableStateOf<List<UserProfileInfo>>(emptyList())
+        private set
+    var modulePermissions by mutableStateOf<List<ModulePermission>>(emptyList())
+        private set
+    var penaltyRules by mutableStateOf<List<PenaltyRule>>(emptyList())
+        private set
+    var penalties by mutableStateOf<List<CompliancePenalty>>(emptyList())
+        private set
+    var moduleRestrictions by mutableStateOf<List<ModuleRestriction>>(emptyList())
+        private set
+
+    fun isModuleAllowed(module: String): Boolean =
+        isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
 
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
@@ -174,6 +197,8 @@ class DesktopAppState(private val scope: CoroutineScope) {
             try {
                 repository.signIn(email, password)
                 role = repository.session.role
+                isApproved = repository.session.isApproved
+                isRemoved = repository.session.isRemoved
                 this.email = repository.session.email
                 displayName = repository.session.fullName
                 selectedFactoryId = if (isOwner) null else repository.session.factoryId
@@ -190,10 +215,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
     }
 
     suspend fun load() {
-        if (!repository.isSignedIn()) return
+        // Unapproved accounts never load operational data.
+        if (!repository.isSignedIn() || !isApproved || isRemoved) return
         isLoading = true
         try {
             factories = repository.listFactories()
+            modulePermissions = repository.listModulePermissions()
             employees = repository.listEmployees(selectedFactoryId)
             attendance = repository.listAttendance(selectedFactoryId, attendanceDate)
             payrollRuns = repository.listPayrollRuns(selectedFactoryId)
@@ -239,6 +266,10 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 lowStockAlerts = repository.listLowStockAlerts(selectedFactoryId)
                 companySnapshot = repository.companySnapshot()
                 auditLogs = repository.listRecentAuditLogs(selectedFactoryId)
+                manageableProfiles = repository.listManageableProfiles()
+                penaltyRules = repository.listPenaltyRules()
+                penalties = repository.listPenalties()
+                moduleRestrictions = repository.listModuleRestrictions()
             }
             message = null
         } catch (e: BakeryException) {
@@ -261,6 +292,8 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 // Clear local state even when the network call fails.
             }
             isSignedIn = false
+            isApproved = false
+            isRemoved = false
             role = null
             email = null
             displayName = null
@@ -301,6 +334,11 @@ class DesktopAppState(private val scope: CoroutineScope) {
             companySnapshot = null
             lowStockAlerts = emptyList()
             auditLogs = emptyList()
+            manageableProfiles = emptyList()
+            modulePermissions = emptyList()
+            penaltyRules = emptyList()
+            penalties = emptyList()
+            moduleRestrictions = emptyList()
             selectedFactoryId = null
             message = null
             onComplete()
@@ -512,6 +550,102 @@ class DesktopAppState(private val scope: CoroutineScope) {
         productionAction(onComplete) { repository.cancelProductionBatch(batchId) }
 
     private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun approveUserAccount(
+        userId: String,
+        role: BakeryRole,
+        factoryId: String?,
+        fullName: String?,
+        onComplete: (String?) -> Unit,
+    ) = userAdminAction(onComplete) {
+        repository.approveUserAccount(userId, role, factoryId, fullName)
+    }
+
+    fun setUserAccountActive(
+        userId: String,
+        isActive: Boolean,
+        onComplete: (String?) -> Unit,
+    ) = userAdminAction(onComplete) {
+        repository.setUserAccountActive(userId, isActive)
+    }
+
+    private fun userAdminAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun createPenaltyRule(
+        factoryId: String?,
+        role: BakeryRole,
+        module: String,
+        deadlineHours: Double,
+        deductionAmount: Double,
+        isActive: Boolean,
+        onComplete: (String?) -> Unit,
+    ) = complianceAction(onComplete) {
+        repository.createPenaltyRule(factoryId, role, module, deadlineHours, deductionAmount, isActive)
+    }
+
+    fun updatePenaltyRule(
+        ruleId: String,
+        deadlineHours: Double,
+        deductionAmount: Double,
+        isActive: Boolean,
+        onComplete: (String?) -> Unit,
+    ) = complianceAction(onComplete) {
+        repository.updatePenaltyRule(ruleId, deadlineHours, deductionAmount, isActive)
+    }
+
+    fun evaluatePenalty(
+        employeeId: String,
+        role: BakeryRole,
+        module: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = complianceAction(onComplete) {
+        repository.evaluatePenalty(employeeId, role, module, notes)
+    }
+
+    fun adjustPenaltyDeduction(penaltyId: String, amount: Double, onComplete: (String?) -> Unit) =
+        complianceAction(onComplete) { repository.adjustPenaltyDeduction(penaltyId, amount) }
+
+    fun applyPenaltyToPayroll(penaltyId: String, payrollRunId: String, onComplete: (String?) -> Unit) =
+        complianceAction(onComplete) { repository.applyPenaltyToPayroll(penaltyId, payrollRunId) }
+
+    fun waivePenalty(penaltyId: String, reason: String?, onComplete: (String?) -> Unit) =
+        complianceAction(onComplete) { repository.waivePenalty(penaltyId, reason) }
+
+    fun setModuleRestriction(
+        userId: String,
+        module: String,
+        isBlocked: Boolean,
+        reason: String?,
+        onComplete: (String?) -> Unit,
+    ) = complianceAction(onComplete) {
+        repository.setModuleRestriction(userId, module, isBlocked, reason)
+    }
+
+    fun removeUserFromApp(userId: String, reason: String?, onComplete: (String?) -> Unit) =
+        complianceAction(onComplete) { repository.removeUserFromApp(userId, reason) }
+
+    private fun complianceAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         scope.launch {
             try {
                 action()

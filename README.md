@@ -1,4 +1,4 @@
-# Whitelight Bakery — Android + Owner Desktop (Phase 1, simplified Phases 2–7)
+# Whitelight Bakery — Android + Owner Desktop (Phase 1, simplified Phases 2–9)
 
 Native Kotlin apps for bakery staff: an Android app for all six roles and an
 owner-only Compose Desktop dashboard packaged for Windows. This replaces the
@@ -46,11 +46,11 @@ from `BuildConfig` at build time; on Desktop they are read at runtime from
 `whitelight.supabaseAnonKey`). The desktop dashboard accepts only a signed-in
 `owner`; any other role is blocked with a message pointing to the Android app.
 
-Apply all seven migrations with the Supabase CLI or SQL editor:
+Apply all nine migrations with the Supabase CLI or SQL editor:
 
 ```sh
 supabase link --project-ref <your-project-ref>
-supabase db push   # 001 + 002 + 003 + 004 + 005 + 006 + 007_phase7_reporting_audit.sql
+supabase db push   # 001 + ... + 008 + 009_phase9_compliance_penalties_restrictions.sql
 ```
 
 After the first owner signs in, promote that account (see the bootstrap comment at
@@ -66,14 +66,14 @@ the end of the migration) and assign every other user to exactly one factory.
 | `app/build.gradle.kts` | Android app config, Compose dependencies, env injection |
 | `app/src/main/AndroidManifest.xml` | Manifest, INTERNET permission, launcher activity |
 | `app/src/main/java/com/whitelight/bakery/MainActivity.kt` | Android entry point |
-| `app/src/main/java/com/whitelight/bakery/ui/` | Sign-in, factory switcher, Staff / Attendance / Payroll, Stock / Ledger / Transfers, Purchasing, Production, Sales and Reports screens |
+| `app/src/main/java/com/whitelight/bakery/ui/` | Sign-in, awaiting-approval and removed gates, factory switcher, module-gated Staff / Attendance / Payroll, Stock / Ledger / Transfers, Purchasing, Production, Sales, Reports and owner Users / Compliance screens |
 | `app/src/main/java/com/whitelight/bakery/state/` | Android UI state + coroutine actions |
 | `app/src/main/java/com/whitelight/bakery/AndroidAccessPolicy.kt` | All six roles allowed on Android |
 | `app/src/main/java/com/whitelight/bakery/theme/` | Blue/white palette and Material 3 theme |
 | `app/src/main/java/com/whitelight/bakery/model/` | Phase 1 model classes (`Factory`, `Warehouse`, `UserProfile`, `UserRole`, `AuditLog`) |
 | `shared/src/main/kotlin/com/whitelight/bakery/shared/` | Models, Supabase Auth/REST repository, role policy |
 | `desktopApp/build.gradle.kts` | JVM + Compose Desktop module, Windows `.exe` packaging |
-| `desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/` | Sign-in, owner gate, overview dashboard, Stock / Ledger / Transfers / Purchasing / Production / Sales / Reports tabs, blue-white desktop theme |
+| `desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/` | Sign-in, awaiting-approval and removed gates, owner gate, overview dashboard, Stock / Ledger / Transfers / Purchasing / Production / Sales / Reports / Users / Compliance tabs, blue-white desktop theme |
 | `supabase/migrations/001_phase1_core_auth_rls.sql` | Factories, warehouses, profiles, audit logs, strict RLS, frozen seeds |
 | `supabase/migrations/002_phase2_staff_attendance_payroll.sql` | Staff, attendance, payroll tables, guards and scoped RLS |
 | `supabase/migrations/003_phase3_items_stock_transfers.sql` | Items, weighted-average balances, append-only ledger, owner-only transfer RPCs |
@@ -81,6 +81,8 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/005_phase5_sales_deliveries.sql` | Customers/distributors, sales orders, payments, atomic deliveries, top-distributor summaries |
 | `supabase/migrations/006_phase6_production_recipes.sql` | Recipes with required/optional ingredients, batches, consumption, finished output, waste and derived costs/yields |
 | `supabase/migrations/007_phase7_reporting_audit.sql` | Read-only per-factory/company snapshots, capped low-stock alerts and audit trail RPCs |
+| `supabase/migrations/008_phase8_owner_account_approval.sql` | Unapproved-by-default profiles, owner-only approval/role RPC, dynamic factory validation, profile listing, audit entries |
+| `supabase/migrations/009_phase9_compliance_penalties_restrictions.sql` | SLA/deduction rules, penalty evaluation/waiver/payroll application, module restrictions with RLS enforcement, complete app removal |
 
 ## Roles and platform access
 
@@ -98,7 +100,11 @@ the Kotlin `UserRole` enum are kept in sync).
 | `accounts_payroll_officer` | allowed | yes; own factory only | no | yes; records supplier payments | no | yes; records customer payments | own factory payroll + payables/receivables | blocked — use Android app |
 
 The desktop gate is `OwnerAccessGate` in `desktopApp`; a non-owner or failed
-sign-in is blocked. Android remains open to all six roles.
+sign-in is blocked. Android remains open to all six roles **after owner approval**.
+New registrations are unapproved/inactive and see "Awaiting Owner Approval" instead
+of operational data on both apps. The owner-only Users tab (Android and Desktop)
+approves accounts, assigns one of the six roles, and selects any factory from
+`public.factories`; owner accounts are never pinned to a factory.
 
 ## Frozen factories and warehouses
 
@@ -112,7 +118,7 @@ sign-in is blocked. Android remains open to all six roles.
 | Abuja Factory 2 | `ABJ2` | `WH-ABJ2-01` |
 | Maiduguri Factory | `MDG1` | `WH-MDG1-01` |
 
-## Phase 1 / Phase 2 / Phase 3 / Phase 4 / Phase 5 / Phase 6 / Phase 7 guarantees
+## Phase 1 / Phase 2 / Phase 3 / Phase 4 / Phase 5 / Phase 6 / Phase 7 / Phase 8 / Phase 9 guarantees
 
 - `owner` can access all seven factories; every other role is restricted through
   `public.can_access_factory(factory_id)` to its assigned `factory_id`.
@@ -164,6 +170,29 @@ sign-in is blocked. Android remains open to all six roles.
 - Android report sections follow the role's existing domain flags, and the audit
   tab is owner-only; the Desktop reports tab is owner-only with company-wide cards
   plus per-factory cards using `#1E3A8A` / `#FFFFFF` / `#DBEAFE` / `#F8FAFC`.
+- New profiles default to `is_approved = false` and `is_active = false`;
+  `is_owner()`, `current_factory_id()` and `can_access_factory()` all require
+  approval, so unapproved users cannot read factory data under RLS. Existing
+  active accounts are backfilled as approved by the migration.
+- `approve_user_account()` is owner-only, validates the role against the six
+  allowed values, requires an active factory from `public.factories` for every
+  non-owner role, forces `factory_id = null` for owners, and writes an audit
+  entry. `manageable_profiles()` is also owner-only; both are `SECURITY DEFINER`
+  with a pinned search path and are revoked from `anon`.
+- Android and Desktop show a dedicated "Awaiting Owner Approval" screen and skip
+  all operational loading until approval; factory lists for role assignment are
+  read dynamically from `factories`.
+- Penalty rules are owner-only per role, module and optional factory (from
+  `public.factories`). SLA hours and deduction amounts can be changed at any time
+  and every rule change, evaluation, adjustment, waiver and payroll application is
+  audited. Penalties only touch `draft` payroll runs; approved/paid runs are never
+  modified.
+- Module restrictions are enforced in RLS on every operational table and through
+  `public.my_module_permissions()`; restricted tabs are hidden and their data is
+  not loaded on Android. `remove_user_from_app()` clears approval/active status,
+  sets `is_removed`, blocks every module, and audits the removal.
+- Removed users see a dedicated "Access Removed" screen on both apps and cannot
+  reach any operational screen.
 - Helper functions are `SECURITY DEFINER` with `set search_path = ''` and fully
   qualified names.
 - Supabase Auth sign-in/out uses the anon key only; user JWTs drive RLS. No

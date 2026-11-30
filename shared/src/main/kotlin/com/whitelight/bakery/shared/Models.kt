@@ -30,6 +30,78 @@ data class StaffProfile(
     @SerialName("full_name") val fullName: String? = null,
     val role: BakeryRole = BakeryRole.STORE_KEEPER,
     @SerialName("factory_id") val factoryId: String? = null,
+    @SerialName("is_approved") val isApproved: Boolean = false,
+    @SerialName("is_active") val isActive: Boolean = false,
+    @SerialName("is_removed") val isRemoved: Boolean = false,
+)
+
+/** Mirrors a row from public.manageable_profiles(); owner-only. */
+@Serializable
+data class UserProfileInfo(
+    val id: String,
+    val email: String? = null,
+    @SerialName("full_name") val fullName: String? = null,
+    val role: BakeryRole = BakeryRole.STORE_KEEPER,
+    @SerialName("factory_id") val factoryId: String? = null,
+    @SerialName("factory_code") val factoryCode: String? = null,
+    @SerialName("factory_name") val factoryName: String? = null,
+    @SerialName("is_approved") val isApproved: Boolean = false,
+    @SerialName("is_active") val isActive: Boolean = false,
+    @SerialName("is_removed") val isRemoved: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("approved_at") val approvedAt: String? = null,
+)
+
+/** Mirrors public.compliance_penalty_rules (009); owner-configurable SLA + deduction. */
+@Serializable
+data class PenaltyRule(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String? = null,
+    val role: BakeryRole = BakeryRole.STORE_KEEPER,
+    val module: String,
+    @SerialName("deadline_hours") val deadlineHours: Double = 0.0,
+    @SerialName("deduction_amount") val deductionAmount: Double = 0.0,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.compliance_penalties (009). */
+@Serializable
+data class CompliancePenalty(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("rule_id") val ruleId: String,
+    @SerialName("employee_id") val employeeId: String,
+    @SerialName("user_id") val userId: String? = null,
+    val role: BakeryRole = BakeryRole.STORE_KEEPER,
+    val module: String,
+    @SerialName("period_start") val periodStart: String? = null,
+    @SerialName("due_at") val dueAt: String? = null,
+    val status: String = "pending",
+    @SerialName("deduction_amount") val deductionAmount: Double = 0.0,
+    @SerialName("payroll_item_id") val payrollItemId: String? = null,
+    val notes: String? = null,
+    @SerialName("applied_at") val appliedAt: String? = null,
+    @SerialName("waived_at") val waivedAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors public.user_module_restrictions (009). */
+@Serializable
+data class ModuleRestriction(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val module: String,
+    @SerialName("is_blocked") val isBlocked: Boolean = true,
+    val reason: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Mirrors a row from public.my_module_permissions(). */
+@Serializable
+data class ModulePermission(
+    val module: String,
+    val allowed: Boolean = true,
 )
 
 /** Mirrors public.employees (002). */
@@ -552,6 +624,8 @@ class AuthSession {
     var factoryId: String? = null
     var email: String? = null
     var fullName: String? = null
+    var isApproved: Boolean = false
+    var isRemoved: Boolean = false
 
     fun clear() {
         accessToken = null
@@ -559,6 +633,8 @@ class AuthSession {
         factoryId = null
         email = null
         fullName = null
+        isApproved = false
+        isRemoved = false
     }
 }
 
@@ -639,3 +715,41 @@ fun canManageProduction(role: BakeryRole?): Boolean =
 
 /** Audit trail inspection is owner-only in the UI (SQL still scopes factory reads). */
 fun canViewAuditTrail(role: BakeryRole?): Boolean = role == BakeryRole.OWNER
+
+/** Human-readable role labels for approval and report screens. */
+fun BakeryRole.label(): String = when (this) {
+    BakeryRole.OWNER -> "Owner"
+    BakeryRole.FACTORY_MANAGER -> "Factory Manager"
+    BakeryRole.PRODUCTION_SUPERVISOR -> "Production Supervisor"
+    BakeryRole.STORE_KEEPER -> "Store Keeper"
+    BakeryRole.SALES_DELIVERY_OFFICER -> "Sales / Delivery Officer"
+    BakeryRole.ACCOUNTS_PAYROLL_OFFICER -> "Accounts / Payroll Officer"
+}
+
+val ASSIGNABLE_ROLES: List<BakeryRole> = BakeryRole.entries.toList()
+
+/** App modules that the owner may restrict per user. */
+object AppModules {
+    const val PAYROLL = "payroll"
+    const val STOCK = "stock"
+    const val PURCHASING = "purchasing"
+    const val SALES = "sales"
+    const val PRODUCTION = "production"
+    const val REPORTS = "reports"
+    const val ALL = "all"
+    val ALL_MODULES = listOf(PAYROLL, STOCK, PURCHASING, SALES, PRODUCTION, REPORTS)
+
+    /** Data-entry modules for which salary deduction rules can be configured. */
+    val PENALTY_MODULES = listOf("attendance", STOCK, PURCHASING, SALES, PRODUCTION)
+}
+
+/** Android tab/module mapping for permission checks. */
+fun appModuleForTab(tab: String): String? = when (tab) {
+    "Staff", "Attendance", "Payroll" -> AppModules.PAYROLL
+    "Stock", "Ledger", "Transfers" -> AppModules.STOCK
+    "Purchasing" -> AppModules.PURCHASING
+    "Sales" -> AppModules.SALES
+    "Production" -> AppModules.PRODUCTION
+    "Reports" -> AppModules.REPORTS
+    else -> null
+}

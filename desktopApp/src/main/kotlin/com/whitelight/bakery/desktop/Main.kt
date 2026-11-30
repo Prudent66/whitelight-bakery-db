@@ -25,6 +25,8 @@ private fun DesktopRoot(state: DesktopAppState) {
     when {
         !state.hasConfig -> DesktopConfigMissingScreen()
         !state.isSignedIn -> DesktopSignInScreen(state)
+        state.isRemoved -> DesktopRemovedFromAppScreen(state)
+        !state.isApproved -> DesktopAwaitingApprovalScreen(state)
         else -> OwnerAccessGate(
             role = state.role,
             onSignOut = { state.signOut {} },

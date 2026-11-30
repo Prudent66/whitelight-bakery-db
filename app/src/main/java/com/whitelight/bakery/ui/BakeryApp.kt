@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.AppBackground
 import com.whitelight.bakery.theme.WhitelightTheme
@@ -32,7 +33,12 @@ fun BakeryApp() {
     val state = remember(scope) { BakeryAppState(scope) }
     WhitelightTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
-            if (!state.isSignedIn) SignInScreen(state) else BakeryShell(state)
+            when {
+                !state.isSignedIn -> SignInScreen(state)
+                state.isRemoved -> RemovedFromAppScreen(state)
+                !state.isApproved -> AwaitingApprovalScreen(state)
+                else -> BakeryShell(state)
+            }
         }
     }
 }
@@ -41,16 +47,20 @@ fun BakeryApp() {
 @Composable
 private fun BakeryShell(state: BakeryAppState) {
     val tabs = buildList {
-        if (state.canUseWorkforceTools) {
+        if (state.canUseWorkforceTools && state.isModuleAllowed(AppModules.PAYROLL)) {
             addAll(listOf("Staff", "Attendance", "Payroll"))
         }
-        if (state.canUseStockTools) {
+        if (state.canUseStockTools && state.isModuleAllowed(AppModules.STOCK)) {
             addAll(listOf("Stock", "Ledger", "Transfers"))
         }
-        if (state.canUsePurchasing) add("Purchasing")
-        if (state.canUseProduction) add("Production")
-        if (state.canUseSales) add("Sales")
-        add("Reports")
+        if (state.canUsePurchasing && state.isModuleAllowed(AppModules.PURCHASING)) add("Purchasing")
+        if (state.canUseProduction && state.isModuleAllowed(AppModules.PRODUCTION)) add("Production")
+        if (state.canUseSales && state.isModuleAllowed(AppModules.SALES)) add("Sales")
+        if (state.isModuleAllowed(AppModules.REPORTS)) add("Reports")
+        if (state.isOwner) {
+            add("Users")
+            add("Compliance")
+        }
         if (isEmpty()) add("Home")
     }
     var selectedTab by remember { mutableStateOf(0) }
@@ -107,6 +117,8 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Production" -> ProductionScreen(state)
                 "Sales" -> SalesScreen(state)
                 "Reports" -> ReportsScreen(state)
+                "Users" -> UsersScreen(state)
+                "Compliance" -> ComplianceScreen(state)
                 else -> HomeScreen(state)
             }
         }

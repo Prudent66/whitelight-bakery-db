@@ -115,7 +115,7 @@ class BakeryRepository(
                 ?: throw BakeryException("Supabase did not return a user id.")
             val profiles: List<StaffProfile> = restGet(
                 "profiles",
-                "select" to "id,full_name,role,factory_id",
+                "select" to "id,full_name,role,factory_id,is_approved,is_active,is_removed",
                 "id" to "eq.$userId",
             )
             val profile = profiles.firstOrNull()
@@ -125,6 +125,8 @@ class BakeryRepository(
             session.factoryId = profile.factoryId
             session.email = token.user?.email ?: email.trim()
             session.fullName = profile.fullName
+            session.isApproved = profile.isApproved
+            session.isRemoved = profile.isRemoved
         } catch (e: Exception) {
             session.clear()
             throw mapFailure(e)
@@ -509,6 +511,85 @@ class BakeryRepository(
     suspend fun listRecentAuditLogs(factoryId: String?, limit: Int = 50): List<AuditLogEntry> =
         rpcReturning("recent_audit_logs", AuditRequest(limit, factoryId))
 
+    // -----------------------------------------------------------------------
+    // Phase 8: owner-only account approval and role assignment
+    // -----------------------------------------------------------------------
+    suspend fun listManageableProfiles(): List<UserProfileInfo> =
+        rpcReturning("manageable_profiles", EmptyRequest())
+
+    suspend fun approveUserAccount(
+        userId: String,
+        role: BakeryRole,
+        factoryId: String?,
+        fullName: String? = null,
+    ) = rpc("approve_user_account", ApproveUserRequest(userId, role.name.lowercase(), factoryId, fullName))
+
+    suspend fun setUserAccountActive(userId: String, isActive: Boolean) =
+        rpc("set_user_account_active", SetUserActiveRequest(userId, isActive))
+
+    // -----------------------------------------------------------------------
+    // Phase 9: compliance penalties and module restrictions
+    // -----------------------------------------------------------------------
+    suspend fun listPenaltyRules(): List<PenaltyRule> =
+        restGet("compliance_penalty_rules", "select" to "*", "order" to "role.asc")
+
+    suspend fun listPenalties(): List<CompliancePenalty> =
+        restGet("compliance_penalties", "select" to "*", "order" to "due_at.desc")
+
+    suspend fun listModulePermissions(): List<ModulePermission> =
+        rpcReturning("my_module_permissions", EmptyRequest())
+
+    suspend fun listModuleRestrictions(): List<ModuleRestriction> =
+        restGet("user_module_restrictions", "select" to "*", "order" to "created_at.desc")
+
+    suspend fun createPenaltyRule(
+        factoryId: String?,
+        role: BakeryRole,
+        module: String,
+        deadlineHours: Double,
+        deductionAmount: Double,
+        isActive: Boolean = true,
+    ): String = rpcReturning(
+        "create_penalty_rule",
+        PenaltyRuleRequest(factoryId, role.name.lowercase(), module, deadlineHours, deductionAmount, isActive),
+    )
+
+    suspend fun updatePenaltyRule(
+        ruleId: String,
+        deadlineHours: Double,
+        deductionAmount: Double,
+        isActive: Boolean,
+    ) = rpc("update_penalty_rule", UpdatePenaltyRuleRequest(ruleId, deadlineHours, deductionAmount, isActive))
+
+    suspend fun evaluatePenalty(
+        employeeId: String,
+        role: BakeryRole,
+        module: String,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "evaluate_compliance_penalty",
+        EvaluatePenaltyRequest(employeeId, role.name.lowercase(), module, notes),
+    )
+
+    suspend fun adjustPenaltyDeduction(penaltyId: String, amount: Double) =
+        rpc("adjust_penalty_deduction", AdjustPenaltyRequest(penaltyId, amount))
+
+    suspend fun applyPenaltyToPayroll(penaltyId: String, payrollRunId: String) =
+        rpc("apply_penalty_to_payroll", ApplyPenaltyRequest(penaltyId, payrollRunId))
+
+    suspend fun waivePenalty(penaltyId: String, reason: String? = null) =
+        rpc("waive_penalty", WaivePenaltyRequest(penaltyId, reason))
+
+    suspend fun setModuleRestriction(
+        userId: String,
+        module: String,
+        isBlocked: Boolean,
+        reason: String? = null,
+    ) = rpc("set_module_restriction", ModuleRestrictionRequest(userId, module, isBlocked, reason))
+
+    suspend fun removeUserFromApp(userId: String, reason: String? = null) =
+        rpc("remove_user_from_app", RemoveUserRequest(userId, reason))
+
     @Serializable
     private data class TokenRequest(val email: String, val password: String)
 
@@ -707,5 +788,77 @@ class BakeryRepository(
     private data class AuditRequest(
         @SerialName("p_limit") val limit: Int = 50,
         @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class ApproveUserRequest(
+        @SerialName("p_user_id") val userId: String,
+        @SerialName("p_role") val role: String,
+        @SerialName("p_factory_id") val factoryId: String? = null,
+        @SerialName("p_full_name") val fullName: String? = null,
+    )
+
+    @Serializable
+    private data class SetUserActiveRequest(
+        @SerialName("p_user_id") val userId: String,
+        @SerialName("p_is_active") val isActive: Boolean,
+    )
+
+    @Serializable
+    private data class PenaltyRuleRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+        @SerialName("p_role") val role: String,
+        @SerialName("p_module") val module: String,
+        @SerialName("p_deadline_hours") val deadlineHours: Double,
+        @SerialName("p_deduction_amount") val deductionAmount: Double,
+        @SerialName("p_is_active") val isActive: Boolean = true,
+    )
+
+    @Serializable
+    private data class UpdatePenaltyRuleRequest(
+        @SerialName("p_rule_id") val ruleId: String,
+        @SerialName("p_deadline_hours") val deadlineHours: Double,
+        @SerialName("p_deduction_amount") val deductionAmount: Double,
+        @SerialName("p_is_active") val isActive: Boolean,
+    )
+
+    @Serializable
+    private data class EvaluatePenaltyRequest(
+        @SerialName("p_employee_id") val employeeId: String,
+        @SerialName("p_role") val role: String,
+        @SerialName("p_module") val module: String,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class AdjustPenaltyRequest(
+        @SerialName("p_penalty_id") val penaltyId: String,
+        @SerialName("p_amount") val amount: Double,
+    )
+
+    @Serializable
+    private data class ApplyPenaltyRequest(
+        @SerialName("p_penalty_id") val penaltyId: String,
+        @SerialName("p_payroll_run_id") val payrollRunId: String,
+    )
+
+    @Serializable
+    private data class WaivePenaltyRequest(
+        @SerialName("p_penalty_id") val penaltyId: String,
+        @SerialName("p_reason") val reason: String? = null,
+    )
+
+    @Serializable
+    private data class ModuleRestrictionRequest(
+        @SerialName("p_user_id") val userId: String,
+        @SerialName("p_module") val module: String,
+        @SerialName("p_is_blocked") val isBlocked: Boolean,
+        @SerialName("p_reason") val reason: String? = null,
+    )
+
+    @Serializable
+    private data class RemoveUserRequest(
+        @SerialName("p_target_user_id") val userId: String,
+        @SerialName("p_reason") val reason: String? = null,
     )
 }
