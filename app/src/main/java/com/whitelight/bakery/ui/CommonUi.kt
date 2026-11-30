@@ -340,7 +340,7 @@ fun ResponsiveCardRow(
             }
         } else {
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                cards.forEach { card() }
+                cards.forEach { card -> card() }
             }
         }
     }
