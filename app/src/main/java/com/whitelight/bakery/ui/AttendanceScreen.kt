@@ -35,7 +35,7 @@ fun AttendanceScreen(state: BakeryAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(
             value = state.attendanceDate,
-            onValueChange = { state.setAttendanceDate(it) },
+            onValueChange = { state.updateAttendanceDate(it) },
             label = { Text("Work date (YYYY-MM-DD)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

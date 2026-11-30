@@ -373,12 +373,12 @@ class BakeryAppState(private val scope: CoroutineScope) {
         scope.launch { load() }
     }
 
-    fun setAttendanceDate(value: String) {
+    fun updateAttendanceDate(value: String) {
         attendanceDate = value
         scope.launch { load() }
     }
 
-    fun setPayrollMonth(value: String) {
+    fun updatePayrollMonth(value: String) {
         payrollMonth = if (value.length == 7) "$value-01" else value
         scope.launch { load() }
     }

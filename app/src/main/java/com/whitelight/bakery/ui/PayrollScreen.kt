@@ -33,7 +33,7 @@ fun PayrollScreen(state: BakeryAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(
             value = monthLabel,
-            onValueChange = { state.setPayrollMonth(it) },
+            onValueChange = { state.updatePayrollMonth(it) },
             label = { Text("Period month (YYYY-MM)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
