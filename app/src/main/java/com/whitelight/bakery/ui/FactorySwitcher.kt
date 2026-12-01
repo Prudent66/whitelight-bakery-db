@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.shared.FactoryInfo
 
 /** Owner gets "All Factories" plus the 7 sites; other roles see only their site. */
@@ -48,11 +49,19 @@ fun FactorySwitcher(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.fillMaxWidth(),
+            properties = PopupProperties(focusable = false),
         ) {
             if (isOwner) {
                 DropdownMenuItem(
                     text = { Text("All Factories") },
                     onClick = { onSelect(null); expanded = false },
+                )
+            }
+            if (factories.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(pickerEmptyMessage("Factory")) },
+                    enabled = false,
+                    onClick = {},
                 )
             }
             factories.forEach { factory ->

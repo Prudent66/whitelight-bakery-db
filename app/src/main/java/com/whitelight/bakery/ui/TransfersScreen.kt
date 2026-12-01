@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Site staff raise requests; only the owner can approve, dispatch and receive. */
@@ -210,12 +211,24 @@ private fun SelectionMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.fillMaxWidth(),
+            properties = PopupProperties(focusable = false),
         ) {
-            options.forEach { (id, text) ->
+            if (options.isEmpty()) {
                 DropdownMenuItem(
-                    text = { Text(text) },
-                    onClick = { onSelect(id); expanded = false },
+                    text = { Text(pickerEmptyMessage(label)) },
+                    enabled = false,
+                    onClick = {},
                 )
+            } else {
+                options.forEach { (id, text) ->
+                    DropdownMenuItem(
+                        text = { Text(text) },
+                        onClick = {
+                            onSelect(id)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }

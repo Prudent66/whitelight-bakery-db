@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 
 /** Owner view of inter-factory transfers with the approve/dispatch/receive workflow. */
 @Composable
@@ -168,9 +169,27 @@ private fun SelectionMenu(
     val labelText = options.firstOrNull { it.first == selectedId }?.second ?: "Select $label"
     Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.width(240.dp)) { Text(labelText) }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (id, text) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(id); expanded = false })
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false),
+        ) {
+            if (options.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(desktopPickerEmptyMessage(label)) },
+                    enabled = false,
+                    onClick = {},
+                )
+            } else {
+                options.forEach { (id, text) ->
+                    DropdownMenuItem(
+                        text = { Text(text) },
+                        onClick = {
+                            onSelect(id)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }

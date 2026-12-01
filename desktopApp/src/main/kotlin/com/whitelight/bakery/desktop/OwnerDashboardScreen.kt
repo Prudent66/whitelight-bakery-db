@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -64,7 +65,11 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
 
         Box {
             OutlinedButton(onClick = { expanded = true }) { Text("Scope: $scopeLabel") }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = false),
+            ) {
                 DropdownMenuItem(
                     text = { Text("All Factories") },
                     onClick = { state.selectFactory(null); expanded = false },

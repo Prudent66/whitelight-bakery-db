@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.theme.Border
 import com.whitelight.bakery.theme.BrandAccent
@@ -378,6 +379,13 @@ fun LoadingState(message: String = "Loading bakery data...") {
     }
 }
 
+/** Human-readable message shown when a picker has no rows to display. */
+internal fun pickerEmptyMessage(label: String): String {
+    val name = label.trim().lowercase()
+    val plural = if (name == "factory") "factories" else "${name}s"
+    return "No $plural available yet"
+}
+
 /** Compact dropdown reused by forms across the app. */
 @Composable
 fun PickerMenu(
@@ -407,12 +415,29 @@ fun PickerMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier.fillMaxWidth(),
+                properties = PopupProperties(focusable = false),
             ) {
-                options.forEach { (id, text) ->
+                if (options.isEmpty()) {
                     DropdownMenuItem(
-                        text = { Text(text) },
-                        onClick = { onSelect(id); expanded = false },
+                        text = {
+                            Text(
+                                text = pickerEmptyMessage(label),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        enabled = false,
+                        onClick = {},
                     )
+                } else {
+                    options.forEach { (id, text) ->
+                        DropdownMenuItem(
+                            text = { Text(text) },
+                            onClick = {
+                                onSelect(id)
+                                expanded = false
+                            },
+                        )
+                    }
                 }
             }
         }

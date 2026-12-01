@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,8 @@ import com.whitelight.bakery.shared.CompliancePenalty
 import com.whitelight.bakery.shared.PenaltyRule
 import com.whitelight.bakery.shared.label
 import com.whitelight.bakery.state.BakeryAppState
+import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.White
 
 /** Owner-only compliance controls: SLA/deduction rules and penalty review. */
 @Composable
@@ -84,18 +88,30 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction amount", modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 ErrorBanner(error)
-                Button(onClick = {
-                    val h = hours.toDoubleOrNull()
-                    val a = amount.toDoubleOrNull()
-                    if (h == null || h <= 0 || a == null || a < 0) {
-                        error = "Enter a positive deadline and a non-negative deduction."
-                    } else {
-                        state.createPenaltyRule(factoryId, role, module, h, a, true) { message ->
-                            error = message
-                            if (message == null) { hours = "24"; amount = "0" }
+                Button(
+                    onClick = {
+                        val h = hours.toDoubleOrNull()
+                        val a = amount.toDoubleOrNull()
+                        if (h == null || h <= 0 || a == null || a < 0) {
+                            error = "Enter a positive deadline and a non-negative deduction."
+                        } else {
+                            state.createPenaltyRule(factoryId, role, module, h, a, true) { message ->
+                                error = message
+                                if (message == null) { hours = "24"; amount = "0" }
+                            }
                         }
-                    }
-                }) { Text("Add rule") }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BrandPrimary,
+                        contentColor = White,
+                    ),
+                ) {
+                    Text("Save deadline rule")
+                }
             }
         }
 

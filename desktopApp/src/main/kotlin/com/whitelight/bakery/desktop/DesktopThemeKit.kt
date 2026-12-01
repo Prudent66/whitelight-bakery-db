@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
 
 /** Desktop status tones; mirrors the Android app vocabulary. */
@@ -292,6 +293,13 @@ fun DesktopLoadingState(message: String = "Loading bakery data...") {
     }
 }
 
+/** Human-readable message shown when a desktop picker has no rows to display. */
+internal fun desktopPickerEmptyMessage(label: String): String {
+    val name = label.trim().lowercase()
+    val plural = if (name == "factory") "factories" else "${name}s"
+    return "No $plural available yet"
+}
+
 /** Dropdown with a visible field label and a wide, easy-to-hit desktop button. */
 @Composable
 fun DesktopPickerMenu(
@@ -318,12 +326,32 @@ fun DesktopPickerMenu(
             ) {
                 Text(labelText, maxLines = 1)
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { (id, text) ->
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = false),
+            ) {
+                if (options.isEmpty()) {
                     DropdownMenuItem(
-                        text = { Text(text) },
-                        onClick = { onSelect(id); expanded = false },
+                        text = {
+                            Text(
+                                text = desktopPickerEmptyMessage(label),
+                                color = DesktopMuted,
+                            )
+                        },
+                        enabled = false,
+                        onClick = {},
                     )
+                } else {
+                    options.forEach { (id, text) ->
+                        DropdownMenuItem(
+                            text = { Text(text) },
+                            onClick = {
+                                onSelect(id)
+                                expanded = false
+                            },
+                        )
+                    }
                 }
             }
         }
