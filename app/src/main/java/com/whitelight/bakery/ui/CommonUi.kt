@@ -1,7 +1,6 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +54,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -398,7 +397,32 @@ internal fun pickerEmptyMessage(label: String): String {
 }
 
 
-/** Scrollable list with a visible, draggable vertical scrollbar. */
+/** Visible vertical scrollbar drawn from core Compose primitives. */
+@Composable
+internal fun VerticalScrollIndicator(
+    progress: Float,
+    viewportPx: Float,
+    maxScrollPx: Int,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val thumbPx = (viewportPx * viewportPx / (viewportPx + maxScrollPx.coerceAtLeast(0)))
+        .coerceIn(32f, viewportPx)
+    Box(modifier.width(8.dp), contentAlignment = Alignment.TopCenter) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer { translationY = (viewportPx - thumbPx) * progress.coerceIn(0f, 1f) }
+                .width(6.dp)
+                .height(with(density) { thumbPx.toDp() })
+                .background(
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
+                    RoundedCornerShape(3.dp),
+                ),
+        )
+    }
+}
+
+/** Scrollable list with a visible vertical scrollbar. */
 @Composable
 fun BakeryLazyColumn(
     modifier: Modifier = Modifier,
@@ -407,26 +431,30 @@ fun BakeryLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.matchParentSize(),
+            modifier = Modifier.fillMaxSize(),
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
             content = content,
         )
-        VerticalScrollbar(
-            adapter = rememberScrollbarAdapter(listState),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .padding(end = 2.dp)
-                .width(6.dp),
+        val density = LocalDensity.current
+        val viewportPx = with(density) { maxHeight.toPx() }
+        val info = listState.layoutInfo
+        val progress = if (info.totalItemsCount > 1) {
+            (info.visibleItemsInfo.firstOrNull()?.index ?: 0).toFloat() / (info.totalItemsCount - 1)
+        } else 0f
+        VerticalScrollIndicator(
+            progress = progress,
+            viewportPx = viewportPx,
+            maxScrollPx = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(0),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         )
     }
 }
 
-/** Scrollable column with a visible, draggable vertical scrollbar. */
+/** Scrollable column with a visible vertical scrollbar. */
 @Composable
 fun BakeryScrollableColumn(
     modifier: Modifier = Modifier,
@@ -435,22 +463,23 @@ fun BakeryScrollableColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState),
+            modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
             content = content,
         )
-        VerticalScrollbar(
-            adapter = rememberScrollbarAdapter(scrollState),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .padding(end = 2.dp)
-                .width(6.dp),
+        val density = LocalDensity.current
+        val viewportPx = with(density) { maxHeight.toPx() }
+        val progress = if (scrollState.maxValue > 0) {
+            scrollState.value.toFloat() / scrollState.maxValue
+        } else 0f
+        VerticalScrollIndicator(
+            progress = progress,
+            viewportPx = viewportPx,
+            maxScrollPx = scrollState.maxValue,
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         )
     }
 }

@@ -1,12 +1,10 @@
 package com.whitelight.bakery.ui
 
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -61,16 +58,21 @@ fun SignInScreen(state: BakeryAppState) {
     var submitError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    val density = LocalDensity.current
     val scrollState = rememberScrollState()
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val compact = maxWidth < 600.dp
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(BrandPrimaryDark, BrandPrimary)))
+            .imePadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val compact = maxWidth < 600.dp
         val cardWidth = if (compact) (maxWidth - 32.dp).coerceAtLeast(280.dp) else 460.dp
         val cardPadding = if (compact) 20.dp else 32.dp
-        // Respect the keyboard even when the window does not resize (landscape / adjustPan).
-        val availableHeight = maxHeight - with(density) { WindowInsets.ime.getBottom(density).toDp() }
-        val maxCardHeight = (availableHeight - if (compact) 24.dp else 64.dp).coerceAtLeast(240.dp)
+        // BoxWithConstraints sees the ime-padded area, so the card never hides behind the keyboard.
+        val maxCardHeight = (maxHeight - if (compact) 24.dp else 64.dp).coerceAtLeast(240.dp)
         val titleStyle = if (compact) MaterialTheme.typography.headlineSmall
         else MaterialTheme.typography.headlineMedium
         val bodyStyle = if (compact) MaterialTheme.typography.bodySmall
@@ -94,14 +96,6 @@ fun SignInScreen(state: BakeryAppState) {
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(listOf(BrandPrimaryDark, BrandPrimary)),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
             SurfaceCard(modifier = Modifier.width(cardWidth).heightIn(max = maxCardHeight)) {
                 Box {
                     Column(
@@ -247,13 +241,18 @@ fun SignInScreen(state: BakeryAppState) {
                         )
                     }
 
-                    VerticalScrollbar(
-                        adapter = rememberScrollbarAdapter(scrollState),
+                    val density = LocalDensity.current
+                    val viewportPx = with(density) { maxHeight.toPx() }
+                    val progress = if (scrollState.maxValue > 0) {
+                        scrollState.value.toFloat() / scrollState.maxValue
+                    } else 0f
+                    VerticalScrollIndicator(
+                        progress = progress,
+                        viewportPx = viewportPx,
+                        maxScrollPx = scrollState.maxValue,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(end = 2.dp)
-                            .width(6.dp),
+                            .fillMaxHeight(),
                     )
                 }
             }
