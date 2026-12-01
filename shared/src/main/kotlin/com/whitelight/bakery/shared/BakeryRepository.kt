@@ -17,6 +17,11 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -48,11 +53,56 @@ private fun isJwt(value: String?): Boolean {
     return token.startsWith("eyJ") && token.count { it == '.' } == 2
 }
 
+private const val MAX_TRANSIENT_RETRIES = 3
+private const val INITIAL_BACKOFF_MS = 400L
+
+private fun isTransientNetworkFailure(e: Throwable): Boolean = when (e) {
+    is UnknownHostException, is SocketTimeoutException, is ConnectException -> true
+    else -> false
+}
+
+/** Retry DNS, connection and timeout failures with modest exponential backoff. */
+private suspend fun <T> retryTransientNetwork(block: suspend () -> T): T {
+    var attempt = 0
+    while (true) {
+        try {
+            return block()
+        } catch (e: Exception) {
+            if (!isTransientNetworkFailure(e) || attempt >= MAX_TRANSIENT_RETRIES) throw e
+            delay(INITIAL_BACKOFF_MS * (1L shl attempt))
+            attempt++
+        }
+    }
+}
+
+/** Friendly, URL-free messages for connectivity and validation failures. */
+private fun friendlyNetworkMessage(e: Exception): String = when (e) {
+    is UnknownHostException -> "No internet connection. Check your connection and try again."
+    is SocketTimeoutException -> "The server took too long to respond. Please try again."
+    is ConnectException -> "Cannot connect to the server. Check your connection and try again."
+    else -> "Unable to reach the server. Check your connection and try again."
+}
+
+/** Never leak raw URLs, exception class names or internal timeout strings to the UI. */
+private fun sanitizeUserMessage(raw: String?): String? {
+    val value = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val lower = value.lowercase()
+    return when {
+        lower.contains("http://") || lower.contains("https://") ->
+            "Unable to reach the server. Check your connection and try again."
+        lower.contains("timeout") || lower.contains("timed out") ->
+            "The server took too long to respond. Please try again."
+        lower.contains("unknownhost") || lower.contains("connectexception") ->
+            "No internet connection. Check your connection and try again."
+        else -> value
+    }
+}
+
 /** Pull the most useful human-readable message out of a Supabase JSON error body. */
 private fun errorMessage(json: JsonObject?): String? {
     if (json == null) return null
     return listOf("message", "error_description", "error", "msg", "details", "hint")
-        .mapNotNull { key -> (json[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } }
+        .mapNotNull { key -> sanitizeUserMessage((json[key] as? JsonPrimitive)?.content) }
         .firstOrNull()
 }
 
@@ -149,17 +199,22 @@ class BakeryRepository(
             responseMessage(e.response)
                 ?: "Supabase is unavailable right now (${e.response.status.value}).",
         )
-        else -> BakeryException("Could not reach Supabase: ${e.message ?: "unknown error"}")
+        else -> BakeryException(
+            if (e is IOException) friendlyNetworkMessage(e)
+            else "Something went wrong. Please try again.",
+        )
     }
 
     private suspend inline fun <reified T> restGet(
         table: String,
         vararg filters: Pair<String, String>,
     ): List<T> = try {
-        client.get("$baseUrl/rest/v1/$table") {
-            supabaseHeaders()
-            filters.forEach { (key, value) -> parameter(key, value) }
-        }.decodeSuccess()
+        retryTransientNetwork {
+            client.get("$baseUrl/rest/v1/$table") {
+                supabaseHeaders()
+                filters.forEach { (key, value) -> parameter(key, value) }
+            }.decodeSuccess<List<T>>()
+        }
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -200,11 +255,13 @@ class BakeryRepository(
         function: String,
         body: T,
     ): List<R> = try {
-        client.post("$baseUrl/rest/v1/rpc/$function") {
-            supabaseHeaders()
-            contentType(ContentType.Application.Json)
-            setBody(body)
-        }.decodeSuccess()
+        retryTransientNetwork {
+            client.post("$baseUrl/rest/v1/rpc/$function") {
+                supabaseHeaders()
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }.decodeSuccess<List<R>>()
+        }
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -214,11 +271,13 @@ class BakeryRepository(
         try {
             // Auth requests always carry apikey. A publishable key is NOT a bearer
             // token; only a legacy JWT anon key may be attached as Authorization.
-            val authText = client.post("$baseUrl/auth/v1/token?grant_type=password") {
-                supabaseHeaders()
-                contentType(ContentType.Application.Json)
-                setBody(TokenRequest(email.trim(), password))
-            }.requireSuccessBody()
+            val authText = retryTransientNetwork {
+                client.post("$baseUrl/auth/v1/token?grant_type=password") {
+                    supabaseHeaders()
+                    contentType(ContentType.Application.Json)
+                    setBody(TokenRequest(email.trim(), password))
+                }.requireSuccessBody()
+            }
 
             val token: TokenResponse = try {
                 BakeryJson.decodeFromString(authText)
@@ -840,7 +899,7 @@ class BakeryRepository(
             msg,
             details,
             errorCode,
-        ).firstOrNull { !it.isNullOrBlank() }
+        ).mapNotNull { sanitizeUserMessage(it) }.firstOrNull()
     }
 
     @Serializable

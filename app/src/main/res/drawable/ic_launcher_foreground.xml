@@ -4,43 +4,60 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- White artisan loaf with wheat-gold grains rising from it. -->
+    <!-- Golden ring framing the emblem. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,20.5 A33.5,33.5 0 1,1 54,87.5 A33.5,33.5 0 1,1 54,20.5 Z"
+        android:strokeColor="#EAB308"
+        android:strokeWidth="2" />
+
+    <!-- Centred wheat stalk with three mirrored pairs of grains. -->
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M52.4,25.9 L55.6,25.9 L55.6,59.4 L52.4,59.4 Z" />
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M44.8,27.0 C38.9,27.0 38.9,33.4 44.8,33.4 C50.7,33.4 50.7,27.0 44.8,27.0 Z" />
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M63.2,27.0 C57.3,27.0 57.3,33.4 63.2,33.4 C69.1,33.4 69.1,27.0 63.2,27.0 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M44.8,37.8 C38.9,37.8 38.9,44.2 44.8,44.2 C50.7,44.2 50.7,37.8 44.8,37.8 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M63.2,37.8 C57.3,37.8 57.3,44.2 63.2,44.2 C69.1,44.2 69.1,37.8 63.2,37.8 Z" />
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M44.8,48.6 C38.9,48.6 38.9,55.0 44.8,55.0 C50.7,55.0 50.7,48.6 44.8,48.6 Z" />
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M63.2,48.6 C57.3,48.6 57.3,55.0 63.2,55.0 C69.1,55.0 69.1,48.6 63.2,48.6 Z" />
+
+    <!-- White artisan loaf, centred on the same axis. -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M28,76 C28,56 39,42 54,42 C69,42 80,56 80,76 Z" />
+        android:pathData="M28.1,84.2 C28.1,67.0 38.9,54.0 54.0,54.0 C69.1,54.0 79.9,67.0 79.9,84.2 Z" />
     <path
-        android:fillColor="#1E3A8A"
-        android:fillAlpha="0.45"
-        android:pathData="M42,64 L46,56 L49,59 Z" />
+        android:fillColor="@android:color/transparent"
+        android:pathData="M34.6,86.4 L73.4,86.4"
+        android:strokeColor="#EAB308"
+        android:strokeWidth="2" />
+
+    <!-- Blue scoring slashes keep the bread readable at launcher size. -->
     <path
-        android:fillColor="#1E3A8A"
-        android:fillAlpha="0.45"
-        android:pathData="M51,60 L55,52 L58,55 Z" />
+        android:fillColor="@android:color/transparent"
+        android:pathData="M41.0,76.7 L47.5,65.9"
+        android:strokeColor="#1E3A8A"
+        android:strokeWidth="2" />
     <path
-        android:fillColor="#1E3A8A"
-        android:fillAlpha="0.45"
-        android:pathData="M60,64 L64,56 L67,59 Z" />
-    <!-- Wheat stem. -->
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54.0,77.8 L54.0,65.9"
+        android:strokeColor="#1E3A8A"
+        android:strokeWidth="2" />
     <path
-        android:fillColor="#E3B341"
-        android:pathData="M52,80 L56,80 L56,22 L52,22 Z" />
-    <!-- Upper grains. -->
-    <path
-        android:fillColor="#E3B341"
-        android:pathData="M54,38 C48,36 44,30 45,24 C51,26 55,32 54,38 Z" />
-    <path
-        android:fillColor="#E3B341"
-        android:pathData="M54,38 C60,36 64,30 63,24 C57,26 53,32 54,38 Z" />
-    <path
-        android:fillColor="#E3B341"
-        android:pathData="M54,56 C48,54 44,48 45,42 C51,44 55,50 54,56 Z" />
-    <path
-        android:fillColor="#E3B341"
-        android:pathData="M54,56 C60,54 64,48 63,42 C57,44 53,50 54,56 Z" />
-    <path
-        android:fillColor="#E3B341"
-        android:pathData="M54,72 C49,70 46,65 47,60 C52,62 55,67 54,72 Z" />
-    <path
-        android:fillColor="#E3B341"
-        android:pathData="M54,72 C59,70 62,65 61,60 C56,62 53,67 54,72 Z" />
+        android:fillColor="@android:color/transparent"
+        android:pathData="M67.0,76.7 L60.5,65.9"
+        android:strokeColor="#1E3A8A"
+        android:strokeWidth="2" />
 </vector>

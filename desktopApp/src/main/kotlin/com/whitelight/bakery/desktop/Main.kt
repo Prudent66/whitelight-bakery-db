@@ -11,7 +11,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "Whitelight Bakery - Owner Dashboard",
-        icon = painterResource("whitelight-bakery.png"),
+        icon = painterResource("icon.png"),
     ) {
         WhitelightDesktopTheme {
             val scope = rememberCoroutineScope()

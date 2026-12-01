@@ -10,7 +10,9 @@ import androidx.compose.ui.graphics.Color
 val BrandPrimary = Color(0xFF1E3A8A)      // #1E3A8A
 val BrandPrimaryDark = Color(0xFF172E6E)
 val BrandAccent = Color(0xFF2563EB)
-val WheatGold = Color(0xFFE3B341)
+val Golden = Color(0xFFEAB308)           // #EAB308
+val GoldenDark = Color(0xFFF59E0B)       // #F59E0B
+val WheatGold = Golden                   // Backwards-compatible alias
 val White = Color(0xFFFFFFFF)
 val LightBlue = Color(0xFFDBEAFE)         // #DBEAFE
 val Highlight = Color(0xFFEFF6FF)         // #EFF6FF

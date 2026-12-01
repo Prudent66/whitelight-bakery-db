@@ -1,7 +1,6 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -9,16 +8,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,64 +31,126 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
-import com.whitelight.bakery.theme.BrandAccent
 import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.BrandPrimaryDark
+import com.whitelight.bakery.theme.Golden
+import com.whitelight.bakery.theme.GoldenDark
+import com.whitelight.bakery.theme.MutedText
+import com.whitelight.bakery.theme.White
 
+/** Responsive staff sign-in: blue field, white card, centred bread-and-wheat emblem. */
 @Composable
 fun SignInScreen(state: BakeryAppState) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var submitError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxWidth < 600.dp
-        val cardWidth = if (compact) maxWidth else 460.dp
+        val cardWidth = if (compact) (maxWidth - 32.dp).coerceAtLeast(280.dp) else 460.dp
+        val cardPadding = if (compact) 20.dp else 32.dp
+        val maxCardHeight = maxHeight - if (compact) 32.dp else 96.dp
+        val titleStyle = if (compact) MaterialTheme.typography.headlineSmall
+        else MaterialTheme.typography.headlineMedium
+        val bodyStyle = if (compact) MaterialTheme.typography.bodySmall
+        else MaterialTheme.typography.bodyMedium
+
+        fun attemptSignIn() {
+            if (email.isBlank() || password.isBlank()) {
+                submitError = "Enter your email and password to continue."
+                return
+            }
+            if (!state.hasConfig) {
+                submitError = "Sign-in is not configured. Contact your administrator."
+                return
+            }
+            focusManager.clearFocus()
+            busy = true
+            submitError = null
+            state.signIn(email.trim(), password) { error ->
+                submitError = error
+                busy = false
+            }
+        }
+
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(listOf(BrandPrimaryDark, BrandPrimary)),
+                )
+                .imePadding(),
             contentAlignment = Alignment.Center,
         ) {
             SurfaceCard(modifier = Modifier.width(cardWidth)) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
-                        .background(Brush.horizontalGradient(listOf(BrandPrimary, BrandAccent))),
-                )
-                Column(
-                    modifier = Modifier.padding(if (compact) 24.dp else 32.dp),
+                        .heightIn(max = maxCardHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(cardPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WhitelightLogo(size = 28.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "WHITELIGHT BAKERY",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrandAccent,
-                        )
-                    }
+                    // Blue-to-golden brand rule.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(BrandPrimary, Golden, GoldenDark),
+                                ),
+                            ),
+                    )
+                    Spacer(Modifier.height(20.dp))
+
+                    // Centred bread-and-wheat emblem with the WB monogram.
+                    WhitelightLogo(size = if (compact) 76.dp else 92.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "WHITELIGHT BAKERY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GoldenDark,
+                    )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Staff sign in",
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = "Welcome back",
+                        style = titleStyle,
                         color = BrandPrimary,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Use your bakery account to continue",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Sign in to continue to your bakery workspace",
+                        style = bodyStyle,
+                        color = MutedText,
                     )
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(3.dp)
+                            .width(56.dp)
+                            .background(Golden, RoundedCornerShape(2.dp)),
+                    )
+                    Spacer(Modifier.height(20.dp))
 
                     if (!state.hasConfig) {
-                        ErrorBanner("Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY when building the app.")
+                        Box(Modifier.fillMaxWidth()) {
+                            ErrorBanner(
+                                "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY when building the app.",
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                     }
 
@@ -92,7 +159,13 @@ fun SignInScreen(state: BakeryAppState) {
                         onValueChange = { email = it },
                         label = { Text("Email") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -101,37 +174,68 @@ fun SignInScreen(state: BakeryAppState) {
                         onValueChange = { password = it },
                         label = { Text("Password") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                attemptSignIn()
+                            },
+                        ),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(
+                                    text = if (passwordVisible) "Hide" else "Show",
+                                    color = BrandPrimary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
 
-                    ErrorBanner(submitError)
-
+                    Box(Modifier.fillMaxWidth()) {
+                        ErrorBanner(submitError, onDismiss = { submitError = null })
+                    }
                     if (busy) {
                         LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            color = BrandAccent,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            color = GoldenDark,
+                            trackColor = White,
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
                     }
 
                     Button(
-                        onClick = {
-                            busy = true
-                            submitError = null
-                            state.signIn(email, password) { error ->
-                                submitError = error
-                                busy = false
-                            }
-                        },
+                        onClick = { attemptSignIn() },
                         enabled = !busy && state.hasConfig,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
                         shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandPrimary,
+                            contentColor = White,
+                        ),
                     ) {
                         Text(if (busy) "Signing in..." else "Sign in")
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Authorized bakery staff only",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MutedText,
+                    )
                 }
             }
         }
