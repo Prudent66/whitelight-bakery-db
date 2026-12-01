@@ -122,8 +122,11 @@ fun DesktopConfigMissingScreen() {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Set SUPABASE_URL and SUPABASE_ANON_KEY in the environment (or as " +
-                        "whitelight.supabaseUrl / whitelight.supabaseAnonKey JVM properties) before starting the desktop app.",
+                    text = "Supabase configuration was not found. Set SUPABASE_URL and SUPABASE_ANON_KEY " +
+                        "as JVM properties (-Dwhitelight.supabaseUrl / -Dwhitelight.supabaseAnonKey), " +
+                        "environment variables, or in whitelight.properties / .env next to the app " +
+                        "or in the WhitelightBakery config folder, then restart. Use the publishable " +
+                        "anon key only; never a service_role key.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = DesktopMuted,
                 )
@@ -131,3 +134,4 @@ fun DesktopConfigMissingScreen() {
         }
     }
 }
+

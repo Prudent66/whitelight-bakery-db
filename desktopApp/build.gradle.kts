@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     kotlin("jvm")
@@ -6,15 +7,72 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Values are injected by CI from the SUPABASE_URL / SUPABASE_ANON_KEY secrets.
+// The generated source lives only in build/, so no credentials are ever committed.
+val generatedConfigDir = layout.buildDirectory.dir("generated/source/whitelight/main/kotlin")
+
+fun escapeKotlinString(value: String): String = buildString {
+    append('"')
+    for (ch in value) {
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '$' -> append("\\$")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(ch)
+        }
+    }
+    append('"')
+}
+
+val generateDesktopConfig by tasks.registering {
+    val url = providers.environmentVariable("SUPABASE_URL")
+        .orElse(providers.gradleProperty("SUPABASE_URL"))
+        .orElse("")
+    val key = providers.environmentVariable("SUPABASE_ANON_KEY")
+        .orElse(providers.gradleProperty("SUPABASE_ANON_KEY"))
+        .orElse("")
+
+    inputs.property("supabaseUrl", url)
+    inputs.property("supabaseAnonKey", key)
+    outputs.dir(generatedConfigDir)
+
+    doLast {
+        val file = generatedConfigDir.get().file("com/whitelight/bakery/desktop/BuildTimeConfig.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            // Generated at build time from SUPABASE_URL / SUPABASE_ANON_KEY. Do not edit.
+            package com.whitelight.bakery.desktop
+
+            internal object BuildTimeConfig {
+                const val SUPABASE_URL: String = ${escapeKotlinString(url.get())}
+                const val SUPABASE_ANON_KEY: String = ${escapeKotlinString(key.get())}
+            }
+            """.trimIndent() + "\n",
+            Charsets.UTF_8,
+        )
+    }
+}
+
 kotlin {
     jvmToolchain(17)
+    sourceSets.main {
+        kotlin.srcDir(generatedConfigDir)
+    }
+}
+
+tasks.withType<KotlinCompile>().configureEach {
+    dependsOn(generateDesktopConfig)
 }
 
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
 
-    // Shared models / Supabase REST repository (config read from the environment).
+    // Shared models / Supabase REST repository (config is resolved by DesktopAppContainer).
     implementation(project(":shared"))
     implementation("io.ktor:ktor-client-core:2.3.12")
     implementation("io.ktor:ktor-client-cio:2.3.12")

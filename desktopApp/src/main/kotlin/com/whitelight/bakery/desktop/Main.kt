@@ -8,14 +8,20 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 
 fun main() = application {
+    val scope = rememberCoroutineScope()
+    val state = remember(scope) { DesktopAppState(scope) }
+    val title = if (state.hasConfig && state.isSignedIn && !state.isRemoved && state.isApproved) {
+        "Whitelight Bakery - Owner Dashboard"
+    } else {
+        "Whitelight Bakery"
+    }
+
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Whitelight Bakery - Owner Dashboard",
+        title = title,
         icon = painterResource("icon.png"),
     ) {
         WhitelightDesktopTheme {
-            val scope = rememberCoroutineScope()
-            val state = remember(scope) { DesktopAppState(scope) }
             DesktopRoot(state)
         }
     }
