@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,10 +77,10 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu("Module", AppModules.PENALTY_MODULES.map { it to it }, module) { module = it }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("Deadline (hours)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DesktopDecimalTextField(value = hours, onValueChange = { hours = it }, label = "Deadline (hours)")
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Deduction amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DesktopDecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction amount")
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = {
@@ -97,6 +98,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = DesktopPrimary,
@@ -105,6 +107,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                     ) {
                         Text("Save deadline rule")
                     }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
             if (error != null) {

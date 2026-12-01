@@ -124,10 +124,17 @@ fun TransfersScreen(state: BakeryAppState) {
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandPrimary,
+                            contentColor = White,
+                        ),
                     ) {
-                        Text("Create request")
+                        Text("Create request", maxLines = 1, softWrap = false)
                     }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }

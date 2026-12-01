@@ -42,6 +42,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,11 +58,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.DecimalInput
 import com.whitelight.bakery.theme.Border
 import com.whitelight.bakery.theme.BrandAccent
 import com.whitelight.bakery.theme.BrandPrimary
@@ -335,17 +339,9 @@ fun SubTabRow(
 }
 
 /** Keeps leading zeroes and a single decimal point while the user types. */
-internal fun numericInput(raw: String): String {
-    val filtered = raw.filter { it.isDigit() || it == '.' }
-    val dot = filtered.indexOf('.')
-    return if (dot < 0) {
-        filtered
-    } else {
-        filtered.substring(0, dot + 1) + filtered.substring(dot + 1).filter { it.isDigit() }
-    }
-}
+internal fun numericInput(raw: String): String = DecimalInput.sanitize(raw)
 
-/** Numeric text field with a decimal keyboard and clean Done-key focus handling. */
+/** Numeric text field that keeps the cursor stable while digits are cleared or replaced. */
 @Composable
 fun DecimalTextField(
     value: String,
@@ -355,9 +351,21 @@ fun DecimalTextField(
     enabled: Boolean = true,
 ) {
     val focusManager = LocalFocusManager.current
+    var fieldValue by remember { mutableStateOf(TextFieldValue(value)) }
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) {
+            fieldValue = TextFieldValue(value, TextRange(value.length))
+        }
+    }
     OutlinedTextField(
-        value = value,
-        onValueChange = { onValueChange(numericInput(it)) },
+        value = fieldValue,
+        onValueChange = { incoming ->
+            val clean = DecimalInput.sanitize(incoming.text)
+            val start = DecimalInput.cursorAfter(incoming.text, incoming.selection.start)
+            val end = DecimalInput.cursorAfter(incoming.text, incoming.selection.end)
+            fieldValue = incoming.copy(text = clean, selection = TextRange(start, end))
+            onValueChange(clean)
+        },
         label = { Text(label) },
         singleLine = true,
         enabled = enabled,

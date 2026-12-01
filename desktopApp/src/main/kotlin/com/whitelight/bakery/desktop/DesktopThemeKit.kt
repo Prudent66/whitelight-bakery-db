@@ -27,12 +27,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextFieldValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardOptions
+import com.whitelight.bakery.shared.DecimalInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
@@ -298,6 +306,37 @@ internal fun desktopPickerEmptyMessage(label: String): String {
     val name = label.trim().lowercase()
     val plural = if (name == "factory") "factories" else "${name}s"
     return "No $plural available yet"
+}
+
+
+/** Numeric desktop field with stable cursor behaviour while clearing digits. */
+@Composable
+fun DesktopDecimalTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+) {
+    var fieldValue by remember { mutableStateOf(TextFieldValue(value)) }
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) {
+            fieldValue = TextFieldValue(value, TextRange(value.length))
+        }
+    }
+    OutlinedTextField(
+        value = fieldValue,
+        onValueChange = { incoming ->
+            val clean = DecimalInput.sanitize(incoming.text)
+            val start = DecimalInput.cursorAfter(incoming.text, incoming.selection.start)
+            val end = DecimalInput.cursorAfter(incoming.text, incoming.selection.end)
+            fieldValue = incoming.copy(text = clean, selection = TextRange(start, end))
+            onValueChange(clean)
+        },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        modifier = modifier,
+    )
 }
 
 /** Dropdown with a visible field label and a wide, easy-to-hit desktop button. */

@@ -1,5 +1,8 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +88,18 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                                 }
                             }
                         }
-                    }) { Text("Save payment") }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DesktopPrimary,
+                        contentColor = DesktopWhite,
+                    ),
+                ) {
+                    Text("Save payment", maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.height(12.dp))
                 }
             }
             if (formError != null) {

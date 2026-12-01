@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -103,14 +104,20 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BrandPrimary,
                         contentColor = White,
                     ),
                 ) {
-                    Text("Save deadline rule")
+                    Text(
+                        text = "Save deadline rule",
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
+                Spacer(Modifier.height(12.dp))
             }
         }
 

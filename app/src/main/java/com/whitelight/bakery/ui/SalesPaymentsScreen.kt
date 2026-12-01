@@ -1,5 +1,10 @@
 package com.whitelight.bakery.ui
 
+import com.whitelight.bakery.theme.White
+import com.whitelight.bakery.theme.BrandPrimary
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,8 +101,17 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Save payment") }
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandPrimary,
+                            contentColor = White,
+                        ),
+                    ) {
+                        Text("Save payment", maxLines = 1, softWrap = false)
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
