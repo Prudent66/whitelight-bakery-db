@@ -75,3 +75,16 @@ fun WhitelightDesktopTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Vintage bold-italic script for the bakery name and welcome copy. */
+@Composable
+fun DesktopScriptStyle(
+    base: TextStyle = MaterialTheme.typography.titleLarge,
+    color: Color = DesktopPrimary,
+): TextStyle = base.copy(
+    fontFamily = FontFamily.Cursive,
+    fontWeight = FontWeight.Bold,
+    fontStyle = FontStyle.Italic,
+    letterSpacing = 0.4.sp,
+    color = color,
+)
