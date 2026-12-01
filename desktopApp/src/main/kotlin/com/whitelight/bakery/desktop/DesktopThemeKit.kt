@@ -3,6 +3,12 @@ package com.whitelight.bakery.desktop
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -40,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -337,6 +344,89 @@ fun DesktopDecimalTextField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
         modifier = modifier,
     )
+}
+
+
+/** Visible vertical scrollbar drawn from core Compose primitives. */
+@Composable
+internal fun VerticalScrollIndicator(
+    progress: Float,
+    viewportPx: Float,
+    maxScrollPx: Int,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val thumbPx = (viewportPx * viewportPx / (viewportPx + maxScrollPx.coerceAtLeast(0)))
+        .coerceIn(32f, viewportPx)
+    Box(modifier.width(8.dp), contentAlignment = Alignment.TopCenter) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer { translationY = (viewportPx - thumbPx) * progress.coerceIn(0f, 1f) }
+                .width(6.dp)
+                .height(with(density) { thumbPx.toDp() })
+                .background(
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
+                    RoundedCornerShape(3.dp),
+                ),
+        )
+    }
+}
+
+/** Scrollable list with a visible vertical scrollbar. */
+@Composable
+fun BakeryLazyColumn(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: LazyListScope.() -> Unit,
+) {
+    val listState = rememberLazyListState()
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            verticalArrangement = verticalArrangement,
+            horizontalAlignment = horizontalAlignment,
+            content = content,
+        )
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(listState),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(end = 2.dp)
+                .width(6.dp),
+        )
+    }
+}
+
+/** Scrollable column with a visible vertical scrollbar. */
+@Composable
+fun BakeryScrollableColumn(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState),
+            verticalArrangement = verticalArrangement,
+            horizontalAlignment = horizontalAlignment,
+            content = content,
+        )
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scrollState),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(end = 2.dp)
+                .width(6.dp),
+        )
+    }
 }
 
 /** Dropdown with a visible field label and a wide, easy-to-hit desktop button. */
