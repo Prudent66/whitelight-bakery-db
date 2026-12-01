@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -72,7 +73,8 @@ fun SignInScreen(state: BakeryAppState) {
         val cardWidth = if (compact) (maxWidth - 32.dp).coerceAtLeast(280.dp) else 460.dp
         val cardPadding = if (compact) 20.dp else 32.dp
         // BoxWithConstraints sees the ime-padded area, so the card never hides behind the keyboard.
-        val maxCardHeight = (maxHeight - if (compact) 24.dp else 64.dp).coerceAtLeast(240.dp)
+        val availableHeight = maxHeight
+        val maxCardHeight = (availableHeight - if (compact) 24.dp else 64.dp).coerceAtLeast(240.dp)
         val titleStyle = if (compact) MaterialTheme.typography.headlineSmall
         else MaterialTheme.typography.headlineMedium
         val bodyStyle = if (compact) MaterialTheme.typography.bodySmall
@@ -242,7 +244,7 @@ fun SignInScreen(state: BakeryAppState) {
                     }
 
                     val density = LocalDensity.current
-                    val viewportPx = with(density) { maxHeight.toPx() }
+                    val viewportPx = with(density) { availableHeight.toPx() }
                     val progress = if (scrollState.maxValue > 0) {
                         scrollState.value.toFloat() / scrollState.maxValue
                     } else 0f
