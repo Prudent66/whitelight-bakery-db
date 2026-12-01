@@ -1,6 +1,8 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,15 +26,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.LightBlue
 
 private val STATUSES = listOf("present", "late", "absent", "leave")
+private val DATE_PATTERN = Regex("\\d{4}-\\d{2}-\\d{2}")
 
 @Composable
 fun AttendanceScreen(state: BakeryAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
+    var dateDraft by remember(state.attendanceDate) { mutableStateOf(state.attendanceDate) }
+    var committedDate by remember(state.attendanceDate) { mutableStateOf(state.attendanceDate) }
+    val focusManager = LocalFocusManager.current
+
+    fun commitDate() {
+        if (DATE_PATTERN.matches(dateDraft) && dateDraft != committedDate) {
+            committedDate = dateDraft
+            state.updateAttendanceDate(dateDraft)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         PageHeader(
@@ -42,10 +58,23 @@ fun AttendanceScreen(state: BakeryAppState) {
             action = { StatusPill("${state.attendance.size} recorded", StatusTone.INFO) },
         )
         OutlinedTextField(
-            value = state.attendanceDate,
-            onValueChange = { state.updateAttendanceDate(it) },
+            value = dateDraft,
+            onValueChange = {
+                dateDraft = it
+                if (DATE_PATTERN.matches(it)) commitDate()
+            },
             label = { Text("Work date (YYYY-MM-DD)") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    commitDate()
+                },
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))

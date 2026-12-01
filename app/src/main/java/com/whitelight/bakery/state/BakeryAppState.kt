@@ -54,6 +54,8 @@ import com.whitelight.bakery.shared.WarehouseInfo
 import com.whitelight.bakery.shared.WasteLineInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -208,6 +210,10 @@ class BakeryAppState(private val scope: CoroutineScope) {
     var payrollMonth by mutableStateOf(currentMonth())
         private set
 
+    // Serialises refreshes so a late response cannot clear a newer load's spinner
+    // or overwrite state while another load is still running.
+    private val loadMutex = Mutex()
+
     var isLoading by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
@@ -289,13 +295,17 @@ class BakeryAppState(private val scope: CoroutineScope) {
             moduleRestrictions = emptyList()
             selectedFactoryId = null
             message = null
+            isLoading = false
             onComplete()
         }
     }
 
-    suspend fun load() {
+    suspend fun load() = loadMutex.withLock {
         // Unapproved accounts have no operational access; they only see the pending screen.
-        if (!repository.isSignedIn() || !isApproved || isRemoved) return
+        if (!repository.isSignedIn() || !isApproved || isRemoved) {
+            isLoading = false
+            return@withLock
+        }
         isLoading = true
         try {
             factories = repository.listFactories()

@@ -2,9 +2,6 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,15 +17,7 @@ fun PurchasingScreen(state: BakeryAppState) {
     val tabs = listOf("Suppliers", "Orders", "Receipts", "Payments")
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = tab == index,
-                    onClick = { tab = index },
-                    text = { Text(title) },
-                )
-            }
-        }
+        SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
         when (tabs.getOrNull(tab)) {
             "Suppliers" -> SuppliersScreen(state)
             "Orders" -> PurchaseOrdersScreen(state)

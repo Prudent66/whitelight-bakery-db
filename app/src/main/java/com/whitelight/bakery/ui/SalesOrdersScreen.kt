@@ -76,9 +76,9 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                         onSelect = { itemId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DecimalTextField(value = quantityText, onValueChange = { quantityText = it }, label = "Quantity", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Unit price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DecimalTextField(value = priceText, onValueChange = { priceText = it }, label = "Unit price", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))

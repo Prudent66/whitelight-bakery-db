@@ -60,7 +60,7 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                         onSelect = { customerId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Amount", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Method",

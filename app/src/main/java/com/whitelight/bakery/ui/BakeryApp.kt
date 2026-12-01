@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -135,15 +133,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 LoadingState()
             }
 
-            ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 12.dp) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        text = { Text(title) },
-                    )
-                }
-            }
+            SubTabRow(selectedTabIndex = selectedTab, tabs = tabs, onSelect = { selectedTab = it })
 
             when (tabs.getOrNull(selectedTab)) {
                 "Staff" -> StaffListScreen(state)

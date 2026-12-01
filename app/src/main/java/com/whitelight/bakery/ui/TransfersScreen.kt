@@ -85,11 +85,10 @@ fun TransfersScreen(state: BakeryAppState) {
                         onSelect = { destinationWarehouseId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    DecimalTextField(
                         value = quantityText,
                         onValueChange = { quantityText = it },
-                        label = { Text("Quantity") },
-                        singleLine = true,
+                        label = "Quantity",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))

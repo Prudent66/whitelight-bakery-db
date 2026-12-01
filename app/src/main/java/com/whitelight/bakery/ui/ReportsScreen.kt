@@ -2,9 +2,6 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,15 +21,11 @@ fun ReportsScreen(state: BakeryAppState) {
     var tab by remember { mutableStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab.coerceAtMost(tabs.lastIndex)) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = tab == index,
-                    onClick = { tab = index },
-                    text = { Text(title) },
-                )
-            }
-        }
+        SubTabRow(
+            selectedTabIndex = tab.coerceAtMost(tabs.lastIndex),
+            tabs = tabs,
+            onSelect = { tab = it },
+        )
         when (tabs.getOrNull(tab)) {
             "Low Stock" -> LowStockScreen(state)
             "Audit" -> AuditLogScreen(state)

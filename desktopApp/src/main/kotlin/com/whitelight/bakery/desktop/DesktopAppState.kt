@@ -53,6 +53,8 @@ import com.whitelight.bakery.shared.WarehouseInfo
 import com.whitelight.bakery.shared.WasteLineInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -186,6 +188,9 @@ class DesktopAppState(private val scope: CoroutineScope) {
         private set
     var attendanceDate by mutableStateOf(today())
         private set
+    // Serialised refreshes keep the spinner truthful and avoid stale overwrites.
+    private val loadMutex = Mutex()
+
     var isLoading by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
@@ -214,9 +219,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
         }
     }
 
-    suspend fun load() {
+    suspend fun load() = loadMutex.withLock {
         // Unapproved accounts never load operational data.
-        if (!repository.isSignedIn() || !isApproved || isRemoved) return
+        if (!repository.isSignedIn() || !isApproved || isRemoved) {
+            isLoading = false
+            return@withLock
+        }
         isLoading = true
         try {
             factories = repository.listFactories()
@@ -341,6 +349,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
             moduleRestrictions = emptyList()
             selectedFactoryId = null
             message = null
+            isLoading = false
             onComplete()
         }
     }

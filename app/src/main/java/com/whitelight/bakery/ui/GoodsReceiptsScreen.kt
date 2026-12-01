@@ -96,11 +96,10 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                         onSelect = { lineId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    DecimalTextField(
                         value = quantityText,
                         onValueChange = { quantityText = it },
-                        label = { Text("Quantity received") },
-                        singleLine = true,
+                        label = "Quantity received",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))

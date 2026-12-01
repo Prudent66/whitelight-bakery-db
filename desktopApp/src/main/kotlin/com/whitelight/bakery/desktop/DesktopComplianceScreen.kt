@@ -15,8 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,11 +37,7 @@ fun DesktopComplianceScreen(state: DesktopAppState) {
     var tab by remember { mutableStateOf(0) }
     val tabs = listOf("Rules", "Penalties")
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab) {
-            tabs.forEachIndexed { index, title ->
-                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
-            }
-        }
+        DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
         if (tab == 0) DesktopPenaltyRulesScreen(state) else DesktopPenaltiesScreen(state)
     }
 }

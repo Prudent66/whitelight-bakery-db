@@ -60,11 +60,10 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                         onSelect = { supplierId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    DecimalTextField(
                         value = amount,
                         onValueChange = { amount = it },
-                        label = { Text("Amount") },
-                        singleLine = true,
+                        label = "Amount",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))

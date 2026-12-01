@@ -101,7 +101,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
                         onSelect = { outputWarehouseId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = multiplier, onValueChange = { multiplier = it }, label = { Text("Batch multiplier") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DecimalTextField(value = multiplier, onValueChange = { multiplier = it }, label = "Batch multiplier", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
@@ -197,8 +197,8 @@ private fun BatchRow(
                 }
             }
             if (state.canManageProduction && batch.status == "in_progress") {
-                OutlinedTextField(value = producedText, onValueChange = { producedText = it }, label = { Text("Produced quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = wasteQty, onValueChange = { wasteQty = it }, label = { Text("Waste quantity (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                DecimalTextField(value = producedText, onValueChange = { producedText = it }, label = "Produced quantity", modifier = Modifier.fillMaxWidth())
+                DecimalTextField(value = wasteQty, onValueChange = { wasteQty = it }, label = "Waste quantity (optional)", modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = wasteReason, onValueChange = { wasteReason = it }, label = { Text("Waste reason (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {

@@ -1,6 +1,8 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +26,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.RecipeIngredientInput
 import com.whitelight.bakery.state.BakeryAppState
@@ -40,11 +46,12 @@ private data class IngredientDraft(
 fun RecipesScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(false) }
     var formFactoryId by remember { mutableStateOf<String?>(null) }
-    var code by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
     var outputItemId by remember { mutableStateOf<String?>(null) }
-    var outputQuantity by remember { mutableStateOf("") }
+    var outputQuantity by rememberSaveable { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
     val drafts = remember { mutableStateListOf(IngredientDraft()) }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -92,11 +99,40 @@ fun RecipesScreen(state: BakeryAppState) {
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-                    OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        label = { Text("Code") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Name") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Description (optional)") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Output product",
@@ -105,7 +141,12 @@ fun RecipesScreen(state: BakeryAppState) {
                         onSelect = { outputItemId = it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = outputQuantity, onValueChange = { outputQuantity = it }, label = { Text("Standard output per batch") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DecimalTextField(
+                        value = outputQuantity,
+                        onValueChange = { outputQuantity = it },
+                        label = "Standard output per batch",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(12.dp))
                     Text("Ingredients", style = MaterialTheme.typography.titleSmall)
                     drafts.forEachIndexed { index, draft ->
@@ -116,11 +157,10 @@ fun RecipesScreen(state: BakeryAppState) {
                             selectedId = draft.itemId,
                             onSelect = { drafts[index] = draft.copy(itemId = it) },
                         )
-                        OutlinedTextField(
+                        DecimalTextField(
                             value = draft.quantity,
                             onValueChange = { drafts[index] = draft.copy(quantity = it) },
-                            label = { Text("Quantity per batch") },
-                            singleLine = true,
+                            label = "Quantity per batch",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

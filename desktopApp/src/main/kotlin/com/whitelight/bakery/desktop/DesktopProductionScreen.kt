@@ -2,9 +2,6 @@ package com.whitelight.bakery.desktop
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,15 +16,7 @@ fun DesktopProductionScreen(state: DesktopAppState) {
     val tabs = listOf("Recipes", "Batches", "Outputs", "Waste")
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = tab == index,
-                    onClick = { tab = index },
-                    text = { Text(title) },
-                )
-            }
-        }
+        DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
         when (tabs.getOrNull(tab)) {
             "Recipes" -> DesktopRecipesScreen(state)
             "Batches" -> DesktopProductionBatchesScreen(state)

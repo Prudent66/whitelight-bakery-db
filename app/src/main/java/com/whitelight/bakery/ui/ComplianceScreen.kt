@@ -15,8 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AppModules
@@ -40,11 +39,7 @@ fun ComplianceScreen(state: BakeryAppState) {
     var tab by remember { mutableStateOf(0) }
     val tabs = listOf("Rules", "Penalties")
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab) {
-            tabs.forEachIndexed { index, title ->
-                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
-            }
-        }
+        SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
         if (tab == 0) PenaltyRulesScreen(state) else PenaltiesScreen(state)
     }
 }
@@ -54,8 +49,8 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
     var factoryId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
     var module by remember { mutableStateOf(AppModules.PENALTY_MODULES.first()) }
-    var hours by remember { mutableStateOf("24") }
-    var amount by remember { mutableStateOf("0") }
+    var hours by rememberSaveable { mutableStateOf("24") }
+    var amount by rememberSaveable { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -84,9 +79,9 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                     onSelect = { module = it },
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("Deadline (hours)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                DecimalTextField(value = hours, onValueChange = { hours = it }, label = "Deadline (hours)", modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Deduction amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction amount", modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 ErrorBanner(error)
                 Button(onClick = {
@@ -116,8 +111,8 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
 
 @Composable
 private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
-    var hours by remember(rule.id) { mutableStateOf(rule.deadlineHours.toString()) }
-    var amount by remember(rule.id) { mutableStateOf(rule.deductionAmount.toString()) }
+    var hours by rememberSaveable(rule.id) { mutableStateOf(rule.deadlineHours.toString()) }
+    var amount by rememberSaveable(rule.id) { mutableStateOf(rule.deductionAmount.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
     val factoryLabel = state.factories.firstOrNull { it.id == rule.factoryId }?.code ?: "All factories"
 
@@ -129,9 +124,9 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("$factoryLabel  |  ${rule.role.label()}  |  ${rule.module}", style = MaterialTheme.typography.titleMedium)
             Row {
-                OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("Hours") }, modifier = Modifier.weight(1f), singleLine = true)
+                DecimalTextField(value = hours, onValueChange = { hours = it }, label = "Hours", modifier = Modifier.weight(1f))
                 Spacer(Modifier.weight(0.2f))
-                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Deduction") }, modifier = Modifier.weight(1f), singleLine = true)
+                DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction", modifier = Modifier.weight(1f))
             }
             ErrorBanner(error)
             Row {
@@ -229,7 +224,7 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
             Text("${employee?.fullName ?: penalty.employeeId.take(8)}  |  ${penalty.module}  |  ${penalty.status}", style = MaterialTheme.typography.titleMedium)
             Text("Deduction ${money(penalty.deductionAmount)}  |  Due ${penalty.dueAt ?: "-"}", style = MaterialTheme.typography.bodySmall)
             if (penalty.status == "pending") {
-                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Adjust deduction") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Adjust deduction", modifier = Modifier.fillMaxWidth())
                 ErrorBanner(error)
                 Row {
                     Button(onClick = {

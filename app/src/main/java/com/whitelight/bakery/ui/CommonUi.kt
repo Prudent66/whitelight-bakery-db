@@ -1,5 +1,6 @@
 package com.whitelight.bakery.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
@@ -24,7 +27,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,12 +41,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.theme.Border
 import com.whitelight.bakery.theme.BrandAccent
 import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.Golden
+import com.whitelight.bakery.theme.GoldenDark
 import com.whitelight.bakery.theme.White
 import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.LightBlue
@@ -245,15 +260,7 @@ fun EmptyState(text: String) {
             modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(LightBlue),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("•", style = MaterialTheme.typography.headlineMedium, color = BrandPrimary)
-            }
+            EmptyStateIllustration()
             Spacer(Modifier.height(12.dp))
             Text(
                 text = text,
@@ -262,6 +269,94 @@ fun EmptyState(text: String) {
             )
         }
     }
+}
+
+/** Small tray-and-spark illustration used instead of a dot in empty states. */
+@Composable
+private fun EmptyStateIllustration() {
+    Canvas(modifier = Modifier.size(64.dp)) {
+        val s = size.minDimension
+        drawCircle(color = LightBlue, radius = s * 0.48f)
+        drawRoundRect(
+            color = BrandPrimary,
+            topLeft = Offset(s * 0.22f, s * 0.34f),
+            size = Size(s * 0.56f, s * 0.34f),
+            cornerRadius = CornerRadius(s * 0.06f, s * 0.06f),
+            style = Stroke(width = s * 0.045f),
+        )
+        drawLine(
+            color = Golden,
+            start = Offset(s * 0.30f, s * 0.26f),
+            end = Offset(s * 0.70f, s * 0.26f),
+            strokeWidth = s * 0.05f,
+        )
+        drawCircle(
+            color = GoldenDark,
+            radius = s * 0.055f,
+            center = Offset(s * 0.50f, s * 0.51f),
+        )
+    }
+}
+
+/** Horizontally scrollable sub-tabs whose labels never wrap mid-word. */
+@Composable
+fun SubTabRow(
+    selectedTabIndex: Int,
+    tabs: List<String>,
+    onSelect: (Int) -> Unit,
+) {
+    ScrollableTabRow(selectedTabIndex = selectedTabIndex, edgePadding = 12.dp) {
+        tabs.forEachIndexed { index, title ->
+            Tab(
+                selected = selectedTabIndex == index,
+                onClick = { onSelect(index) },
+                text = {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** Keeps leading zeroes and a single decimal point while the user types. */
+internal fun numericInput(raw: String): String {
+    val filtered = raw.filter { it.isDigit() || it == '.' }
+    val dot = filtered.indexOf('.')
+    return if (dot < 0) {
+        filtered
+    } else {
+        filtered.substring(0, dot + 1) + filtered.substring(dot + 1).filter { it.isDigit() }
+    }
+}
+
+/** Numeric text field with a decimal keyboard and clean Done-key focus handling. */
+@Composable
+fun DecimalTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(numericInput(it)) },
+        label = { Text(label) },
+        singleLine = true,
+        enabled = enabled,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        modifier = modifier,
+    )
 }
 
 /** Consistent loading state used while scoped data is being fetched. */

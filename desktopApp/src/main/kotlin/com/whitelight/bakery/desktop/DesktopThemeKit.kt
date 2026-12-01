@@ -1,5 +1,6 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,7 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -211,14 +218,61 @@ fun DesktopEmptyState(text: String) {
             Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(DesktopLightBlue),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("•", style = MaterialTheme.typography.headlineMedium, color = DesktopPrimary)
-            }
+            DesktopEmptyStateIllustration()
             Spacer(Modifier.height(12.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+        }
+    }
+}
+
+/** Tray-and-spark illustration shared by every desktop empty state. */
+@Composable
+private fun DesktopEmptyStateIllustration() {
+    Canvas(modifier = Modifier.size(64.dp)) {
+        val s = size.minDimension
+        drawCircle(color = DesktopLightBlue, radius = s * 0.48f)
+        drawRoundRect(
+            color = DesktopPrimary,
+            topLeft = Offset(s * 0.22f, s * 0.34f),
+            size = Size(s * 0.56f, s * 0.34f),
+            cornerRadius = CornerRadius(s * 0.06f, s * 0.06f),
+            style = Stroke(width = s * 0.045f),
+        )
+        drawLine(
+            color = DesktopGolden,
+            start = Offset(s * 0.30f, s * 0.26f),
+            end = Offset(s * 0.70f, s * 0.26f),
+            strokeWidth = s * 0.05f,
+        )
+        drawCircle(
+            color = DesktopGoldenDark,
+            radius = s * 0.055f,
+            center = Offset(s * 0.50f, s * 0.51f),
+        )
+    }
+}
+
+/** Horizontally scrollable sub-tabs with single-line labels. */
+@Composable
+fun DesktopSubTabRow(
+    selectedTabIndex: Int,
+    tabs: List<String>,
+    onSelect: (Int) -> Unit,
+) {
+    ScrollableTabRow(selectedTabIndex = selectedTabIndex, edgePadding = 12.dp) {
+        tabs.forEachIndexed { index, title ->
+            Tab(
+                selected = selectedTabIndex == index,
+                onClick = { onSelect(index) },
+                text = {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                },
+            )
         }
     }
 }
