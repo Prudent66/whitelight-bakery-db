@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,7 +40,7 @@ fun ProductionWasteScreen(state: BakeryAppState) {
         if (waste.isEmpty()) {
             EmptyState("No waste recorded yet. Waste is entered when a batch is completed.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(waste, key = { it.id }) { row ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),

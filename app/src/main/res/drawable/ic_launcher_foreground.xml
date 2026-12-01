@@ -4,60 +4,47 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Golden ring framing the emblem. -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M54,20.5 A33.5,33.5 0 1,1 54,87.5 A33.5,33.5 0 1,1 54,20.5 Z"
-        android:strokeColor="#EAB308"
-        android:strokeWidth="2" />
-
-    <!-- Centred wheat stalk with three mirrored pairs of grains. -->
+    <!-- Centred golden wheat stalk aligned with the rectangular loaf below. -->
     <path
         android:fillColor="#EAB308"
-        android:pathData="M52.4,25.9 L55.6,25.9 L55.6,59.4 L52.4,59.4 Z" />
+        android:pathData="M52.4,34 L55.6,34 L55.6,61 L52.4,61 Z" />
     <path
         android:fillColor="#EAB308"
-        android:pathData="M44.8,27.0 C38.9,27.0 38.9,33.4 44.8,33.4 C50.7,33.4 50.7,27.0 44.8,27.0 Z" />
+        android:pathData="M44.8,36.0 C38.9,36.0 38.9,42.4 44.8,42.4 C50.7,42.4 50.7,36.0 44.8,36.0 Z" />
     <path
         android:fillColor="#EAB308"
-        android:pathData="M63.2,27.0 C57.3,27.0 57.3,33.4 63.2,33.4 C69.1,33.4 69.1,27.0 63.2,27.0 Z" />
+        android:pathData="M63.2,36.0 C57.3,36.0 57.3,42.4 63.2,42.4 C69.1,42.4 69.1,36.0 63.2,36.0 Z" />
     <path
         android:fillColor="#F59E0B"
-        android:pathData="M44.8,37.8 C38.9,37.8 38.9,44.2 44.8,44.2 C50.7,44.2 50.7,37.8 44.8,37.8 Z" />
+        android:pathData="M44.8,45.6 C38.9,45.6 38.9,52.0 44.8,52.0 C50.7,52.0 50.7,45.6 44.8,45.6 Z" />
     <path
         android:fillColor="#F59E0B"
-        android:pathData="M63.2,37.8 C57.3,37.8 57.3,44.2 63.2,44.2 C69.1,44.2 69.1,37.8 63.2,37.8 Z" />
+        android:pathData="M63.2,45.6 C57.3,45.6 57.3,52.0 63.2,52.0 C69.1,52.0 69.1,45.6 63.2,45.6 Z" />
     <path
         android:fillColor="#EAB308"
-        android:pathData="M44.8,48.6 C38.9,48.6 38.9,55.0 44.8,55.0 C50.7,55.0 50.7,48.6 44.8,48.6 Z" />
+        android:pathData="M44.8,55.2 C38.9,55.2 38.9,61.6 44.8,61.6 C50.7,61.6 50.7,55.2 44.8,55.2 Z" />
     <path
         android:fillColor="#EAB308"
-        android:pathData="M63.2,48.6 C57.3,48.6 57.3,55.0 63.2,55.0 C69.1,55.0 69.1,48.6 63.2,48.6 Z" />
+        android:pathData="M63.2,55.2 C57.3,55.2 57.3,61.6 63.2,61.6 C69.1,61.6 69.1,55.2 63.2,55.2 Z" />
 
-    <!-- White artisan loaf, centred on the same axis. -->
+    <!-- Warm rectangular loaf with a golden crust. -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M28.1,84.2 C28.1,67.0 38.9,54.0 54.0,54.0 C69.1,54.0 79.9,67.0 79.9,84.2 Z" />
+        android:fillColor="#C68642"
+        android:pathData="M29.0,66.0 h50.0 a6.0,6.0 0 0 1 6.0,6.0 v10.0 a6.0,6.0 0 0 1 -6.0,6.0 h-50.0 a6.0,6.0 0 0 1 -6.0,-6.0 v-10.0 a6.0,6.0 0 0 1 6.0,-6.0 z" />
+    <path
+        android:fillColor="#D99B52"
+        android:pathData="M32.0,69.0 h44.0 a4.0,4.0 0 0 1 4.0,4.0 v6.0 a4.0,4.0 0 0 1 -4.0,4.0 h-44.0 a4.0,4.0 0 0 1 -4.0,-4.0 v-6.0 a4.0,4.0 0 0 1 4.0,-4.0 z" />
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M34.6,86.4 L73.4,86.4"
+        android:pathData="M29.0,66.0 h50.0 a6.0,6.0 0 0 1 6.0,6.0 v10.0 a6.0,6.0 0 0 1 -6.0,6.0 h-50.0 a6.0,6.0 0 0 1 -6.0,-6.0 v-10.0 a6.0,6.0 0 0 1 6.0,-6.0 z"
         android:strokeColor="#EAB308"
-        android:strokeWidth="2" />
+        android:strokeWidth="2.4" />
 
-    <!-- Blue scoring slashes keep the bread readable at launcher size. -->
+    <!-- Golden scoring slashes. -->
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M41.0,76.7 L47.5,65.9"
-        android:strokeColor="#1E3A8A"
-        android:strokeWidth="2" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M54.0,77.8 L54.0,65.9"
-        android:strokeColor="#1E3A8A"
-        android:strokeWidth="2" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M67.0,76.7 L60.5,65.9"
-        android:strokeColor="#1E3A8A"
-        android:strokeWidth="2" />
+        android:pathData="M40.0,79.0 L46.0,70.5 M54.0,80.0 L54.0,70.5 M68.0,79.0 L62.0,70.5"
+        android:strokeColor="#F59E0B"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
 </vector>

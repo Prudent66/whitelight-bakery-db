@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,7 +29,7 @@ fun SuppliersScreen(state: BakeryAppState) {
         if (state.suppliers.isEmpty()) {
             EmptyState("No suppliers yet for this factory.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.suppliers, key = { it.id }) { supplier ->
                     val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
                     SurfaceCard(

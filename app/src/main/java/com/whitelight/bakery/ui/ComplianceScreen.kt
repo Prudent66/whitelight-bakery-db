@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,7 +116,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Configured rules (${state.penaltyRules.size})", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.penaltyRules, key = { it.id }) { rule ->
                 RuleRow(state, rule)
             }
@@ -215,7 +214,7 @@ private fun PenaltiesScreen(state: BakeryAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Penalties (${state.penalties.size})", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.penalties, key = { it.id }) { penalty ->
                 PenaltyRow(state, penalty)
             }

@@ -4,12 +4,25 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep blue brand field with a soft blue halo. -->
+    <!-- Soft daytime sky with a sunlight glow from the top centre. -->
     <path
-        android:fillColor="#1E3A8A"
+        android:fillColor="#4E9BE0"
         android:pathData="M0,0h108v108h-108z" />
     <path
-        android:fillColor="#2563EB"
-        android:fillAlpha="0.28"
-        android:pathData="M54,14 A40,40 0 1,1 54,94 A40,40 0 1,1 54,14 Z" />
+        android:fillColor="#FFF3C4"
+        android:fillAlpha="0.20"
+        android:pathData="M54,8 A46,46 0 1,1 54,100 A46,46 0 1,1 54,8 Z" />
+    <path
+        android:fillColor="#FFF3C4"
+        android:fillAlpha="0.16"
+        android:pathData="M54,18 A34,34 0 1,1 54,86 A34,34 0 1,1 54,18 Z" />
+
+    <!-- Sun rays behind the emblem. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,6 L54,30 M30,14 L42,34 M78,14 L66,34 M14,32 L38,44 M94,32 L70,44"
+        android:strokeColor="#FFF3C4"
+        android:strokeAlpha="0.65"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round" />
 </vector>

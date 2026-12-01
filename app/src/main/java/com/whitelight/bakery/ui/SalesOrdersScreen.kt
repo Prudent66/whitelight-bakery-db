@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -118,7 +117,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
         if (state.salesOrders.isEmpty()) {
             EmptyState("No sales orders yet.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.salesOrders, key = { it.id }) { order ->
                     val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
                     SurfaceCard(

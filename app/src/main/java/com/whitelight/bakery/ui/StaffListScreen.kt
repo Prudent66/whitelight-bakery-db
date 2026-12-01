@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,7 +49,7 @@ fun StaffListScreen(state: BakeryAppState) {
         if (employees.isEmpty()) {
             EmptyState("No employees yet. Add staff from the web admin or Supabase table editor.")
         } else {
-            LazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 items(employees, key = { it.id }) { employee ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),

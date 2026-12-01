@@ -13,21 +13,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.BreadCrust
+import com.whitelight.bakery.theme.BreadWarm
 import com.whitelight.bakery.theme.Golden
 import com.whitelight.bakery.theme.GoldenDark
-import com.whitelight.bakery.theme.White
+import com.whitelight.bakery.theme.SkyBlue
+import com.whitelight.bakery.theme.Sunlight
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Symmetrical Whitelight Bakery emblem: a blue field, a golden ring, a centred
- * wheat stalk above a white artisan loaf. Blue scoring slashes are drawn when the
- * monogram is hidden (launcher/top-bar variant); the sign-in badge shows "WB".
+ * Whitelight Bakery emblem: a warm rectangular loaf with a golden crust sits below
+ * a centred golden wheat stalk, on a soft sky-blue field with sunlight from above.
  */
 @Composable
 fun WhitelightLogo(
@@ -39,28 +44,40 @@ fun WhitelightLogo(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val s = size.toPx()
 
-            // Blue identity field and golden ring.
+            // Softer daytime sky backdrop.
             drawRoundRect(
-                color = BrandPrimary,
+                color = SkyBlue,
                 cornerRadius = CornerRadius(s * 0.22f, s * 0.22f),
             )
-            drawCircle(
-                color = Golden,
-                radius = s * 0.31f,
-                style = Stroke(width = s * 0.018f),
-            )
 
-            // Wheat: a centred stalk with three mirrored pairs of grains.
+            // Sun glow and rays radiating from the top centre.
+            val sun = Offset(s * 0.5f, s * 0.26f)
+            drawCircle(color = Sunlight.copy(alpha = 0.24f), radius = s * 0.36f, center = sun)
+            drawCircle(color = Sunlight.copy(alpha = 0.20f), radius = s * 0.22f, center = sun)
+            for (i in 0 until 12) {
+                val angle = (i * 30f) * (Math.PI.toFloat() / 180f)
+                val dx = cos(angle)
+                val dy = sin(angle)
+                drawLine(
+                    color = Sunlight.copy(alpha = 0.55f),
+                    start = Offset(sun.x + dx * s * 0.11f, sun.y + dy * s * 0.11f),
+                    end = Offset(sun.x + dx * s * 0.42f, sun.y + dy * s * 0.42f),
+                    strokeWidth = s * 0.016f,
+                    cap = StrokeCap.Round,
+                )
+            }
+
+            // Centred wheat stalk aligned with the loaf below.
             drawRect(
                 color = Golden,
-                topLeft = Offset(s * 0.485f, s * 0.24f),
-                size = Size(s * 0.03f, s * 0.31f),
+                topLeft = Offset(s * 0.485f, s * 0.32f),
+                size = Size(s * 0.03f, s * 0.26f),
             )
-            val grainWidth = s * 0.11f
-            val grainHeight = s * 0.06f
-            listOf(0.28f, 0.38f, 0.48f).forEachIndexed { index, cy ->
+            val grainWidth = s * 0.105f
+            val grainHeight = s * 0.055f
+            listOf(0.34f, 0.43f, 0.52f).forEachIndexed { index, cy ->
                 val grainColor = if (index == 1) GoldenDark else Golden
-                listOf(0.415f, 0.585f).forEach { cx ->
+                listOf(0.42f, 0.58f).forEach { cx ->
                     drawOval(
                         color = grainColor,
                         topLeft = Offset(s * cx - grainWidth / 2f, s * cy - grainHeight / 2f),
@@ -69,36 +86,42 @@ fun WhitelightLogo(
                 }
             }
 
-            // Artisan loaf, centred on the same vertical axis.
-            val loaf = Path().apply {
-                moveTo(s * 0.26f, s * 0.78f)
-                cubicTo(s * 0.26f, s * 0.62f, s * 0.36f, s * 0.50f, s * 0.50f, s * 0.50f)
-                cubicTo(s * 0.64f, s * 0.50f, s * 0.74f, s * 0.62f, s * 0.74f, s * 0.78f)
-                close()
-            }
-            drawPath(path = loaf, color = White)
-            drawLine(
+            // Rectangular baked loaf with a golden crust.
+            val loafTopLeft = Offset(s * 0.20f, s * 0.62f)
+            val loafSize = Size(s * 0.60f, s * 0.24f)
+            drawRoundRect(
+                color = BreadCrust,
+                topLeft = loafTopLeft,
+                size = loafSize,
+                cornerRadius = CornerRadius(s * 0.10f, s * 0.10f),
+            )
+            drawRoundRect(
+                color = BreadWarm,
+                topLeft = Offset(loafTopLeft.x + s * 0.035f, loafTopLeft.y + s * 0.035f),
+                size = Size(loafSize.width - s * 0.07f, loafSize.height - s * 0.07f),
+                cornerRadius = CornerRadius(s * 0.07f, s * 0.07f),
+            )
+            drawRoundRect(
                 color = Golden,
-                start = Offset(s * 0.32f, s * 0.80f),
-                end = Offset(s * 0.68f, s * 0.80f),
-                strokeWidth = s * 0.018f,
+                topLeft = loafTopLeft,
+                size = loafSize,
+                cornerRadius = CornerRadius(s * 0.10f, s * 0.10f),
+                style = Stroke(width = s * 0.022f),
             )
 
-            // Scoring slashes replace the monogram on the compact launcher variant.
-            if (!showMonogram) {
-                val scores = listOf(
-                    Offset(s * 0.38f, s * 0.71f) to Offset(s * 0.44f, s * 0.61f),
-                    Offset(s * 0.50f, s * 0.72f) to Offset(s * 0.50f, s * 0.61f),
-                    Offset(s * 0.62f, s * 0.71f) to Offset(s * 0.56f, s * 0.61f),
+            val scores = listOf(
+                Offset(s * 0.35f, s * 0.78f) to Offset(s * 0.42f, s * 0.67f),
+                Offset(s * 0.50f, s * 0.79f) to Offset(s * 0.50f, s * 0.67f),
+                Offset(s * 0.65f, s * 0.78f) to Offset(s * 0.58f, s * 0.67f),
+            )
+            scores.forEach { (start, end) ->
+                drawLine(
+                    color = GoldenDark,
+                    start = start,
+                    end = end,
+                    strokeWidth = s * 0.016f,
+                    cap = StrokeCap.Round,
                 )
-                scores.forEach { (start, end) ->
-                    drawLine(
-                        color = GoldenDark,
-                        start = start,
-                        end = end,
-                        strokeWidth = s * 0.018f,
-                    )
-                }
             }
         }
         if (showMonogram) {
@@ -106,12 +129,12 @@ fun WhitelightLogo(
                 text = "WB",
                 color = BrandPrimary,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = (size.value * 0.20f).sp,
+                    fontSize = (size.value * 0.18f).sp,
                     fontWeight = FontWeight.Bold,
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = size * 0.13f),
+                    .padding(bottom = size * 0.11f),
             )
         }
     }

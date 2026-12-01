@@ -48,16 +48,20 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                     WhitelightLogo(size = 28.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "WHITELIGHT BAKERY",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = DesktopAccent,
+                        "Whitelight Bakery",
+                        style = DesktopScriptStyle(
+                            base = MaterialTheme.typography.titleLarge,
+                            color = DesktopAccent,
+                        ),
                     )
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Owner desktop sign in",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = DesktopPrimary,
+                    "Welcome back",
+                    style = DesktopScriptStyle(
+                        base = MaterialTheme.typography.headlineMedium,
+                        color = DesktopPrimary,
+                    ),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(

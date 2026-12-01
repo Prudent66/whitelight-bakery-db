@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -83,7 +82,7 @@ fun AttendanceScreen(state: BakeryAppState) {
         if (state.employees.isEmpty()) {
             EmptyState("No employees in this factory yet, so there is no attendance to record.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.employees, key = { it.id }) { employee ->
                     val recorded = state.attendance.firstOrNull { it.employeeId == employee.id }
                     SurfaceCard(

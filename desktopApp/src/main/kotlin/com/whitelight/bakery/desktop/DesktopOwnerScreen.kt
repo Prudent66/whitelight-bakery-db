@@ -39,15 +39,19 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
             val scroll = rememberScrollState()
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "WHITELIGHT BAKERY",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = DesktopAccent,
+                    "Whitelight Bakery",
+                    style = DesktopScriptStyle(
+                        base = MaterialTheme.typography.titleMedium,
+                        color = DesktopAccent,
+                    ),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Owner dashboard",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = DesktopPrimary,
+                    style = DesktopScriptStyle(
+                        base = MaterialTheme.typography.titleLarge,
+                        color = DesktopPrimary,
+                    ),
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll)) {

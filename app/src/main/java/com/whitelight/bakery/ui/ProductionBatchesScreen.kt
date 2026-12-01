@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -141,7 +140,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
         if (visibleBatches.isEmpty()) {
             EmptyState("No production batches yet.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(visibleBatches, key = { it.id }) { batch ->
                     val summary = state.batchSummaries.firstOrNull { it.batchId == batch.id }
                     val outputItemId = state.productionOutputs.firstOrNull { it.batchId == batch.id }?.itemId
