@@ -40,7 +40,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,11 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import com.whitelight.bakery.shared.DecimalInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
@@ -316,7 +313,7 @@ internal fun desktopPickerEmptyMessage(label: String): String {
 }
 
 
-/** Numeric desktop field with stable cursor behaviour while clearing digits. */
+/** Numeric desktop field with a decimal keyboard. */
 @Composable
 fun DesktopDecimalTextField(
     value: String,
@@ -324,21 +321,9 @@ fun DesktopDecimalTextField(
     label: String,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    var fieldValue by remember { mutableStateOf(TextFieldValue(value)) }
-    LaunchedEffect(value) {
-        if (fieldValue.text != value) {
-            fieldValue = TextFieldValue(value, TextRange(value.length))
-        }
-    }
     OutlinedTextField(
-        value = fieldValue,
-        onValueChange = { incoming ->
-            val clean = DecimalInput.sanitize(incoming.text)
-            val start = DecimalInput.cursorAfter(incoming.text, incoming.selection.start)
-            val end = DecimalInput.cursorAfter(incoming.text, incoming.selection.end)
-            fieldValue = incoming.copy(text = clean, selection = TextRange(start, end))
-            onValueChange(clean)
-        },
+        value = value,
+        onValueChange = { onValueChange(DecimalInput.sanitize(it)) },
         label = { Text(label) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
