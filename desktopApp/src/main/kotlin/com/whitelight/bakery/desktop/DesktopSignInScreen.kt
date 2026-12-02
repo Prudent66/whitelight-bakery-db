@@ -36,7 +36,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
     var busy by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        DesktopSurfaceCard(modifier = Modifier.widthIn(max = 480.dp)) {
+        DesktopSurfaceCard(modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
             Box(
                 Modifier
                     .fillMaxWidth()

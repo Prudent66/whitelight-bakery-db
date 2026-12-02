@@ -2,19 +2,18 @@ package com.whitelight.bakery.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,14 +33,27 @@ import com.whitelight.bakery.shared.CompliancePenalty
 import com.whitelight.bakery.shared.PenaltyRule
 import com.whitelight.bakery.shared.label
 
+private fun safeDesktopNumber(value: Double): Double = if (value.isFinite()) value else 0.0
+private fun safeDesktopNumberText(value: Double): String = safeDesktopNumber(value).toString()
+private fun safeDesktopModule(): String = AppModules.PENALTY_MODULES.firstOrNull() ?: "attendance"
+
+private fun safeDesktopRole(id: String, fallback: BakeryRole): BakeryRole =
+    ASSIGNABLE_ROLES.firstOrNull { it.name.equals(id, ignoreCase = true) } ?: fallback
+
 /** Owner-only compliance controls: SLA/deduction rules and penalty review. */
 @Composable
 fun DesktopComplianceScreen(state: DesktopAppState) {
-    var tab by remember { mutableStateOf(0) }
     val tabs = listOf("Rules", "Penalties")
+    var tab by remember { mutableStateOf(0) }
+    val safeTab = tab.coerceIn(tabs.indices)
+
     Column(modifier = Modifier.fillMaxSize()) {
-        DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        if (tab == 0) DesktopPenaltyRulesScreen(state) else DesktopPenaltiesScreen(state)
+        DesktopSubTabRow(
+            selectedTabIndex = safeTab,
+            tabs = tabs,
+            onSelect = { tab = it.coerceIn(tabs.indices) },
+        )
+        if (safeTab == 0) DesktopPenaltyRulesScreen(state) else DesktopPenaltiesScreen(state)
     }
 }
 
@@ -49,7 +61,7 @@ fun DesktopComplianceScreen(state: DesktopAppState) {
 private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
     var factoryId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
-    var module by remember { mutableStateOf(AppModules.PENALTY_MODULES.first()) }
+    var module by remember { mutableStateOf(safeDesktopModule()) }
     var hours by remember { mutableStateOf("24") }
     var amount by remember { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -71,11 +83,13 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                     ) { factoryId = it.takeIf { value -> value.isNotBlank() } }
                     Spacer(Modifier.height(8.dp))
                     DesktopPickerMenu("Role", ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() }, role.name.lowercase()) {
-                        role = ASSIGNABLE_ROLES.first { r -> r.name.lowercase() == it }
+                        role = safeDesktopRole(it, role)
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    DesktopPickerMenu("Module", AppModules.PENALTY_MODULES.map { it to it }, module) { module = it }
+                    DesktopPickerMenu("Module", AppModules.PENALTY_MODULES.map { it to it.replace('_', ' ') }, module) {
+                        module = it.takeIf { value -> value.isNotBlank() } ?: safeDesktopModule()
+                    }
                     Spacer(Modifier.height(8.dp))
                     DesktopDecimalTextField(value = hours, onValueChange = { hours = it }, label = "Deadline (hours)")
                 }
@@ -86,7 +100,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                         onClick = {
                             val h = hours.toDoubleOrNull()
                             val a = amount.toDoubleOrNull()
-                            if (h == null || h <= 0 || a == null || a < 0) {
+                            if (h == null || !h.isFinite() || h <= 0 || a == null || !a.isFinite() || a < 0) {
                                 error = "Enter a positive deadline and a non-negative deduction."
                             } else {
                                 state.createPenaltyRule(factoryId, role, module, h, a, true) { message ->
@@ -95,9 +109,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                                 }
                             }
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -105,7 +117,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                             contentColor = DesktopWhite,
                         ),
                     ) {
-                        Text("Save deadline rule")
+                        Text("Save deadline rule", maxLines = 1, softWrap = false)
                     }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -117,9 +129,13 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Configured rules (${state.penaltyRules.size})", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.penaltyRules, key = { it.id }) { rule ->
-                DesktopRuleRow(state, rule)
+        if (state.penaltyRules.isEmpty()) {
+            Text("No deadline rules configured yet.", color = DesktopMuted)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
+                    DesktopRuleRow(state, rule)
+                }
             }
         }
     }
@@ -127,8 +143,8 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
 
 @Composable
 private fun DesktopRuleRow(state: DesktopAppState, rule: PenaltyRule) {
-    var hours by remember(rule.id) { mutableStateOf(rule.deadlineHours.toString()) }
-    var amount by remember(rule.id) { mutableStateOf(rule.deductionAmount.toString()) }
+    var hours by remember(rule.id) { mutableStateOf(safeDesktopNumberText(rule.deadlineHours)) }
+    var amount by remember(rule.id) { mutableStateOf(safeDesktopNumberText(rule.deductionAmount)) }
     var error by remember { mutableStateOf<String?>(null) }
     val factoryLabel = state.factories.firstOrNull { it.id == rule.factoryId }?.code ?: "All factories"
 
@@ -147,11 +163,19 @@ private fun DesktopRuleRow(state: DesktopAppState, rule: PenaltyRule) {
             Button(onClick = {
                 val h = hours.toDoubleOrNull()
                 val a = amount.toDoubleOrNull()
-                if (h == null || h <= 0 || a == null || a < 0) error = "Enter valid values."
-                else state.updatePenaltyRule(rule.id, h, a, rule.isActive) { error = it }
+                if (h == null || !h.isFinite() || h <= 0 || a == null || !a.isFinite() || a < 0) {
+                    error = "Enter valid values."
+                } else {
+                    state.updatePenaltyRule(rule.id, h, a, rule.isActive) { error = it }
+                }
             }) { Text("Save") }
             TextButton(onClick = {
-                state.updatePenaltyRule(rule.id, rule.deadlineHours, rule.deductionAmount, !rule.isActive) { error = it }
+                state.updatePenaltyRule(
+                    rule.id,
+                    safeDesktopNumber(rule.deadlineHours),
+                    safeDesktopNumber(rule.deductionAmount),
+                    !rule.isActive,
+                ) { error = it }
             }) { Text(if (rule.isActive) "Disable" else "Enable") }
         }
     }
@@ -161,49 +185,66 @@ private fun DesktopRuleRow(state: DesktopAppState, rule: PenaltyRule) {
 private fun DesktopPenaltiesScreen(state: DesktopAppState) {
     var employeeId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
-    var module by remember { mutableStateOf(AppModules.PENALTY_MODULES.first()) }
+    var module by remember { mutableStateOf(safeDesktopModule()) }
     var notes by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Penalty review", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        DesktopSurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        ) {
-            Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    DesktopPickerMenu("Employee", state.employees.map { it.id to "${it.employeeCode} - ${it.fullName}" }, employeeId) { employeeId = it }
-                    Spacer(Modifier.height(8.dp))
-                    DesktopPickerMenu("Role", ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() }, role.name.lowercase()) {
-                        role = ASSIGNABLE_ROLES.first { r -> r.name.lowercase() == it }
+        if (state.employees.isEmpty()) {
+            Text("No employees are available for penalty review.", color = DesktopMuted)
+        } else {
+            DesktopSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        DesktopPickerMenu("Employee", state.employees.map { it.id to "${it.employeeCode} - ${it.fullName}" }, employeeId) {
+                            employeeId = it.takeIf { value -> value.isNotBlank() }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        DesktopPickerMenu("Role", ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() }, role.name.lowercase()) {
+                            role = safeDesktopRole(it, role)
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        DesktopPickerMenu("Module", AppModules.PENALTY_MODULES.map { it to it.replace('_', ' ') }, module) {
+                            module = it.takeIf { value -> value.isNotBlank() } ?: safeDesktopModule()
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Button(onClick = {
+                            val selectedId = employeeId
+                            val employee = selectedId?.let { id -> state.employees.firstOrNull { it.id == id } }
+                            if (employee == null) {
+                                error = "Choose an employee."
+                            } else {
+                                state.evaluatePenalty(employee.id, role, module, notes.takeIf { it.isNotBlank() }) { message ->
+                                    error = message
+                                    if (message == null) notes = ""
+                                }
+                            }
+                        }) { Text("Record penalty") }
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    DesktopPickerMenu("Module", AppModules.PENALTY_MODULES.map { it to it }, module) { module = it }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Button(onClick = {
-                        if (employeeId == null) error = "Choose an employee."
-                        else state.evaluatePenalty(employeeId!!, role, module, notes.takeIf { it.isNotBlank() }) { message ->
-                            error = message
-                            if (message == null) notes = ""
-                        }
-                    }) { Text("Record penalty") }
-                }
+                if (error != null) Text(error ?: "", color = DesktopDanger, modifier = Modifier.padding(horizontal = 16.dp))
             }
-            if (error != null) Text(error ?: "", color = DesktopDanger, modifier = Modifier.padding(horizontal = 16.dp))
         }
 
         Spacer(Modifier.height(12.dp))
         Text("Recorded penalties (${state.penalties.size})", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.penalties, key = { it.id }) { penalty ->
-                DesktopPenaltyRow(state, penalty)
+        if (state.penalties.isEmpty()) {
+            Text("No penalties recorded yet.", color = DesktopMuted)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
+                    DesktopPenaltyRow(state, penalty)
+                }
             }
         }
     }
@@ -211,10 +252,11 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
 
 @Composable
 private fun DesktopPenaltyRow(state: DesktopAppState, penalty: CompliancePenalty) {
-    var amount by remember(penalty.id) { mutableStateOf(penalty.deductionAmount.toString()) }
+    var amount by remember(penalty.id) { mutableStateOf(safeDesktopNumberText(penalty.deductionAmount)) }
     var runId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val employee = state.employees.firstOrNull { it.id == penalty.employeeId }
+    val employeeLabel = state.employees.firstOrNull { it.id == penalty.employeeId }?.fullName
+        ?: penalty.employeeId.take(8).ifBlank { "Unknown employee" }
     val draftRuns = state.companyRuns.filter { it.status == "draft" }
 
     DesktopSurfaceCard(
@@ -224,23 +266,33 @@ private fun DesktopPenaltyRow(state: DesktopAppState, penalty: CompliancePenalty
     ) {
         Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("${employee?.fullName ?: penalty.employeeId.take(8)} | ${penalty.module} | ${penalty.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                Text("Deduction ${money(penalty.deductionAmount)} | Due ${penalty.dueAt ?: "-"}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                Text("$employeeLabel | ${penalty.module} | ${penalty.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                Text(
+                    "Deduction ${money(safeDesktopNumber(penalty.deductionAmount))} | Due ${penalty.dueAt ?: "-"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopPrimary,
+                )
                 if (error != null) Text(error ?: "", color = DesktopDanger)
             }
             if (penalty.status == "pending") {
                 OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Adjust") }, singleLine = true)
                 Button(onClick = {
                     val value = amount.toDoubleOrNull()
-                    if (value == null || value < 0) error = "Enter a non-negative deduction."
+                    if (value == null || !value.isFinite() || value < 0) error = "Enter a non-negative deduction."
                     else state.adjustPenaltyDeduction(penalty.id, value) { error = it }
                 }) { Text("Adjust") }
                 TextButton(onClick = { state.waivePenalty(penalty.id, "Waived by owner") { error = it } }) { Text("Waive") }
                 Column {
-                    DesktopPickerMenu("Draft payroll", draftRuns.map { it.id to "${it.periodMonth} (draft)" }, runId) { runId = it }
+                    DesktopPickerMenu("Draft payroll", draftRuns.map { it.id to "${it.periodMonth} (draft)" }, runId) {
+                        runId = it.takeIf { value -> value.isNotBlank() }
+                    }
                     Button(onClick = {
-                        if (runId == null) error = "Choose a draft payroll run."
-                        else state.applyPenaltyToPayroll(penalty.id, runId!!) { error = it }
+                        val selectedRun = runId
+                        if (selectedRun == null || draftRuns.none { it.id == selectedRun }) {
+                            error = "Choose a draft payroll run."
+                        } else {
+                            state.applyPenaltyToPayroll(penalty.id, selectedRun) { error = it }
+                        }
                     }) { Text("Apply") }
                 }
             }

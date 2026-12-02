@@ -2,10 +2,10 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,14 +36,27 @@ import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.White
 
+private fun safeNumber(value: Double): Double = if (value.isFinite()) value else 0.0
+private fun safeNumberText(value: Double): String = safeNumber(value).toString()
+private fun safeModule(): String = AppModules.PENALTY_MODULES.firstOrNull() ?: "attendance"
+
+private fun safeRole(id: String, fallback: BakeryRole): BakeryRole =
+    ASSIGNABLE_ROLES.firstOrNull { it.name.equals(id, ignoreCase = true) } ?: fallback
+
 /** Owner-only compliance controls: SLA/deduction rules and penalty review. */
 @Composable
 fun ComplianceScreen(state: BakeryAppState) {
-    var tab by remember { mutableStateOf(0) }
     val tabs = listOf("Rules", "Penalties")
+    var tab by remember { mutableStateOf(0) }
+    val safeTab = tab.coerceIn(tabs.indices)
+
     Column(modifier = Modifier.fillMaxSize()) {
-        SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        if (tab == 0) PenaltyRulesScreen(state) else PenaltiesScreen(state)
+        SubTabRow(
+            selectedTabIndex = safeTab,
+            tabs = tabs,
+            onSelect = { tab = it.coerceIn(tabs.indices) },
+        )
+        if (safeTab == 0) PenaltyRulesScreen(state) else PenaltiesScreen(state)
     }
 }
 
@@ -52,7 +64,7 @@ fun ComplianceScreen(state: BakeryAppState) {
 private fun PenaltyRulesScreen(state: BakeryAppState) {
     var factoryId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
-    var module by remember { mutableStateOf(AppModules.PENALTY_MODULES.first()) }
+    var module by remember { mutableStateOf(safeModule()) }
     var hours by rememberSaveable { mutableStateOf("24") }
     var amount by rememberSaveable { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -80,7 +92,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                     label = "Module",
                     options = AppModules.PENALTY_MODULES.map { it to it.replace('_', ' ') },
                     selectedId = module,
-                    onSelect = { module = it },
+                    onSelect = { module = it.takeIf { value -> value.isNotBlank() } ?: safeModule() },
                 )
                 Spacer(Modifier.height(8.dp))
                 DecimalTextField(value = hours, onValueChange = { hours = it }, label = "Deadline (hours)", modifier = Modifier.fillMaxWidth())
@@ -92,7 +104,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                     onClick = {
                         val h = hours.toDoubleOrNull()
                         val a = amount.toDoubleOrNull()
-                        if (h == null || h <= 0 || a == null || a < 0) {
+                        if (h == null || !h.isFinite() || h <= 0 || a == null || !a.isFinite() || a < 0) {
                             error = "Enter a positive deadline and a non-negative deduction."
                         } else {
                             state.createPenaltyRule(factoryId, role, module, h, a, true) { message ->
@@ -101,9 +113,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                             }
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -111,11 +121,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                         contentColor = White,
                     ),
                 ) {
-                    Text(
-                        text = "Save deadline rule",
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    Text(text = "Save deadline rule", maxLines = 1, softWrap = false)
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -123,9 +129,13 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Configured rules (${state.penaltyRules.size})", style = MaterialTheme.typography.titleMedium)
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.penaltyRules, key = { it.id }) { rule ->
-                RuleRow(state, rule)
+        if (state.penaltyRules.isEmpty()) {
+            EmptyState("No deadline rules configured yet.")
+        } else {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
+                    RuleRow(state, rule)
+                }
             }
         }
     }
@@ -133,8 +143,8 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
 
 @Composable
 private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
-    var hours by rememberSaveable(rule.id) { mutableStateOf(rule.deadlineHours.toString()) }
-    var amount by rememberSaveable(rule.id) { mutableStateOf(rule.deductionAmount.toString()) }
+    var hours by rememberSaveable(rule.id) { mutableStateOf(safeNumberText(rule.deadlineHours)) }
+    var amount by rememberSaveable(rule.id) { mutableStateOf(safeNumberText(rule.deductionAmount)) }
     var error by remember { mutableStateOf<String?>(null) }
     val factoryLabel = state.factories.firstOrNull { it.id == rule.factoryId }?.code ?: "All factories"
 
@@ -155,7 +165,7 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
                 Button(onClick = {
                     val h = hours.toDoubleOrNull()
                     val a = amount.toDoubleOrNull()
-                    if (h == null || h <= 0 || a == null || a < 0) {
+                    if (h == null || !h.isFinite() || h <= 0 || a == null || !a.isFinite() || a < 0) {
                         error = "Enter a positive deadline and a non-negative deduction."
                     } else {
                         state.updatePenaltyRule(rule.id, h, a, rule.isActive) { error = it }
@@ -163,7 +173,12 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
                 }) { Text("Save") }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
-                    state.updatePenaltyRule(rule.id, rule.deadlineHours, rule.deductionAmount, !rule.isActive) { error = it }
+                    state.updatePenaltyRule(
+                        rule.id,
+                        safeNumber(rule.deadlineHours),
+                        safeNumber(rule.deductionAmount),
+                        !rule.isActive,
+                    ) { error = it }
                 }) { Text(if (rule.isActive) "Disable" else "Enable") }
             }
         }
@@ -174,56 +189,66 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
 private fun PenaltiesScreen(state: BakeryAppState) {
     var employeeId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
-    var module by remember { mutableStateOf(AppModules.PENALTY_MODULES.first()) }
+    var module by remember { mutableStateOf(safeModule()) }
     var notes by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Record a missed data-entry window", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                PickerMenu(
-                    label = "Employee",
-                    options = state.employees.map { it.id to "${it.employeeCode} - ${it.fullName}" },
-                    selectedId = employeeId,
-                    onSelect = { employeeId = it },
-                )
-                Spacer(Modifier.height(8.dp))
-                RolePicker(role) { role = it }
-                Spacer(Modifier.height(8.dp))
-                PickerMenu(
-                    label = "Module",
-                    options = AppModules.PENALTY_MODULES.map { it to it.replace('_', ' ') },
-                    selectedId = module,
-                    onSelect = { module = it },
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                ErrorBanner(error)
-                Button(onClick = {
-                    if (employeeId == null) {
-                        error = "Choose an employee."
-                    } else {
-                        state.evaluatePenalty(employeeId!!, role, module, notes.takeIf { it.isNotBlank() }) { message ->
-                            error = message
-                            if (message == null) notes = ""
+        if (state.employees.isEmpty()) {
+            EmptyState("No employees are available for penalty review.")
+        } else {
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Record a missed data-entry window", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Employee",
+                        options = state.employees.map { it.id to "${it.employeeCode} - ${it.fullName}" },
+                        selectedId = employeeId,
+                        onSelect = { employeeId = it.takeIf { value -> value.isNotBlank() } },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    RolePicker(role) { role = it }
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Module",
+                        options = AppModules.PENALTY_MODULES.map { it to it.replace('_', ' ') },
+                        selectedId = module,
+                        onSelect = { module = it.takeIf { value -> value.isNotBlank() } ?: safeModule() },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    ErrorBanner(error)
+                    Button(onClick = {
+                        val selectedId = employeeId
+                        val employee = selectedId?.let { id -> state.employees.firstOrNull { it.id == id } }
+                        if (employee == null) {
+                            error = "Choose an employee."
+                        } else {
+                            state.evaluatePenalty(employee.id, role, module, notes.takeIf { it.isNotBlank() }) { message ->
+                                error = message
+                                if (message == null) notes = ""
+                            }
                         }
-                    }
-                }) { Text("Record penalty") }
+                    }) { Text("Record penalty") }
+                }
             }
         }
 
         Spacer(Modifier.height(12.dp))
         Text("Penalties (${state.penalties.size})", style = MaterialTheme.typography.titleMedium)
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.penalties, key = { it.id }) { penalty ->
-                PenaltyRow(state, penalty)
+        if (state.penalties.isEmpty()) {
+            EmptyState("No penalties recorded yet.")
+        } else {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
+                    PenaltyRow(state, penalty)
+                }
             }
         }
     }
@@ -231,10 +256,11 @@ private fun PenaltiesScreen(state: BakeryAppState) {
 
 @Composable
 private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
-    var amount by remember(penalty.id) { mutableStateOf(penalty.deductionAmount.toString()) }
+    var amount by remember(penalty.id) { mutableStateOf(safeNumberText(penalty.deductionAmount)) }
     var runId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val employee = state.employees.firstOrNull { it.id == penalty.employeeId }
+    val employeeLabel = state.employees.firstOrNull { it.id == penalty.employeeId }?.fullName
+        ?: penalty.employeeId.take(8).ifBlank { "Unknown employee" }
     val draftRuns = state.payrollRuns.filter { it.status == "draft" }
 
     SurfaceCard(
@@ -243,15 +269,15 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("${employee?.fullName ?: penalty.employeeId.take(8)}  |  ${penalty.module}  |  ${penalty.status}", style = MaterialTheme.typography.titleMedium)
-            Text("Deduction ${money(penalty.deductionAmount)}  |  Due ${penalty.dueAt ?: "-"}", style = MaterialTheme.typography.bodySmall)
+            Text("$employeeLabel  |  ${penalty.module}  |  ${penalty.status}", style = MaterialTheme.typography.titleMedium)
+            Text("Deduction ${money(safeNumber(penalty.deductionAmount))}  |  Due ${penalty.dueAt ?: "-"}", style = MaterialTheme.typography.bodySmall)
             if (penalty.status == "pending") {
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Adjust deduction", modifier = Modifier.fillMaxWidth())
                 ErrorBanner(error)
                 Row {
                     Button(onClick = {
                         val value = amount.toDoubleOrNull()
-                        if (value == null || value < 0) error = "Enter a non-negative deduction."
+                        if (value == null || !value.isFinite() || value < 0) error = "Enter a non-negative deduction."
                         else state.adjustPenaltyDeduction(penalty.id, value) { error = it }
                     }) { Text("Adjust") }
                     TextButton(onClick = { state.waivePenalty(penalty.id, "Waived by owner") { error = it } }) { Text("Waive") }
@@ -260,11 +286,15 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
                     label = "Draft payroll",
                     options = draftRuns.map { it.id to "${it.periodMonth} (draft)" },
                     selectedId = runId,
-                    onSelect = { runId = it },
+                    onSelect = { runId = it.takeIf { value -> value.isNotBlank() } },
                 )
                 Button(onClick = {
-                    if (runId == null) error = "Choose a draft payroll run."
-                    else state.applyPenaltyToPayroll(penalty.id, runId!!) { error = it }
+                    val selectedRun = runId
+                    if (selectedRun == null || draftRuns.none { it.id == selectedRun }) {
+                        error = "Choose a draft payroll run."
+                    } else {
+                        state.applyPenaltyToPayroll(penalty.id, selectedRun) { error = it }
+                    }
                 }) { Text("Apply to payroll") }
             }
         }
@@ -277,6 +307,6 @@ private fun RolePicker(role: BakeryRole, onSelect: (BakeryRole) -> Unit) {
         label = "Role",
         options = ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() },
         selectedId = role.name.lowercase(),
-        onSelect = { id -> onSelect(ASSIGNABLE_ROLES.first { it.name.lowercase() == id }) },
+        onSelect = { id -> onSelect(safeRole(id, role)) },
     )
 }

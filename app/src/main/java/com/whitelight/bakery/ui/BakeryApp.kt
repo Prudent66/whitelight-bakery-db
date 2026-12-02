@@ -28,14 +28,12 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,7 +88,6 @@ private fun moduleIcon(title: String) = when (title) {
     else -> Icons.Default.Home
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BakeryShell(state: BakeryAppState) {
     val tabs = buildList {
@@ -117,9 +114,17 @@ private fun BakeryShell(state: BakeryAppState) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = Highlight, shadowElevation = 2.dp) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         WhitelightLogo(size = 30.dp, showMonogram = false)
                         Spacer(Modifier.width(10.dp))
                         Text(
@@ -128,22 +133,14 @@ private fun BakeryShell(state: BakeryAppState) {
                                 base = MaterialTheme.typography.titleLarge,
                                 color = BrandPrimary,
                             ),
+                            maxLines = 1,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        state.role?.let {
-                            StatusPill(
-                                text = it.name.lowercase().replace('_', ' '),
-                                tone = if (state.isOwner) StatusTone.INFO else StatusTone.NEUTRAL,
-                            )
-                        }
                     }
-                },
-                actions = {
-                    Box {
+                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                         TextButton(onClick = { menuExpanded = true }) {
                             Icon(
                                 imageVector = Icons.Default.Menu,
-                                contentDescription = null,
+                                contentDescription = "Open module menu",
                                 tint = BrandPrimary,
                             )
                             Spacer(Modifier.width(6.dp))
@@ -195,11 +192,23 @@ private fun BakeryShell(state: BakeryAppState) {
                                     },
                                 )
                             }
+                            Text(
+                                text = "ACCOUNT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MutedText,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Sign out") },
+                                onClick = {
+                                    menuExpanded = false
+                                    state.signOut {}
+                                },
+                            )
                         }
                     }
-                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
-                },
-            )
+                }
+            }
         },
         containerColor = AppBackground,
     ) { padding ->

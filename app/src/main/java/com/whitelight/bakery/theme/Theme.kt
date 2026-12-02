@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +56,7 @@ fun WhitelightTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Vintage bold-italic script for the bakery name and welcome copy. */
+/** Upright bold script for the bakery name, welcome copy and module titles. */
 @Composable
 fun BakeryScriptStyle(
     base: TextStyle = MaterialTheme.typography.titleLarge,
@@ -65,7 +64,6 @@ fun BakeryScriptStyle(
 ): TextStyle = base.copy(
     fontFamily = FontFamily.Cursive,
     fontWeight = FontWeight.Bold,
-    fontStyle = FontStyle.Italic,
     letterSpacing = 0.4.sp,
     color = color,
 )

@@ -95,12 +95,12 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    BakeryDatePickerField(
                         value = expectedDate,
                         onValueChange = { expectedDate = it },
-                        label = { Text("Expected date (YYYY-MM-DD, optional)") },
-                        singleLine = true,
+                        label = "Expected date (optional)",
                         modifier = Modifier.fillMaxWidth(),
+                        allowClear = true,
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -132,6 +132,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                         showForm = false
                                         quantityText = ""
                                         costText = ""
+                                        expectedDate = ""
                                         notes = ""
                                     }
                                 }

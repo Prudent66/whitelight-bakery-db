@@ -70,7 +70,13 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     OutlinedTextField(value = costText, onValueChange = { costText = it }, label = { Text("Unit cost") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    OutlinedTextField(value = expectedDate, onValueChange = { expectedDate = it }, label = { Text("Expected date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DesktopDatePickerField(
+                        value = expectedDate,
+                        onValueChange = { expectedDate = it },
+                        label = "Expected date (optional)",
+                        modifier = Modifier.fillMaxWidth(),
+                        allowClear = true,
+                    )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
@@ -91,6 +97,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 if (error == null) {
                                     quantityText = ""
                                     costText = ""
+                                    expectedDate = ""
                                     notes = ""
                                 }
                             }

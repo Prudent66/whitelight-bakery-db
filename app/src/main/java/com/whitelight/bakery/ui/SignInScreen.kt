@@ -68,13 +68,19 @@ fun SignInScreen(state: BakeryAppState) {
             .imePadding(),
         contentAlignment = Alignment.Center,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
             val compact = maxWidth < 600.dp
-        val cardWidth = if (compact) (maxWidth - 32.dp).coerceAtLeast(280.dp) else 460.dp
-        val cardPadding = if (compact) 20.dp else 32.dp
-        // BoxWithConstraints sees the ime-padded area, so the card never hides behind the keyboard.
-        val availableHeight = maxHeight
-        val maxCardHeight = (availableHeight - if (compact) 24.dp else 64.dp).coerceAtLeast(240.dp)
+            val horizontalMargin = if (compact) 12.dp else 24.dp
+            val availableWidth = (maxWidth - horizontalMargin * 2).coerceAtLeast(0.dp)
+            val cardWidth = if (compact) availableWidth else minOf(460.dp, availableWidth)
+            val cardPadding = if (compact) 20.dp else 32.dp
+            // BoxWithConstraints sees the ime-padded area, so the card never hides behind the keyboard.
+            val availableHeight = maxHeight
+            val verticalMargin = if (compact) 12.dp else 32.dp
+            val maxCardHeight = (availableHeight - verticalMargin * 2).coerceAtLeast(200.dp)
         val titleStyle = if (compact) MaterialTheme.typography.headlineSmall
         else MaterialTheme.typography.headlineMedium
         val bodyStyle = if (compact) MaterialTheme.typography.bodySmall

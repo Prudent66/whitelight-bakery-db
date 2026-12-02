@@ -3,6 +3,7 @@ package com.whitelight.bakery.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.AuditLogEntry
@@ -282,6 +283,11 @@ class DesktopAppState(private val scope: CoroutineScope) {
             message = null
         } catch (e: BakeryException) {
             message = e.message
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            message = e.message?.takeIf { it.isNotBlank() }
+                ?: "Unable to load bakery data. Please try again."
         } finally {
             isLoading = false
         }
@@ -662,6 +668,11 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to complete this action. Please try again.")
             }
         }
     }
