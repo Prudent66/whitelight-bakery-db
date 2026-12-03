@@ -49,10 +49,9 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (state.canRecordSalesPayments) {
-            SurfaceCard(
+            BakeryFormCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Record customer payment", style = MaterialTheme.typography.titleMedium)

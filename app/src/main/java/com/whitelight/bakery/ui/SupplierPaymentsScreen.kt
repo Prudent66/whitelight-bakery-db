@@ -49,10 +49,9 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (state.canRecordSupplierPayments) {
-            SurfaceCard(
+            BakeryFormCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Record supplier payment", style = MaterialTheme.typography.titleMedium)

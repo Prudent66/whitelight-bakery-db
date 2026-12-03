@@ -66,10 +66,9 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
         }
         if (showForm && state.canCreatePurchaseOrders) {
             Spacer(Modifier.height(8.dp))
-            SurfaceCard(
+            BakeryFormCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     PickerMenu(

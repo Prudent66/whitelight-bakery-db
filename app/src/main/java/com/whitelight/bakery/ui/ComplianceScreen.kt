@@ -43,9 +43,44 @@ private fun safeModule(): String = AppModules.PENALTY_MODULES.firstOrNull() ?: "
 private fun safeRole(id: String, fallback: BakeryRole): BakeryRole =
     ASSIGNABLE_ROLES.firstOrNull { it.name.equals(id, ignoreCase = true) } ?: fallback
 
+/**
+ * Error boundary for the owner-only compliance screen. State access, list keys and
+ * numeric parsing are guarded inside the screen; this wrapper also contains any
+ * unexpected rendering failure so selecting Compliance can never exit the app.
+ */
+@Composable
+fun ComplianceScreenSafe(state: BakeryAppState) {
+    var failure by remember { mutableStateOf<String?>(null) }
+    if (failure == null) {
+        try {
+            ComplianceScreen(state)
+        } catch (e: Exception) {
+            failure = e.message?.takeIf { it.isNotBlank() }
+                ?: "Compliance could not be displayed. Please try again."
+        }
+    }
+    failure?.let { message ->
+        SurfaceCard(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Compliance unavailable", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(message, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = { failure = null }) { Text("Try again") }
+            }
+        }
+    }
+}
+
 /** Owner-only compliance controls: SLA/deduction rules and penalty review. */
 @Composable
-fun ComplianceScreen(state: BakeryAppState) {
+private fun ComplianceScreen(state: BakeryAppState) {
     val tabs = listOf("Rules", "Penalties")
     var tab by remember { mutableStateOf(0) }
     val safeTab = tab.coerceIn(tabs.indices)
@@ -70,10 +105,9 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        SurfaceCard(
+        BakeryFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("New deadline rule", style = MaterialTheme.typography.titleMedium)
@@ -197,10 +231,9 @@ private fun PenaltiesScreen(state: BakeryAppState) {
         if (state.employees.isEmpty()) {
             EmptyState("No employees are available for penalty review.")
         } else {
-            SurfaceCard(
+            BakeryFormCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Record a missed data-entry window", style = MaterialTheme.typography.titleMedium)

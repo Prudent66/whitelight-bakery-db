@@ -3,6 +3,7 @@ package com.whitelight.bakery.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -96,6 +99,35 @@ fun SurfaceCard(
         border = androidx.compose.foundation.BorderStroke(1.dp, Border),
         content = content,
     )
+}
+
+/**
+ * Form card whose contents scroll independently. Keeps bottom text fields and
+ * submit buttons reachable when the soft keyboard shrinks the screen.
+ */
+@Composable
+fun BakeryFormCard(
+    modifier: Modifier = Modifier,
+    colors: CardColors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = BrandPrimary,
+    ),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SurfaceCard(
+        modifier = modifier.heightIn(max = 420.dp),
+        colors = colors,
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding(),
+        ) {
+            content()
+        }
+    }
 }
 
 /** Uppercase eyebrow + title + subtitle, wrapping gracefully on narrow screens. */
@@ -399,12 +431,21 @@ internal fun VerticalScrollIndicator(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val thumbPx = (viewportPx * viewportPx / (viewportPx + maxScrollPx.coerceAtLeast(0)))
-        .coerceIn(32f, viewportPx)
+    // A tall form above the list can leave a viewport smaller than the minimum thumb.
+    // Never coerce with an inverted range (min > max) or an infinite/NaN viewport.
+    val safeViewportPx = viewportPx.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val maxThumbPx = minOf(32f, safeViewportPx)
+    val thumbPx = (safeViewportPx * safeViewportPx /
+        (safeViewportPx + maxScrollPx.coerceAtLeast(0)))
+        .takeIf { it.isFinite() }
+        ?.coerceIn(1f, maxThumbPx)
+        ?: maxThumbPx
     Box(modifier.width(8.dp), contentAlignment = Alignment.TopCenter) {
         Box(
             modifier = Modifier
-                .graphicsLayer { translationY = (viewportPx - thumbPx) * progress.coerceIn(0f, 1f) }
+                .graphicsLayer {
+                    translationY = (safeViewportPx - thumbPx) * progress.coerceIn(0f, 1f)
+                }
                 .width(6.dp)
                 .height(with(density) { thumbPx.toDp() })
                 .background(
@@ -424,12 +465,13 @@ fun BakeryLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
+            contentPadding = PaddingValues(bottom = 72.dp),
             content = content,
         )
         val density = LocalDensity.current
@@ -456,13 +498,16 @@ fun BakeryScrollableColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
-            content = content,
-        )
+        ) {
+            content()
+            // Extra space keeps the last field/button above the keyboard and bottom bar.
+            Spacer(Modifier.height(72.dp))
+        }
         val density = LocalDensity.current
         val viewportPx = with(density) { maxHeight.toPx() }
         val progress = if (scrollState.maxValue > 0) {

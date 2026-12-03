@@ -1,6 +1,7 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,10 +9,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Gavel
@@ -24,11 +29,14 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.PrecisionManufacturing
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -73,6 +81,8 @@ fun BakeryApp() {
 
 private fun moduleIcon(title: String) = when (title) {
     "Home" -> Icons.Default.Home
+    "Factories" -> Icons.Default.Business
+    "Settings" -> Icons.Default.Settings
     "Staff" -> Icons.Default.People
     "Attendance" -> Icons.Default.EventAvailable
     "Payroll" -> Icons.Default.Payments
@@ -90,7 +100,7 @@ private fun moduleIcon(title: String) = when (title) {
 
 @Composable
 private fun BakeryShell(state: BakeryAppState) {
-    val tabs = buildList {
+    val modules = buildList {
         if (state.canUseWorkforceTools && state.isModuleAllowed(AppModules.PAYROLL)) {
             addAll(listOf("Staff", "Attendance", "Payroll"))
         }
@@ -105,12 +115,16 @@ private fun BakeryShell(state: BakeryAppState) {
             add("Users")
             add("Compliance")
         }
-        if (isEmpty()) add("Home")
     }
-    var selectedTab by remember { mutableStateOf(0) }
+    val destinations = buildList {
+        add("Home")
+        add("Factories")
+        addAll(modules)
+        add("Settings")
+    }
+    var selectedDestination by remember { mutableStateOf("Home") }
     var menuExpanded by remember { mutableStateOf(false) }
-    val safeTab = selectedTab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-    val currentModule = tabs.getOrNull(safeTab) ?: "Home"
+    val currentModule = destinations.firstOrNull { it == selectedDestination } ?: "Home"
 
     Scaffold(
         topBar = {
@@ -119,32 +133,16 @@ private fun BakeryShell(state: BakeryAppState) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WhitelightLogo(size = 30.dp, showMonogram = false)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Whitelight Bakery",
-                            style = BakeryScriptStyle(
-                                base = MaterialTheme.typography.titleLarge,
-                                color = BrandPrimary,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
-                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                        TextButton(onClick = { menuExpanded = true }) {
+                    // Menu sits at the top-left; the brand stays centered and clean.
+                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                        IconButton(onClick = { menuExpanded = true }) {
                             Icon(
                                 imageVector = Icons.Default.Menu,
                                 contentDescription = "Open module menu",
                                 tint = BrandPrimary,
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Menu", color = BrandPrimary, fontWeight = FontWeight.SemiBold)
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
@@ -152,13 +150,13 @@ private fun BakeryShell(state: BakeryAppState) {
                             properties = PopupProperties(focusable = false),
                         ) {
                             Text(
-                                text = "MODULES",
+                                text = "DESTINATIONS",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MutedText,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
-                            tabs.forEachIndexed { index, title ->
-                                val active = index == safeTab
+                            destinations.forEach { title ->
+                                val active = title == currentModule
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -178,7 +176,7 @@ private fun BakeryShell(state: BakeryAppState) {
                                         if (active) {
                                             Icon(
                                                 imageVector = Icons.Default.Check,
-                                                contentDescription = "Active module",
+                                                contentDescription = "Active destination",
                                                 tint = BrandPrimary,
                                             )
                                         }
@@ -187,7 +185,7 @@ private fun BakeryShell(state: BakeryAppState) {
                                         if (active) Highlight else Color.Transparent,
                                     ),
                                     onClick = {
-                                        selectedTab = index
+                                        selectedDestination = title
                                         menuExpanded = false
                                     },
                                 )
@@ -207,12 +205,71 @@ private fun BakeryShell(state: BakeryAppState) {
                             )
                         }
                     }
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WhitelightLogo(size = 26.dp, showMonogram = false)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Whitelight Bakery",
+                            style = BakeryScriptStyle(
+                                base = MaterialTheme.typography.titleMedium,
+                                color = BrandPrimary,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            Surface(color = Color.White, shadowElevation = 8.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    destinations.forEach { title ->
+                        val active = title == currentModule
+                        TextButton(
+                            onClick = { selectedDestination = title },
+                            colors = ButtonDefaults.textButtonColors(
+                                containerColor = if (active) Highlight else Color.Transparent,
+                                contentColor = if (active) BrandPrimary else MutedText,
+                            ),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = moduleIcon(title),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
         containerColor = AppBackground,
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding(),
+        ) {
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
@@ -267,7 +324,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "CURRENT MODULE",
+                        text = "CURRENT DESTINATION",
                         style = MaterialTheme.typography.labelSmall,
                         color = MutedText,
                     )
@@ -282,6 +339,13 @@ private fun BakeryShell(state: BakeryAppState) {
             }
 
             when (currentModule) {
+                "Factories" -> FactoriesScreen(state)
+                "Settings" -> SettingsScreen(
+                    state = state,
+                    destinations = destinations,
+                    onOpenDestination = { selectedDestination = it },
+                    onSignOut = { state.signOut {} },
+                )
                 "Staff" -> StaffListScreen(state)
                 "Attendance" -> AttendanceScreen(state)
                 "Payroll" -> PayrollScreen(state)
@@ -293,7 +357,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Sales" -> SalesScreen(state)
                 "Reports" -> ReportsScreen(state)
                 "Users" -> UsersScreen(state)
-                "Compliance" -> ComplianceScreen(state)
+                "Compliance" -> ComplianceScreenSafe(state)
                 else -> HomeScreen(state)
             }
         }
