@@ -308,6 +308,7 @@ private fun BakeryCalendarDialog(
                                     enabled = day <= daysInMonth,
                                     isSelected = day == selected.get(Calendar.DAY_OF_MONTH),
                                     onClick = { selected = calendarFor(year, month, day) },
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             for (index in week.size until columns) {
@@ -339,11 +340,12 @@ private fun DayTile(
     enabled: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.weight(1f).height(44.dp),
+        modifier = modifier.height(44.dp),
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.outlinedButtonColors(
