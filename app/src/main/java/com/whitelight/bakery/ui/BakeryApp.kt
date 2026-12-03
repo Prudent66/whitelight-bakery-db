@@ -57,7 +57,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.AppBackground
-import com.whitelight.bakery.theme.BakeryScriptStyle
+import com.whitelight.bakery.theme.BakeryHeadingStyle
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.MutedText
@@ -213,7 +213,7 @@ private fun BakeryShell(state: BakeryAppState) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Whitelight Bakery",
-                            style = BakeryScriptStyle(
+                            style = BakeryHeadingStyle(
                                 base = MaterialTheme.typography.titleMedium,
                                 color = BrandPrimary,
                             ),
@@ -310,31 +310,35 @@ private fun BakeryShell(state: BakeryAppState) {
                 LoadingState()
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = moduleIcon(currentModule),
-                    contentDescription = null,
-                    tint = BrandPrimary,
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "CURRENT DESTINATION",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MutedText,
+            // Home is already highlighted in the bottom navigation bar; only
+            // show the redundant destination header on module screens.
+            if (currentModule != "Home") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = moduleIcon(currentModule),
+                        contentDescription = null,
+                        tint = BrandPrimary,
                     )
-                    Text(
-                        text = currentModule,
-                        style = BakeryScriptStyle(
-                            base = MaterialTheme.typography.titleLarge,
-                            color = BrandPrimary,
-                        ),
-                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "CURRENT DESTINATION",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MutedText,
+                        )
+                        Text(
+                            text = currentModule,
+                            style = BakeryHeadingStyle(
+                                base = MaterialTheme.typography.titleLarge,
+                                color = BrandPrimary,
+                            ),
+                        )
+                    }
                 }
             }
 
@@ -342,8 +346,6 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Factories" -> FactoriesScreen(state)
                 "Settings" -> SettingsScreen(
                     state = state,
-                    destinations = destinations,
-                    onOpenDestination = { selectedDestination = it },
                     onSignOut = { state.signOut {} },
                 )
                 "Staff" -> StaffListScreen(state)

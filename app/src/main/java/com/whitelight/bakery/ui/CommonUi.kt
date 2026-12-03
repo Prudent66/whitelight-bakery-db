@@ -440,7 +440,9 @@ internal fun VerticalScrollIndicator(
         .takeIf { it.isFinite() }
         ?.coerceIn(1f, maxThumbPx)
         ?: maxThumbPx
-    Box(modifier.width(8.dp), contentAlignment = Alignment.TopCenter) {
+    // The indicator box hugs the far right edge; TopEnd keeps the thumb flush
+    // against it instead of centring it with a gap.
+    Box(modifier.width(8.dp), contentAlignment = Alignment.TopEnd) {
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -465,9 +467,11 @@ fun BakeryLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
-    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
+    // Caller padding is applied to the content only, leaving the indicator
+    // aligned with the true right edge of the screen.
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(modifier),
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
@@ -498,9 +502,11 @@ fun BakeryScrollableColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
+    // Caller padding is applied to the content only, leaving the indicator
+    // aligned with the true right edge of the screen.
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
+            modifier = Modifier.fillMaxSize().then(modifier).verticalScroll(scrollState),
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
         ) {

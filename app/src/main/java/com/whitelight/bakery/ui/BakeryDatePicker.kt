@@ -2,14 +2,18 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,7 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.PopupProperties
@@ -37,17 +41,17 @@ import java.util.Locale
 
 private val ISO_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
 private val ISO_MONTH = Regex("\\d{4}-\\d{2}")
-private val WEEKDAYS = listOf("S", "M", "T", "W", "T", "F", "S")
 private val MONTH_NAMES = listOf(
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )
+private const val PICKER_START_YEAR = 2015
+private const val PICKER_END_YEAR = 2050
 
-/** Dropdown years start at 2015 and run through the current year plus two upcoming years. */
-private fun pickerYears(): IntRange {
-    val currentYear = Calendar.getInstance(Locale.US).get(Calendar.YEAR)
-    return 2015..(currentYear + 2)
-}
+/** Year dropdown is fixed to 2015 through 2050. */
+private fun pickerYears(): IntRange = PICKER_START_YEAR..PICKER_END_YEAR
+
+private fun Int.coercePickerYear(): Int = coerceIn(pickerYears())
 
 private fun parseIsoDate(value: String?): Calendar? {
     if (value.isNullOrBlank() || !ISO_DATE.matches(value)) return null
@@ -83,21 +87,27 @@ private fun calendarFor(year: Int, month: Int, day: Int): Calendar {
     val safeMonth = month.coerceIn(0, 11)
     val first = Calendar.getInstance(Locale.US).apply {
         clear()
-        set(Calendar.YEAR, year)
+        set(Calendar.YEAR, year.coercePickerYear())
         set(Calendar.MONTH, safeMonth)
         set(Calendar.DAY_OF_MONTH, 1)
     }
     val maxDay = first.getActualMaximum(Calendar.DAY_OF_MONTH)
     return Calendar.getInstance(Locale.US).apply {
         clear()
-        set(Calendar.YEAR, year)
+        set(Calendar.YEAR, year.coercePickerYear())
         set(Calendar.MONTH, safeMonth)
         set(Calendar.DAY_OF_MONTH, day.coerceIn(1, maxDay))
     }
 }
 
-private fun firstOfMonth(calendar: Calendar): Calendar =
-    calendarFor(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), 1)
+private fun normalizedPickerDate(value: Calendar?): Calendar {
+    val source = value ?: Calendar.getInstance(Locale.US)
+    return calendarFor(
+        source.get(Calendar.YEAR).coercePickerYear(),
+        source.get(Calendar.MONTH).coerceIn(0, 11),
+        source.get(Calendar.DAY_OF_MONTH),
+    )
+}
 
 /** Small labelled DropdownMenu used by both the date and month pickers. */
 @Composable
@@ -166,11 +176,11 @@ private fun MonthYearSelectors(
         )
         PickerDropdown(
             label = "Year",
-            text = year.toString(),
+            text = year.coercePickerYear().toString(),
             options = pickerYears().map { it.toString() to it.toString() },
             selectedId = year.toString(),
             onSelect = { selected ->
-                selected.toIntOrNull()?.let(onYearChange)
+                selected.toIntOrNull()?.let { onYearChange(it.coercePickerYear()) }
             },
             modifier = Modifier.weight(1f),
         )
@@ -183,7 +193,7 @@ private fun onSelectMonthId(id: String, onMonthChange: (Int) -> Unit) {
     }
 }
 
-/** Read-only field that opens a calendar dialog with Month/Year dropdown selectors. */
+/** Read-only field that opens the responsive date picker; no manual typing. */
 @Composable
 fun BakeryDatePickerField(
     value: String,
@@ -240,16 +250,24 @@ private fun BakeryCalendarDialog(
     onConfirm: (String) -> Unit,
     onClear: (() -> Unit)?,
 ) {
-    var selected by remember { mutableStateOf(initialDate ?: Calendar.getInstance(Locale.US)) }
-    var visibleMonth by remember { mutableStateOf(firstOfMonth(selected)) }
+    var selected by remember { mutableStateOf(normalizedPickerDate(initialDate)) }
+    val month = selected.get(Calendar.MONTH)
+    val year = selected.get(Calendar.YEAR).coercePickerYear()
+    val daysInMonth = calendarFor(year, month, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = White,
             tonalElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+            ) {
                 Text(
                     text = "Choose date",
                     style = MaterialTheme.typography.titleLarge,
@@ -257,56 +275,42 @@ private fun BakeryCalendarDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 MonthYearSelectors(
-                    month = visibleMonth.get(Calendar.MONTH),
-                    year = visibleMonth.get(Calendar.YEAR),
-                    onMonthChange = { month ->
-                        visibleMonth = calendarFor(visibleMonth.get(Calendar.YEAR), month, 1)
+                    month = month,
+                    year = year,
+                    onMonthChange = { newMonth ->
+                        selected = calendarFor(year, newMonth, selected.get(Calendar.DAY_OF_MONTH))
+                    },
+                    onYearChange = { newYear ->
                         selected = calendarFor(
-                            visibleMonth.get(Calendar.YEAR),
+                            newYear.coercePickerYear(),
                             month,
                             selected.get(Calendar.DAY_OF_MONTH),
                         )
                     },
-                    onYearChange = { year ->
-                        visibleMonth = calendarFor(year, visibleMonth.get(Calendar.MONTH), 1)
-                        selected = calendarFor(
-                            year,
-                            visibleMonth.get(Calendar.MONTH),
-                            selected.get(Calendar.DAY_OF_MONTH),
-                        )
-                    },
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    WEEKDAYS.forEach { day ->
-                        Text(
-                            text = day,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Day",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(4.dp))
-                val startOffset = visibleMonth.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
-                val daysInMonth = visibleMonth.getActualMaximum(Calendar.DAY_OF_MONTH)
-                for (week in 0..5) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        for (weekday in 0..6) {
-                            val dayNumber = week * 7 + weekday - startOffset + 1
-                            if (dayNumber in 1..daysInMonth) {
-                                TextButton(
-                                    onClick = {
-                                        selected = calendarFor(
-                                            visibleMonth.get(Calendar.YEAR),
-                                            visibleMonth.get(Calendar.MONTH),
-                                            dayNumber,
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                                ) { Text(dayNumber.toString()) }
-                            } else {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = if (maxWidth < 320.dp) 5 else 7
+                    (1..31).chunked(columns).forEach { week ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            week.forEach { day ->
+                                DayTile(
+                                    day = day,
+                                    enabled = day <= daysInMonth,
+                                    isSelected = day == selected.get(Calendar.DAY_OF_MONTH),
+                                    onClick = { selected = calendarFor(year, month, day) },
+                                )
+                            }
+                            for (index in week.size until columns) {
                                 Spacer(Modifier.weight(1f))
                             }
                         }
@@ -329,6 +333,29 @@ private fun BakeryCalendarDialog(
     }
 }
 
+@Composable
+private fun DayTile(
+    day: Int,
+    enabled: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.weight(1f).height(44.dp),
+        shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (isSelected) BrandPrimary else Color.Transparent,
+            contentColor = if (isSelected) White else BrandPrimary,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+        ),
+    ) {
+        Text(text = day.toString(), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /** Month-only field (no day) for payroll periods; emits `yyyy-MM`. */
 @Composable
 fun BakeryMonthPickerField(
@@ -340,7 +367,7 @@ fun BakeryMonthPickerField(
     var showPicker by remember { mutableStateOf(false) }
     val selected = parseIsoMonth(value)
     val displayText = selected?.let {
-        "${MONTH_NAMES[it.get(Calendar.MONTH).coerceIn(0, 11)]} ${it.get(Calendar.YEAR)}"
+        "${MONTH_NAMES[it.get(Calendar.MONTH).coerceIn(0, 11)]} ${it.get(Calendar.YEAR).coercePickerYear()}"
     } ?: "Select month"
 
     OutlinedButton(
@@ -359,14 +386,9 @@ fun BakeryMonthPickerField(
     }
 
     if (showPicker) {
-        var month by remember {
-            mutableStateOf(selected?.get(Calendar.MONTH)?.coerceIn(0, 11)
-                ?: Calendar.getInstance(Locale.US).get(Calendar.MONTH))
-        }
-        var year by remember {
-            mutableStateOf(selected?.get(Calendar.YEAR)
-                ?: Calendar.getInstance(Locale.US).get(Calendar.YEAR))
-        }
+        val initial = normalizedPickerDate(selected)
+        var month by remember { mutableStateOf(initial.get(Calendar.MONTH)) }
+        var year by remember { mutableStateOf(initial.get(Calendar.YEAR).coercePickerYear()) }
         Dialog(onDismissRequest = { showPicker = false }) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -384,7 +406,7 @@ fun BakeryMonthPickerField(
                         month = month,
                         year = year,
                         onMonthChange = { month = it },
-                        onYearChange = { year = it },
+                        onYearChange = { year = it.coercePickerYear() },
                     )
                     Spacer(Modifier.height(20.dp))
                     Row(

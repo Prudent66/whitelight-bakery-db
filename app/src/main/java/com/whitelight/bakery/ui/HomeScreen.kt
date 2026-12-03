@@ -2,6 +2,7 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -28,12 +29,17 @@ fun HomeScreen(state: BakeryAppState) {
     }
 
     BakeryScrollableColumn(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        PageHeader(
-            eyebrow = "Whitelight Bakery",
-            title = "Welcome${state.displayName?.let { ", $it" } ?: ""}",
-            subtitle = "Your bakery workspace is ready.",
-            action = { StatusPill(roleLabel, StatusTone.INFO) },
-        )
+        // Home is already highlighted in the bottom navigation bar, so the
+        // redundant "Whitelight Bakery / Welcome" header is omitted here.
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Text(
+                text = "Your bakery workspace is ready.",
+                style = MaterialTheme.typography.titleMedium,
+                color = BrandPrimary,
+            )
+            Spacer(Modifier.height(10.dp))
+            StatusPill(roleLabel, StatusTone.INFO)
+        }
 
         InfoCard(
             title = "Signed in as",

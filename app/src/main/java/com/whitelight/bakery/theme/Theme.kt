@@ -57,13 +57,13 @@ fun WhitelightTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Upright bold script for the bakery name, welcome copy and module titles. */
+/** Upright bold heading style for the bakery name, welcome copy and module titles. */
 @Composable
-fun BakeryScriptStyle(
+fun BakeryHeadingStyle(
     base: TextStyle = MaterialTheme.typography.titleLarge,
     color: Color = BrandPrimary,
 ): TextStyle = base.copy(
-    fontFamily = FontFamily.Cursive,
+    fontFamily = FontFamily.SansSerif,
     fontStyle = FontStyle.Normal,
     fontWeight = FontWeight.Bold,
     letterSpacing = 0.4.sp,

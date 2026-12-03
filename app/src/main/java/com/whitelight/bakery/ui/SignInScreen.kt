@@ -42,7 +42,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
-import com.whitelight.bakery.theme.BakeryScriptStyle
+import com.whitelight.bakery.theme.BakeryHeadingStyle
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.BrandPrimaryDark
 import com.whitelight.bakery.theme.Golden
@@ -131,7 +131,7 @@ fun SignInScreen(state: BakeryAppState) {
                         Spacer(Modifier.height(14.dp))
                         Text(
                             text = "Whitelight Bakery",
-                            style = BakeryScriptStyle(
+                            style = BakeryHeadingStyle(
                                 base = MaterialTheme.typography.titleLarge,
                                 color = BrandPrimary,
                             ),
@@ -139,7 +139,7 @@ fun SignInScreen(state: BakeryAppState) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Welcome back",
-                            style = BakeryScriptStyle(base = titleStyle, color = BrandPrimary),
+                            style = BakeryHeadingStyle(base = titleStyle, color = BrandPrimary),
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(

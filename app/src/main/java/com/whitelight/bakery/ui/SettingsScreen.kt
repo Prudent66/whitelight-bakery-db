@@ -15,12 +15,10 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.state.BakeryAppState
 
-/** Settings destination: account identity, quick destination shortcuts and sign out. */
+/** Settings destination: account identity and sign out. */
 @Composable
 fun SettingsScreen(
     state: BakeryAppState,
-    destinations: List<String>,
-    onOpenDestination: (String) -> Unit,
     onSignOut: () -> Unit,
 ) {
     val roleLabel = (state.role ?: BakeryRole.STORE_KEEPER).name
@@ -32,7 +30,7 @@ fun SettingsScreen(
         PageHeader(
             eyebrow = "Account",
             title = "Settings",
-            subtitle = "Your identity, access and shortcuts.",
+            subtitle = "Your identity, access and session.",
             action = { StatusPill(roleLabel, StatusTone.INFO) },
         )
 
@@ -41,25 +39,6 @@ fun SettingsScreen(
             value = state.email ?: "unknown",
             subtitle = "Name: ${state.displayName ?: "not set"}",
         )
-
-        Spacer(Modifier.height(12.dp))
-        SectionTitle("Quick access")
-        SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                destinations.filter { it != "Settings" }.forEach { destination ->
-                    TextButton(
-                        onClick = { onOpenDestination(destination) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(destination, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        }
 
         Spacer(Modifier.height(12.dp))
         SectionTitle("Session")
