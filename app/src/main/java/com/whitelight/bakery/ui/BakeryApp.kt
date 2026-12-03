@@ -357,7 +357,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Sales" -> SalesScreen(state)
                 "Reports" -> ReportsScreen(state)
                 "Users" -> UsersScreen(state)
-                "Compliance" -> ComplianceScreenSafe(state)
+                "Compliance" -> ComplianceScreen(state)
                 else -> HomeScreen(state)
             }
         }
