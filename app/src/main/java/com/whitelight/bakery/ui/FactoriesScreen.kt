@@ -19,38 +19,17 @@ import com.whitelight.bakery.state.BakeryAppState
 @Composable
 fun FactoriesScreen(state: BakeryAppState) {
     BakeryScrollableColumn(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        PageHeader(
-            eyebrow = "Workspace",
-            title = "Factories",
-            subtitle = if (state.isOwner) {
-                "Select a site to scope every screen, or view all factories."
-            } else {
-                "Your account is scoped to the factory assigned by the owner."
-            },
-            action = { StatusPill("${state.factories.size} sites", StatusTone.INFO) },
-        )
-
         if (state.isOwner) {
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Active scope", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    FactorySwitcher(
-                        factories = state.factories,
-                        selectedId = state.selectedFactoryId,
-                        isOwner = true,
-                        onSelect = { state.selectFactory(it) },
-                    )
-                }
-            }
+            FactorySwitcher(
+                factories = state.factories,
+                selectedId = state.selectedFactoryId,
+                isOwner = true,
+                onSelect = { state.selectFactory(it) },
+            )
+            Spacer(Modifier.height(16.dp))
         }
 
-        Spacer(Modifier.height(12.dp))
-        SectionTitle("Sites")
+        SectionTitle("Sites (${state.factories.size})")
         if (state.factories.isEmpty()) {
             EmptyState("No factories are available for this account yet.")
         } else {

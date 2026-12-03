@@ -26,9 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.WasteLineInput
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Batch start validates stock; start/complete post through Phase 3 atomically. */
 @Composable
@@ -37,6 +34,7 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
     var inputWarehouseId by remember { mutableStateOf<String?>(null) }
     var outputWarehouseId by remember { mutableStateOf<String?>(null) }
     var multiplier by remember { mutableStateOf("1") }
+    var plannedDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -83,6 +81,13 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
                     OutlinedTextField(value = multiplier, onValueChange = { multiplier = it }, label = { Text("Batch multiplier") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Column(modifier = Modifier.weight(1f)) {
+                    DesktopDatePickerField(
+                        value = plannedDate,
+                        onValueChange = { plannedDate = it },
+                        label = "Planned date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
@@ -92,11 +97,15 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
                         } else {
                             state.createProductionBatch(
                                 recipeId!!, inputWarehouseId!!, outputWarehouseId!!,
-                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()), factor,
+                                plannedDate, factor,
                                 notes.takeIf { it.isNotBlank() },
                             ) { error ->
                                 formError = error
-                                if (error == null) { multiplier = "1"; notes = "" }
+                                if (error == null) {
+                                    multiplier = "1"
+                                    plannedDate = desktopTodayIsoDate()
+                                    notes = ""
+                                }
                             }
                         }
                     }) { Text("Create batch") }

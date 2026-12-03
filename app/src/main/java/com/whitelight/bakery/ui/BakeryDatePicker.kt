@@ -37,6 +37,7 @@ import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.White
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 private val ISO_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
@@ -79,6 +80,10 @@ private fun parseIsoMonth(value: String?): Calendar? {
 
 private fun formatIsoDate(calendar: Calendar): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+
+/** Default value for record-date fields; still fully editable through the picker. */
+internal fun todayIsoDate(): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
 private fun formatIsoMonth(year: Int, month: Int): String =
     String.format(Locale.US, "%04d-%02d", year, month + 1)

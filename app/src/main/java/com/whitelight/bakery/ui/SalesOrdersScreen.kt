@@ -25,9 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
 import com.whitelight.bakery.state.BakeryAppState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Order creation validates stock; confirmation validates the credit limit. */
 @Composable
@@ -37,6 +34,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
+    var orderDate by remember { mutableStateOf(todayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -78,6 +76,13 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = priceText, onValueChange = { priceText = it }, label = "Unit price", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
+                        value = orderDate,
+                        onValueChange = { orderDate = it },
+                        label = "Order date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(formError)
@@ -90,7 +95,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                             } else {
                                 state.createSalesOrder(
                                     customerId = customerId!!,
-                                    orderDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    orderDate = orderDate,
                                     notes = notes.takeIf { it.isNotBlank() },
                                     items = listOf(SalesOrderItemInput(itemId!!, quantity, price)),
                                 ) { error ->
@@ -99,6 +104,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                                         showForm = false
                                         quantityText = ""
                                         priceText = ""
+                                        orderDate = todayIsoDate()
                                         notes = ""
                                     }
                                 }

@@ -28,9 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private val SALES_PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "pos", "other")
 
@@ -40,6 +37,7 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
     var customerId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(SALES_PAYMENT_METHODS[0]) }
+    var paymentDate by remember { mutableStateOf(todayIsoDate()) }
     var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
@@ -72,6 +70,13 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                         onSelect = { method = it },
                     )
                     Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
+                        value = paymentDate,
+                        onValueChange = { paymentDate = it },
+                        label = "Payment date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -85,7 +90,7 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                             } else {
                                 state.recordSalesPayment(
                                     customerId = customerId!!,
-                                    paymentDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    paymentDate = paymentDate,
                                     amount = value,
                                     method = method,
                                     reference = reference.takeIf { it.isNotBlank() },
@@ -94,6 +99,7 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                                     formError = error
                                     if (error == null) {
                                         amount = ""
+                                        paymentDate = todayIsoDate()
                                         reference = ""
                                         notes = ""
                                     }

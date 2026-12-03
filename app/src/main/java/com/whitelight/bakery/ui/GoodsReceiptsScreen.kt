@@ -24,9 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
 import com.whitelight.bakery.state.BakeryAppState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Partial deliveries post stock via the Phase 3 ledger; over-receiving is rejected by SQL. */
 @Composable
@@ -36,6 +33,7 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
     var warehouseId by remember { mutableStateOf<String?>(null) }
     var lineId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
+    var receiptDate by remember { mutableStateOf(todayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -101,6 +99,13 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
+                        value = receiptDate,
+                        onValueChange = { receiptDate = it },
+                        label = "Receipt date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
@@ -120,13 +125,14 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                                 state.receiveGoods(
                                     purchaseOrderId = orderId!!,
                                     warehouseId = warehouseId!!,
-                                    receiptDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    receiptDate = receiptDate,
                                     lines = listOf(ReceiptLineInput(lineId!!, quantity)),
                                     notes = notes.takeIf { it.isNotBlank() },
                                 ) { error ->
                                     formError = error
                                     if (error == null) {
                                         quantityText = ""
+                                        receiptDate = todayIsoDate()
                                         notes = ""
                                     }
                                 }

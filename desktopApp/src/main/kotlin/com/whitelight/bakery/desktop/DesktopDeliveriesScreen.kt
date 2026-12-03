@@ -26,9 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.Delivery
 import com.whitelight.bakery.shared.DeliveryLineInput
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Scheduling checks stock; assigning a driver only dispatches; completion issues stock. */
 @Composable
@@ -37,6 +34,7 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
     var warehouseId by remember { mutableStateOf<String?>(null) }
     var lineId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
+    var deliveryDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -80,6 +78,13 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
                     OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Column(modifier = Modifier.weight(1f)) {
+                    DesktopDatePickerField(
+                        value = deliveryDate,
+                        onValueChange = { deliveryDate = it },
+                        label = "Delivery date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
@@ -90,13 +95,14 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
                             state.createDelivery(
                                 orderId!!,
                                 warehouseId!!,
-                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                deliveryDate,
                                 listOf(DeliveryLineInput(lineId!!, quantity)),
                                 notes.takeIf { it.isNotBlank() },
                             ) { error ->
                                 formError = error
                                 if (error == null) {
                                     quantityText = ""
+                                    deliveryDate = desktopTodayIsoDate()
                                     notes = ""
                                 }
                             }

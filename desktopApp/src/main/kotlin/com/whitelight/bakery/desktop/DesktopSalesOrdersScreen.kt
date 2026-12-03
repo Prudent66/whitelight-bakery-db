@@ -25,9 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Order creation validates stock; confirmation validates the credit limit. */
 @Composable
@@ -36,6 +33,7 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
+    var orderDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -66,6 +64,13 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
                     OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Unit price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Column(modifier = Modifier.weight(1f)) {
+                    DesktopDatePickerField(
+                        value = orderDate,
+                        onValueChange = { orderDate = it },
+                        label = "Order date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
@@ -76,7 +81,7 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
                         } else {
                             state.createSalesOrder(
                                 customerId!!,
-                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                orderDate,
                                 notes.takeIf { it.isNotBlank() },
                                 listOf(SalesOrderItemInput(itemId!!, quantity, price)),
                             ) { error ->
@@ -84,6 +89,7 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
                                 if (error == null) {
                                     quantityText = ""
                                     priceText = ""
+                                    orderDate = desktopTodayIsoDate()
                                     notes = ""
                                 }
                             }

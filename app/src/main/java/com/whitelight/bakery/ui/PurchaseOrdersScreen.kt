@@ -30,9 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.PoItemInput
 import com.whitelight.bakery.state.BakeryAppState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Purchase orders: raise with one line, approve/cancel, then receive partially. */
 @Composable
@@ -42,6 +39,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var costText by remember { mutableStateOf("") }
+    var orderDate by remember { mutableStateOf(todayIsoDate()) }
     var expectedDate by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
@@ -95,6 +93,13 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                     )
                     Spacer(Modifier.height(8.dp))
                     BakeryDatePickerField(
+                        value = orderDate,
+                        onValueChange = { orderDate = it },
+                        label = "Order date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
                         value = expectedDate,
                         onValueChange = { expectedDate = it },
                         label = "Expected date (optional)",
@@ -121,7 +126,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                             } else {
                                 state.createPurchaseOrder(
                                     supplierId = supplierId!!,
-                                    orderDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    orderDate = orderDate,
                                     expectedDate = expectedDate.takeIf { it.length == 10 },
                                     notes = notes.takeIf { it.isNotBlank() },
                                     items = listOf(PoItemInput(itemId!!, quantity, cost)),
@@ -131,6 +136,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                         showForm = false
                                         quantityText = ""
                                         costText = ""
+                                        orderDate = todayIsoDate()
                                         expectedDate = ""
                                         notes = ""
                                     }

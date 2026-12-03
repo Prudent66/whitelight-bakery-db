@@ -28,9 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private val PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "other")
 
@@ -40,6 +37,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
     var supplierId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(PAYMENT_METHODS[1]) }
+    var paymentDate by remember { mutableStateOf(todayIsoDate()) }
     var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
@@ -77,6 +75,13 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                         onSelect = { method = it },
                     )
                     Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
+                        value = paymentDate,
+                        onValueChange = { paymentDate = it },
+                        label = "Payment date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = reference,
                         onValueChange = { reference = it },
@@ -101,7 +106,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                             } else {
                                 state.recordSupplierPayment(
                                     supplierId = supplierId!!,
-                                    paymentDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    paymentDate = paymentDate,
                                     amount = value,
                                     method = method,
                                     reference = reference.takeIf { it.isNotBlank() },
@@ -110,6 +115,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                                     formError = error
                                     if (error == null) {
                                         amount = ""
+                                        paymentDate = todayIsoDate()
                                         reference = ""
                                         notes = ""
                                     }

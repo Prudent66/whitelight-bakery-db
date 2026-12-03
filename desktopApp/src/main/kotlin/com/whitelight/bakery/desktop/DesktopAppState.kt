@@ -189,6 +189,8 @@ class DesktopAppState(private val scope: CoroutineScope) {
         private set
     var attendanceDate by mutableStateOf(today())
         private set
+    var payrollMonth by mutableStateOf(desktopTodayIsoMonth())
+        private set
     // Serialised refreshes keep the spinner truthful and avoid stale overwrites.
     private val loadMutex = Mutex()
 
@@ -296,6 +298,16 @@ class DesktopAppState(private val scope: CoroutineScope) {
     fun selectFactory(factoryId: String?) {
         selectedFactoryId = factoryId
         scope.launch { load() }
+    }
+
+    fun updateAttendanceDate(value: String) {
+        if (value.isBlank() || value == attendanceDate) return
+        attendanceDate = value
+        scope.launch { load() }
+    }
+
+    fun updatePayrollMonth(value: String) {
+        if (value.length == 7) payrollMonth = value
     }
 
     fun signOut(onComplete: () -> Unit) {

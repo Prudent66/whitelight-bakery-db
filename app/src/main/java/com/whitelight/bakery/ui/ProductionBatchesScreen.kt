@@ -26,9 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.WasteLineInput
 import com.whitelight.bakery.state.BakeryAppState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Batches start with a stock check, consume materials on start and finish atomically. */
 @Composable
@@ -38,6 +35,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
     var inputWarehouseId by remember { mutableStateOf<String?>(null) }
     var outputWarehouseId by remember { mutableStateOf<String?>(null) }
     var multiplier by remember { mutableStateOf("1") }
+    var plannedDate by remember { mutableStateOf(todayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -101,6 +99,13 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = multiplier, onValueChange = { multiplier = it }, label = "Batch multiplier", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
+                        value = plannedDate,
+                        onValueChange = { plannedDate = it },
+                        label = "Planned date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(formError)
@@ -114,7 +119,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
                                     recipeId = recipeId!!,
                                     inputWarehouseId = inputWarehouseId!!,
                                     outputWarehouseId = outputWarehouseId!!,
-                                    plannedDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                    plannedDate = plannedDate,
                                     multiplier = factor,
                                     notes = notes.takeIf { it.isNotBlank() },
                                 ) { error ->
@@ -122,6 +127,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
                                     if (error == null) {
                                         showForm = false
                                         multiplier = "1"
+                                        plannedDate = todayIsoDate()
                                         notes = ""
                                     }
                                 }

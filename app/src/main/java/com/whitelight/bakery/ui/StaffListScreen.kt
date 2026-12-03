@@ -31,13 +31,7 @@ fun StaffListScreen(state: BakeryAppState) {
             it.roleTitle.contains(query, ignoreCase = true)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PageHeader(
-            eyebrow = "Workforce",
-            title = "Staff",
-            subtitle = "Employees visible in the current factory scope.",
-            action = { StatusPill("${employees.size} in view", StatusTone.INFO) },
-        )
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

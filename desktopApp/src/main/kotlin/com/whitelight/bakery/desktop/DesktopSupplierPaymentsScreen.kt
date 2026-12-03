@@ -26,9 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private val DESKTOP_PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "other")
 
@@ -38,6 +35,7 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
     var supplierId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(DESKTOP_PAYMENT_METHODS[1]) }
+    var paymentDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
@@ -65,6 +63,13 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                     OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Column(modifier = Modifier.weight(1f)) {
+                    DesktopDatePickerField(
+                        value = paymentDate,
+                        onValueChange = { paymentDate = it },
+                        label = "Payment date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
@@ -74,7 +79,7 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                         } else {
                             state.recordSupplierPayment(
                                 supplierId!!,
-                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                paymentDate,
                                 value,
                                 method,
                                 reference.takeIf { it.isNotBlank() },
@@ -83,6 +88,7 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                                 formError = error
                                 if (error == null) {
                                     amount = ""
+                                    paymentDate = desktopTodayIsoDate()
                                     reference = ""
                                     notes = ""
                                 }

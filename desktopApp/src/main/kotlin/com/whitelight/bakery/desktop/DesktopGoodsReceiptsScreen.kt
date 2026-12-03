@@ -24,9 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Partial receipts post stock via Phase 3; SQL rejects over-receiving and duplicates. */
 @Composable
@@ -35,6 +32,7 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
     var warehouseId by remember { mutableStateOf<String?>(null) }
     var lineId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
+    var receiptDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -80,6 +78,13 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                     OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity received") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Column(modifier = Modifier.weight(1f)) {
+                    DesktopDatePickerField(
+                        value = receiptDate,
+                        onValueChange = { receiptDate = it },
+                        label = "Receipt date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
@@ -90,13 +95,14 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                             state.receiveGoods(
                                 orderId!!,
                                 warehouseId!!,
-                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                receiptDate,
                                 listOf(ReceiptLineInput(lineId!!, quantity)),
                                 notes.takeIf { it.isNotBlank() },
                             ) { error ->
                                 formError = error
                                 if (error == null) {
                                     quantityText = ""
+                                    receiptDate = desktopTodayIsoDate()
                                     notes = ""
                                 }
                             }

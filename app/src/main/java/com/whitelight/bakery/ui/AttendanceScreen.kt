@@ -37,13 +37,7 @@ fun AttendanceScreen(state: BakeryAppState) {
         state.updateAttendanceDate(date)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PageHeader(
-            eyebrow = "Workforce",
-            title = "Attendance",
-            subtitle = "Records are append-only and cannot be edited after posting.",
-            action = { StatusPill("${state.attendance.size} recorded", StatusTone.INFO) },
-        )
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         BakeryDatePickerField(
             value = state.attendanceDate,
             onValueChange = { selectDate(it) },

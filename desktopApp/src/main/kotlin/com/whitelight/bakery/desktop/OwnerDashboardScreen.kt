@@ -1,5 +1,6 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,9 +40,11 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
     } else {
         "${selected?.code ?: ""} - ${selected?.name ?: "Unknown"}"
     }
-    val latestPeriod = state.companyRuns.maxByOrNull { it.periodMonth }?.periodMonth?.take(7) ?: "no runs yet"
+    val selectedRuns = state.companyRuns.filter { it.periodMonth.take(7) == state.payrollMonth }
+    val latestPeriod = selectedRuns.maxByOrNull { it.periodMonth }?.periodMonth?.take(7) ?: "no runs yet"
+    val selectedRunIds = selectedRuns.map { it.id }.toSet()
     val activeStaff = state.companyEmployees.count { it.status == "active" }
-    val companyNet = state.companyItems.sumOf { it.netPay }
+    val companyNet = state.companyItems.filter { it.payrollRunId in selectedRunIds }.sumOf { it.netPay }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopPageHeader(
@@ -90,12 +93,30 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
         }
 
         Spacer(Modifier.height(20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            DesktopDatePickerField(
+                value = state.attendanceDate,
+                onValueChange = { state.updateAttendanceDate(it) },
+                label = "Attendance date",
+                modifier = Modifier.weight(1f),
+            )
+            DesktopMonthPickerField(
+                value = state.payrollMonth,
+                onValueChange = { state.updatePayrollMonth(it) },
+                label = "Payroll period",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
         DesktopSectionTitle("Company-wide summary")
         val summaryCards: List<@Composable () -> Unit> = listOf(
             { DesktopInfoCard("Factories", "${state.factories.size}", "frozen sites") },
             { DesktopInfoCard("Staff", "${state.companyEmployees.size}", "$activeStaff active") },
             { DesktopInfoCard("Latest payroll", money(companyNet), latestPeriod) },
-            { DesktopInfoCard("Attendance today", "${state.attendance.size}", state.attendanceDate) },
+            { DesktopInfoCard("Attendance", "${state.attendance.size}", state.attendanceDate) },
         )
         DesktopResponsiveCardRow(cards = summaryCards)
 

@@ -28,9 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.PoItemInput
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Purchase orders: create, approve/cancel, then receive partially. */
 @Composable
@@ -39,6 +36,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var costText by remember { mutableStateOf("") }
+    var orderDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var expectedDate by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
@@ -71,6 +69,13 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopDatePickerField(
+                        value = orderDate,
+                        onValueChange = { orderDate = it },
+                        label = "Order date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    DesktopDatePickerField(
                         value = expectedDate,
                         onValueChange = { expectedDate = it },
                         label = "Expected date (optional)",
@@ -88,7 +93,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         } else {
                             state.createPurchaseOrder(
                                 supplierId!!,
-                                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                                orderDate,
                                 expectedDate.takeIf { it.length == 10 },
                                 notes.takeIf { it.isNotBlank() },
                                 listOf(PoItemInput(itemId!!, quantity, cost)),
@@ -97,6 +102,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 if (error == null) {
                                     quantityText = ""
                                     costText = ""
+                                    orderDate = desktopTodayIsoDate()
                                     expectedDate = ""
                                     notes = ""
                                 }
