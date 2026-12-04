@@ -108,7 +108,7 @@ private fun UserRow(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ErrorBanner(error)
+                ErrorBanner(error, onDismiss = { error = null })
                 Button(
                     onClick = {
                         if (role != BakeryRole.OWNER && factoryId == null) {
@@ -181,7 +181,7 @@ private fun UserRow(
                         }
                     }) { Text("Remove from app") }
                 }
-                ErrorBanner(error)
+                ErrorBanner(error, onDismiss = { error = null })
             }
         }
     }

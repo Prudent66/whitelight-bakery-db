@@ -97,7 +97,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    ErrorBanner(formError)
+                    ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
                         onClick = {
                             val value = amount.toDoubleOrNull()

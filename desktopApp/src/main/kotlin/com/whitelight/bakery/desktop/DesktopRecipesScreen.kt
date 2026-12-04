@@ -121,9 +121,11 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                     }
                 }
                 TextButton(onClick = { drafts.add(DesktopIngredientDraft()) }) { Text("+ Add ingredient") }
-                if (formError != null) {
-                    Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-                }
+                DesktopErrorCard(
+                    formError,
+                    onDismiss = { formError = null },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
                 Button(onClick = {
                     val quantity = outputQuantity.toDoubleOrNull()
                     val lines = drafts.mapNotNull { draft ->
@@ -152,9 +154,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
         }
 
         Spacer(Modifier.height(12.dp))
-        if (actionError != null) {
-            Text(actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-        }
+        DesktopErrorCard(actionError, onDismiss = { actionError = null })
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleRecipes, key = { it.id }) { recipe ->
                 val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }

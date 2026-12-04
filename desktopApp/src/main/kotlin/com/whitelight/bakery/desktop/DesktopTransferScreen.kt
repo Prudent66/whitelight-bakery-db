@@ -42,8 +42,12 @@ fun DesktopTransferScreen(state: DesktopAppState) {
     var destinationWarehouseId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var requestDateFilter by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    val visibleTransfers = state.transfers.filter { transfer ->
+        requestDateFilter.isBlank() || transfer.createdAt?.take(10) == requestDateFilter
+    }
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
@@ -55,12 +59,20 @@ fun DesktopTransferScreen(state: DesktopAppState) {
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Inter-factory transfers (${state.transfers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Text("Inter-factory transfers (${visibleTransfers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Owner-only approval: pending -> approved -> dispatched -> received. Cancellation is allowed while pending or approved.",
             style = MaterialTheme.typography.bodyMedium,
             color = DesktopPrimary,
+        )
+        Spacer(Modifier.height(12.dp))
+        DesktopDatePickerField(
+            value = requestDateFilter,
+            onValueChange = { requestDateFilter = it },
+            label = "Request date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
         )
         Spacer(Modifier.height(12.dp))
 
@@ -127,19 +139,25 @@ fun DesktopTransferScreen(state: DesktopAppState) {
             Spacer(Modifier.height(12.dp))
                 }
             }
-            if (formError != null) {
-                Text(text = formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            DesktopErrorCard(
+                formError,
+                onDismiss = { formError = null },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
-        if (actionError != null) {
-            Text(text = actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-        }
+        DesktopErrorCard(actionError, onDismiss = { actionError = null })
+        Spacer(Modifier.height(8.dp))
 
+        if (visibleTransfers.isEmpty()) {
+            DesktopEmptyState(
+                if (requestDateFilter.isBlank()) "No inter-factory transfers yet."
+                else "No inter-factory transfers match this request date.",
+            )
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.transfers, key = { it.id }) { transfer ->
+            items(visibleTransfers, key = { it.id }) { transfer ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -155,6 +173,9 @@ fun DesktopTransferScreen(state: DesktopAppState) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopPrimary,
                             )
+                            transfer.createdAt?.let {
+                                Text("Requested $it", style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                            }
                         }
                         when (transfer.status) {
                             "pending" -> Button(onClick = { state.approveTransfer(transfer.id) { actionError = it } }) { Text("Approve") }

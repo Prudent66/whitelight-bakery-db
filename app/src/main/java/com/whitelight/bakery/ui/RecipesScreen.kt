@@ -174,7 +174,7 @@ fun RecipesScreen(state: BakeryAppState) {
                         }
                     }
                     TextButton(onClick = { drafts.add(IngredientDraft()) }) { Text("+ Add ingredient") }
-                    ErrorBanner(formError)
+                    ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
                         onClick = {
                             val quantity = outputQuantity.toDoubleOrNull()
@@ -217,7 +217,7 @@ fun RecipesScreen(state: BakeryAppState) {
         }
 
         Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError)
+        ErrorBanner(actionError, onDismiss = { actionError = null })
         Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleMedium)
         if (visibleRecipes.isEmpty()) {
             EmptyState("No recipes yet for this factory.")

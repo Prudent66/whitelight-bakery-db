@@ -15,12 +15,21 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /** Item catalogue and per-warehouse weighted-average balances for the owner. */
 @Composable
 fun DesktopStockScreen(state: DesktopAppState) {
+    var balanceDateFilter by remember { mutableStateOf("") }
+    val visibleBalances = state.balances.filter { balance ->
+        balanceDateFilter.isBlank() || balance.updatedAt?.take(10) == balanceDateFilter
+    }
+
     fun itemName(id: String): String =
         state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
 
@@ -57,10 +66,24 @@ fun DesktopStockScreen(state: DesktopAppState) {
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Text("Stock balances (${state.balances.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+            Text("Stock balances (${visibleBalances.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
             Spacer(Modifier.height(8.dp))
+            DesktopDatePickerField(
+                value = balanceDateFilter,
+                onValueChange = { balanceDateFilter = it },
+                label = "Balance updated date",
+                modifier = Modifier.fillMaxWidth(),
+                allowClear = true,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (visibleBalances.isEmpty()) {
+                DesktopEmptyState(
+                    if (balanceDateFilter.isBlank()) "No stock balances yet."
+                    else "No stock balances were updated on $balanceDateFilter.",
+                )
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.balances, key = { "balance-${it.id}" }) { balance ->
+                items(visibleBalances, key = { "balance-${it.id}" }) { balance ->
                     DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -70,6 +93,9 @@ fun DesktopStockScreen(state: DesktopAppState) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(itemName(balance.itemId), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                                 Text("Warehouse ${warehouseLabel(balance.warehouseId)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                balance.updatedAt?.let {
+                                    Text("Updated ${it.take(10)}", style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                                }
                             }
                             Column {
                                 Text("${balance.quantity}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)

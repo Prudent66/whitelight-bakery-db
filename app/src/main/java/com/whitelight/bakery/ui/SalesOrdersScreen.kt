@@ -38,6 +38,10 @@ fun SalesOrdersScreen(state: BakeryAppState) {
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var orderDateFilter by remember { mutableStateOf("") }
+    val visibleOrders = state.salesOrders.filter { order ->
+        orderDateFilter.isBlank() || order.orderDate == orderDateFilter
+    }
 
     fun customerLabel(id: String?): String =
         state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
@@ -85,7 +89,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    ErrorBanner(formError)
+                    ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
@@ -117,13 +121,24 @@ fun SalesOrdersScreen(state: BakeryAppState) {
         }
 
         Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError)
-        Text("Sales orders (${state.salesOrders.size})", style = MaterialTheme.typography.titleMedium)
-        if (state.salesOrders.isEmpty()) {
-            EmptyState("No sales orders yet.")
+        ErrorBanner(actionError, onDismiss = { actionError = null })
+        BakeryDatePickerField(
+            value = orderDateFilter,
+            onValueChange = { orderDateFilter = it },
+            label = "Order date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Sales orders (${visibleOrders.size})", style = MaterialTheme.typography.titleMedium)
+        if (visibleOrders.isEmpty()) {
+            EmptyState(
+                if (orderDateFilter.isBlank()) "No sales orders yet."
+                else "No sales orders recorded on $orderDateFilter.",
+            )
         } else {
             BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.salesOrders, key = { it.id }) { order ->
+                items(visibleOrders, key = { it.id }) { order ->
                     val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),

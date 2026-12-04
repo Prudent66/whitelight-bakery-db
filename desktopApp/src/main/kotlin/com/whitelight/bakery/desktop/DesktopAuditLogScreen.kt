@@ -15,6 +15,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AuditFormat
@@ -23,11 +27,30 @@ import com.whitelight.bakery.desktop.DesktopStatusTone.INFO
 /** Owner-only, capped audit trail inspection with human-readable detail pills. */
 @Composable
 fun DesktopAuditLogScreen(state: DesktopAppState) {
+    var activityDateFilter by remember { mutableStateOf("") }
+    val visibleLogs = state.auditLogs.filter { entry ->
+        activityDateFilter.isBlank() || entry.createdAt?.take(10) == activityDateFilter
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Recent activity (${state.auditLogs.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Text("Recent activity (${visibleLogs.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(12.dp))
+        DesktopDatePickerField(
+            value = activityDateFilter,
+            onValueChange = { activityDateFilter = it },
+            label = "Activity date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (visibleLogs.isEmpty()) {
+            DesktopEmptyState(
+                if (activityDateFilter.isBlank()) "No audit entries recorded yet."
+                else "No audit entries recorded on $activityDateFilter.",
+            )
+        }
         BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.auditLogs, key = { it.id }) { entry ->
+            items(visibleLogs, key = { it.id }) { entry ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite, contentColor = DesktopPrimary),

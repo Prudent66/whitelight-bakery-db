@@ -126,6 +126,8 @@ fun BakeryFormCard(
                 .imePadding(),
         ) {
             content()
+            // Keep the final field/button reachable when the soft keyboard is open.
+            Spacer(Modifier.height(120.dp))
         }
     }
 }
@@ -267,7 +269,7 @@ fun StatusPill(text: String, tone: StatusTone = StatusTone.NEUTRAL) {
 
 /** Inline error card with a clear label and dismiss action. */
 @Composable
-fun ErrorBanner(message: String?, onDismiss: () -> Unit = {}) {
+fun ErrorBanner(message: String?, onDismiss: (() -> Unit)? = null) {
     if (message == null) return
     SurfaceCard(
         colors = CardDefaults.cardColors(
@@ -287,7 +289,9 @@ fun ErrorBanner(message: String?, onDismiss: () -> Unit = {}) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            if (onDismiss != null) {
+                TextButton(onClick = onDismiss) { Text("Dismiss") }
+            }
         }
     }
 }
@@ -475,7 +479,7 @@ fun BakeryLazyColumn(
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
-            contentPadding = PaddingValues(bottom = 72.dp),
+            contentPadding = PaddingValues(bottom = 128.dp),
             content = content,
         )
         val density = LocalDensity.current
@@ -512,7 +516,7 @@ fun BakeryScrollableColumn(
         ) {
             content()
             // Extra space keeps the last field/button above the keyboard and bottom bar.
-            Spacer(Modifier.height(72.dp))
+            Spacer(Modifier.height(128.dp))
         }
         val density = LocalDensity.current
         val viewportPx = with(density) { maxHeight.toPx() }

@@ -45,7 +45,7 @@ fun AttendanceScreen(state: BakeryAppState) {
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError)
+        ErrorBanner(actionError, onDismiss = { actionError = null })
 
         if (state.employees.isEmpty()) {
             EmptyState("No employees in this factory yet, so there is no attendance to record.")
@@ -79,21 +79,31 @@ fun AttendanceScreen(state: BakeryAppState) {
                                     StatusPill("Not recorded", StatusTone.NEUTRAL)
                                 }
                             }
-                            Row(modifier = Modifier.padding(top = 8.dp)) {
-                                STATUSES.forEach { status ->
-                                    OutlinedButton(
-                                        onClick = {
-                                            state.markAttendance(employee, status) { error ->
-                                                actionError = error
-                                            }
-                                        },
-                                        enabled = recorded == null,
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = if (recorded?.status == status) LightBlue else Color.Transparent,
-                                        ),
-                                        modifier = Modifier.padding(end = 4.dp),
+                            Column(
+                                modifier = Modifier.padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                STATUSES.chunked(2).forEach { statusRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Text(status.replaceFirstChar { it.uppercase() })
+                                        statusRow.forEach { status ->
+                                            OutlinedButton(
+                                                onClick = {
+                                                    state.markAttendance(employee, status) { error ->
+                                                        actionError = error
+                                                    }
+                                                },
+                                                enabled = recorded == null,
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    containerColor = if (recorded?.status == status) LightBlue else Color.Transparent,
+                                                ),
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Text(status.replaceFirstChar { it.uppercase() })
+                                            }
+                                        }
                                     }
                                 }
                             }

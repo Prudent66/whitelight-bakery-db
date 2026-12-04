@@ -1,22 +1,19 @@
 package com.whitelight.bakery.ui
 
-import com.whitelight.bakery.theme.BrandPrimary
-import com.whitelight.bakery.theme.White
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.state.BakeryAppState
+import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.White
 
 /** Site staff raise requests; only the owner can approve, dispatch and receive. */
 @Composable
@@ -44,8 +43,12 @@ fun TransfersScreen(state: BakeryAppState) {
     var destinationWarehouseId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var requestDateFilter by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    val visibleTransfers = state.transfers.filter { transfer ->
+        requestDateFilter.isBlank() || transfer.createdAt?.take(10) == requestDateFilter
+    }
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
@@ -56,144 +59,168 @@ fun TransfersScreen(state: BakeryAppState) {
     fun factoryLabel(id: String): String =
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Button(onClick = { showForm = !showForm }) {
-            Text(if (showForm) "Hide request form" else "New transfer request")
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Button(onClick = { showForm = !showForm }) {
+                Text(if (showForm) "Hide request form" else "New transfer request")
+            }
         }
 
         if (showForm) {
-            Spacer(Modifier.height(8.dp))
-            BakeryFormCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SelectionMenu(
-                        label = "Item",
-                        options = state.items.map { it.id to "${it.code} - ${it.name}" },
-                        selectedId = itemId,
-                        onSelect = { itemId = it },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    SelectionMenu(
-                        label = "Source warehouse",
-                        options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
-                        selectedId = sourceWarehouseId,
-                        onSelect = { sourceWarehouseId = it },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    SelectionMenu(
-                        label = "Destination warehouse",
-                        options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
-                        selectedId = destinationWarehouseId,
-                        onSelect = { destinationWarehouseId = it },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    DecimalTextField(
-                        value = quantityText,
-                        onValueChange = { quantityText = it },
-                        label = "Quantity",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = { Text("Notes (optional)") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    ErrorBanner(formError)
-                    Button(
-                        onClick = {
-                            val quantity = quantityText.toDoubleOrNull()
-                            if (itemId == null || sourceWarehouseId == null || destinationWarehouseId == null ||
-                                quantity == null || quantity <= 0
-                            ) {
-                                formError = "Choose an item, both warehouses and a positive quantity."
-                            } else {
-                                state.createTransfer(
-                                    itemId = itemId!!,
-                                    quantity = quantity,
-                                    sourceWarehouseId = sourceWarehouseId!!,
-                                    destinationWarehouseId = destinationWarehouseId!!,
-                                    notes = notes.takeIf { it.isNotBlank() },
-                                ) { error ->
-                                    formError = error
-                                    if (error == null) {
-                                        showForm = false
-                                        quantityText = ""
-                                        notes = ""
+            item {
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        SelectionMenu(
+                            label = "Item",
+                            options = state.items.map { it.id to "${it.code} - ${it.name}" },
+                            selectedId = itemId,
+                            onSelect = { itemId = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SelectionMenu(
+                            label = "Source warehouse",
+                            options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
+                            selectedId = sourceWarehouseId,
+                            onSelect = { sourceWarehouseId = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SelectionMenu(
+                            label = "Destination warehouse",
+                            options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
+                            selectedId = destinationWarehouseId,
+                            onSelect = { destinationWarehouseId = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        DecimalTextField(
+                            value = quantityText,
+                            onValueChange = { quantityText = it },
+                            label = "Quantity",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = notes,
+                            onValueChange = { notes = it },
+                            label = { Text("Notes (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        ErrorBanner(formError, onDismiss = { formError = null })
+                        Button(
+                            onClick = {
+                                val quantity = quantityText.toDoubleOrNull()
+                                if (itemId == null || sourceWarehouseId == null || destinationWarehouseId == null ||
+                                    quantity == null || quantity <= 0
+                                ) {
+                                    formError = "Choose an item, both warehouses and a positive quantity."
+                                } else {
+                                    state.createTransfer(
+                                        itemId = itemId!!,
+                                        quantity = quantity,
+                                        sourceWarehouseId = sourceWarehouseId!!,
+                                        destinationWarehouseId = destinationWarehouseId!!,
+                                        notes = notes.takeIf { it.isNotBlank() },
+                                    ) { error ->
+                                        formError = error
+                                        if (error == null) {
+                                            showForm = false
+                                            quantityText = ""
+                                            notes = ""
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandPrimary,
-                            contentColor = White,
-                        ),
-                    ) {
-                        Text("Create request", maxLines = 1, softWrap = false)
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BrandPrimary,
+                                contentColor = White,
+                            ),
+                        ) {
+                            Text("Create request", maxLines = 1, softWrap = false)
+                        }
+                        Spacer(Modifier.height(16.dp))
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError)
-        Text(
-            text = "Transfers (${state.transfers.size})",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (state.transfers.isEmpty()) {
-            EmptyState("No inter-factory transfers yet.")
+        item {
+            BakeryDatePickerField(
+                value = requestDateFilter,
+                onValueChange = { requestDateFilter = it },
+                label = "Request date filter",
+                modifier = Modifier.fillMaxWidth(),
+                allowClear = true,
+            )
+        }
+        item {
+            ErrorBanner(actionError, onDismiss = { actionError = null })
+        }
+        item {
+            Text(
+                text = "Transfers (${visibleTransfers.size})",
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        if (visibleTransfers.isEmpty()) {
+            item { EmptyState("No inter-factory transfers match this request date.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.transfers, key = { it.id }) { transfer ->
-                    val item = state.items.firstOrNull { it.id == transfer.itemId }
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+            items(visibleTransfers, key = { it.id }) { transfer ->
+                val item = state.items.firstOrNull { it.id == transfer.itemId }
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "${transfer.referenceCode}  |  ${transfer.status}",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "${itemLabel(transfer.itemId)}  -  ${transfer.quantity} ${item?.unit ?: ""}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "${factoryLabel(transfer.sourceFactoryId)}/${warehouseLabel(transfer.sourceWarehouseId)}" +
+                                " -> ${factoryLabel(transfer.destinationFactoryId)}/${warehouseLabel(transfer.destinationWarehouseId)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        transfer.createdAt?.let { createdAt ->
                             Text(
-                                text = "${transfer.referenceCode}  |  ${transfer.status}",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "${itemLabel(transfer.itemId)}  -  ${transfer.quantity} ${item?.unit ?: ""}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = "${factoryLabel(transfer.sourceFactoryId)}/${warehouseLabel(transfer.sourceWarehouseId)}" +
-                                    " -> ${factoryLabel(transfer.destinationFactoryId)}/${warehouseLabel(transfer.destinationWarehouseId)}",
+                                text = "Requested $createdAt",
                                 style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Row {
-                                if (state.canApproveTransfers && transfer.status == "pending") {
-                                    Button(onClick = { state.approveTransfer(transfer.id) { actionError = it } }) {
-                                        Text("Approve")
-                                    }
+                        }
+                        Row {
+                            if (state.canApproveTransfers && transfer.status == "pending") {
+                                Button(onClick = { state.approveTransfer(transfer.id) { actionError = it } }) {
+                                    Text("Approve")
                                 }
-                                if (state.canApproveTransfers && transfer.status == "approved") {
-                                    Button(onClick = { state.dispatchTransfer(transfer.id) { actionError = it } }) {
-                                        Text("Dispatch")
-                                    }
+                            }
+                            if (state.canApproveTransfers && transfer.status == "approved") {
+                                Button(onClick = { state.dispatchTransfer(transfer.id) { actionError = it } }) {
+                                    Text("Dispatch")
                                 }
-                                if (state.canApproveTransfers && transfer.status == "dispatched") {
-                                    Button(onClick = { state.receiveTransfer(transfer.id) { actionError = it } }) {
-                                        Text("Receive")
-                                    }
+                            }
+                            if (state.canApproveTransfers && transfer.status == "dispatched") {
+                                Button(onClick = { state.receiveTransfer(transfer.id) { actionError = it } }) {
+                                    Text("Receive")
                                 }
-                                if (transfer.status in setOf("pending", "approved")) {
-                                    TextButton(onClick = { state.cancelTransfer(transfer.id) { actionError = it } }) {
-                                        Text("Cancel")
-                                    }
+                            }
+                            if (transfer.status in setOf("pending", "approved")) {
+                                TextButton(onClick = { state.cancelTransfer(transfer.id) { actionError = it } }) {
+                                    Text("Cancel")
                                 }
                             }
                         }

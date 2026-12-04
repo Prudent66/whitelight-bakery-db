@@ -39,6 +39,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var batchDateFilter by remember { mutableStateOf("") }
 
     fun recipeLabel(id: String?): String =
         state.recipes.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select recipe"
@@ -57,10 +58,13 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
     } else {
         state.warehouses.filter { it.factoryId == recipeFactoryId }
     }
-    val visibleBatches = if (state.selectedFactoryId == null) {
+    val scopedBatches = if (state.selectedFactoryId == null) {
         state.productionBatches
     } else {
         state.productionBatches.filter { it.factoryId == state.selectedFactoryId }
+    }
+    val visibleBatches = scopedBatches.filter { batch ->
+        batchDateFilter.isBlank() || batch.plannedDate == batchDateFilter
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -108,7 +112,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    ErrorBanner(formError)
+                    ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
                         onClick = {
                             val factor = multiplier.toDoubleOrNull()
@@ -140,10 +144,21 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
         }
 
         Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError)
+        ErrorBanner(actionError, onDismiss = { actionError = null })
+        BakeryDatePickerField(
+            value = batchDateFilter,
+            onValueChange = { batchDateFilter = it },
+            label = "Planned date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(8.dp))
         Text("Production batches (${visibleBatches.size})", style = MaterialTheme.typography.titleMedium)
         if (visibleBatches.isEmpty()) {
-            EmptyState("No production batches yet.")
+            EmptyState(
+                if (batchDateFilter.isBlank()) "No production batches yet."
+                else "No production batches planned for $batchDateFilter.",
+            )
         } else {
             BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(visibleBatches, key = { it.id }) { batch ->

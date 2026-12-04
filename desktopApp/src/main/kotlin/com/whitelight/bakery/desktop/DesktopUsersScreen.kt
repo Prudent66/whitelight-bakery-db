@@ -127,9 +127,7 @@ private fun DesktopUserRow(
                         }) { Text("Approve & assign") }
                     }
                 }
-                if (error != null) {
-                    Text(error ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-                }
+                DesktopErrorCard(error, onDismiss = { error = null })
             } else {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(
@@ -172,9 +170,7 @@ private fun DesktopUserRow(
                         }) { Text("Remove from app") }
                     }
                 }
-                if (error != null) {
-                    Text(error ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-                }
+                DesktopErrorCard(error, onDismiss = { error = null })
             }
         }
     }

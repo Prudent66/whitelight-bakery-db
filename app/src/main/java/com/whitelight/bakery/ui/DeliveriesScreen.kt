@@ -103,7 +103,7 @@ fun DeliveriesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    ErrorBanner(formError)
+                    ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
@@ -133,7 +133,7 @@ fun DeliveriesScreen(state: BakeryAppState) {
         }
 
         Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError)
+        ErrorBanner(actionError, onDismiss = { actionError = null })
         Text("Deliveries (${state.deliveries.size})", style = MaterialTheme.typography.titleMedium)
         if (state.deliveries.isEmpty()) {
             EmptyState("No deliveries scheduled yet.")

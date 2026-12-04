@@ -41,6 +41,10 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var orderDateFilter by remember { mutableStateOf("") }
+    val visibleOrders = state.purchaseOrders.filter { order ->
+        orderDateFilter.isBlank() || order.orderDate == orderDateFilter
+    }
 
     fun supplierLabel(id: String): String =
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -49,7 +53,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
         state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Purchase orders (${state.purchaseOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Text("Purchase orders (${visibleOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
@@ -122,17 +126,31 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                 Spacer(Modifier.height(12.dp))
                 }
             }
-            if (formError != null) {
-                Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            DesktopErrorCard(
+                formError,
+                onDismiss = { formError = null },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
-        if (actionError != null) {
-            Text(actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
+        DesktopErrorCard(actionError, onDismiss = { actionError = null })
+        DesktopDatePickerField(
+            value = orderDateFilter,
+            onValueChange = { orderDateFilter = it },
+            label = "Order date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (visibleOrders.isEmpty()) {
+            DesktopEmptyState(
+                if (orderDateFilter.isBlank()) "No purchase orders yet."
+                else "No purchase orders recorded on $orderDateFilter.",
+            )
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.purchaseOrders, key = { it.id }) { order ->
+            items(visibleOrders, key = { it.id }) { order ->
                 val lines = state.purchaseOrderItems.filter { it.purchaseOrderId == order.id }
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),

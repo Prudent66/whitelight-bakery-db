@@ -36,7 +36,7 @@ fun PayrollScreen(state: BakeryAppState) {
             label = "Period month",
             modifier = Modifier.fillMaxWidth(),
         )
-        ErrorBanner(actionError)
+        ErrorBanner(actionError, onDismiss = { actionError = null })
 
         if (state.payrollRuns.isEmpty()) {
             EmptyState("No payroll runs for $monthLabel. Runs are created with status draft; nothing is marked paid automatically.")

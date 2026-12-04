@@ -205,9 +205,14 @@ fun DesktopStatusPill(text: String, tone: DesktopStatusTone = DesktopStatusTone.
 }
 
 @Composable
-fun DesktopErrorCard(message: String?, onDismiss: (() -> Unit)? = null) {
+fun DesktopErrorCard(
+    message: String?,
+    onDismiss: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     if (message == null) return
     DesktopSurfaceCard(
+        modifier = modifier,
         colors = CardDefaults.cardColors(
             containerColor = DesktopDangerContainer,
             contentColor = DesktopDanger,

@@ -15,6 +15,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AuditFormat
@@ -23,18 +27,33 @@ import com.whitelight.bakery.state.BakeryAppState
 /** Owner-only, capped audit trail inspection with human-readable detail pills. */
 @Composable
 fun AuditLogScreen(state: BakeryAppState) {
+    var activityDateFilter by remember { mutableStateOf("") }
+    val visibleLogs = state.auditLogs.filter { entry ->
+        activityDateFilter.isBlank() || entry.createdAt?.take(10) == activityDateFilter
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        BakeryDatePickerField(
+            value = activityDateFilter,
+            onValueChange = { activityDateFilter = it },
+            label = "Activity date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
         Text(
-            "Recent activity (${state.auditLogs.size})",
+            "Recent activity (${visibleLogs.size})",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        if (state.auditLogs.isEmpty()) {
-            EmptyState("No audit entries recorded yet.")
+        if (visibleLogs.isEmpty()) {
+            EmptyState(
+                if (activityDateFilter.isBlank()) "No audit entries recorded yet."
+                else "No audit entries recorded on $activityDateFilter.",
+            )
         } else {
             BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.auditLogs, key = { it.id }) { entry ->
+                items(visibleLogs, key = { it.id }) { entry ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

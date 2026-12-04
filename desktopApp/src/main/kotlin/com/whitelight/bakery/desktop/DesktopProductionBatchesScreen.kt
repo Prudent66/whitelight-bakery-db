@@ -38,6 +38,7 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var batchDateFilter by remember { mutableStateOf("") }
 
     fun warehouseLabel(id: String?): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: "Select warehouse"
@@ -53,10 +54,13 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
     } else {
         state.warehouses.filter { it.factoryId == recipeFactoryId }
     }
-    val visibleBatches = if (state.selectedFactoryId == null) {
+    val scopedBatches = if (state.selectedFactoryId == null) {
         state.productionBatches
     } else {
         state.productionBatches.filter { it.factoryId == state.selectedFactoryId }
+    }
+    val visibleBatches = scopedBatches.filter { batch ->
+        batchDateFilter.isBlank() || batch.plannedDate == batchDateFilter
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
@@ -111,14 +115,28 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
                     }) { Text("Create batch") }
                 }
             }
-            if (formError != null) {
-                Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            DesktopErrorCard(
+                formError,
+                onDismiss = { formError = null },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
-        if (actionError != null) {
-            Text(actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
+        DesktopErrorCard(actionError, onDismiss = { actionError = null })
+        DesktopDatePickerField(
+            value = batchDateFilter,
+            onValueChange = { batchDateFilter = it },
+            label = "Planned date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (visibleBatches.isEmpty()) {
+            DesktopEmptyState(
+                if (batchDateFilter.isBlank()) "No production batches yet."
+                else "No production batches planned for $batchDateFilter.",
+            )
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleBatches, key = { it.id }) { batch ->

@@ -110,15 +110,15 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
                     }) { Text("Schedule delivery") }
                 }
             }
-            if (formError != null) {
-                Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            DesktopErrorCard(
+                formError,
+                onDismiss = { formError = null },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
-        if (actionError != null) {
-            Text(actionError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium)
-        }
+        DesktopErrorCard(actionError, onDismiss = { actionError = null })
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.deliveries, key = { it.id }) { delivery ->
                 DeliveryRow(state, delivery, ::itemLabel, ::warehouseLabel) { error -> actionError = error }

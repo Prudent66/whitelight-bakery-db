@@ -122,9 +122,11 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            if (error != null) {
-                Text(error ?: "", color = DesktopDanger, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            DesktopErrorCard(
+                error,
+                onDismiss = { error = null },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -156,7 +158,7 @@ private fun DesktopRuleRow(state: DesktopAppState, rule: PenaltyRule) {
         Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("$factoryLabel | ${rule.role.label()} | ${rule.module}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                if (error != null) Text(error ?: "", color = DesktopDanger)
+                DesktopErrorCard(error, onDismiss = { error = null })
             }
             OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("Hours") }, singleLine = true)
             OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Deduction") }, singleLine = true)
@@ -232,7 +234,11 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
                         }) { Text("Record penalty") }
                     }
                 }
-                if (error != null) Text(error ?: "", color = DesktopDanger, modifier = Modifier.padding(horizontal = 16.dp))
+                DesktopErrorCard(
+                    error,
+                    onDismiss = { error = null },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
         }
 
@@ -272,7 +278,7 @@ private fun DesktopPenaltyRow(state: DesktopAppState, penalty: CompliancePenalty
                     style = MaterialTheme.typography.bodySmall,
                     color = DesktopPrimary,
                 )
-                if (error != null) Text(error ?: "", color = DesktopDanger)
+                DesktopErrorCard(error, onDismiss = { error = null })
             }
             if (penalty.status == "pending") {
                 OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Adjust") }, singleLine = true)

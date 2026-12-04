@@ -98,7 +98,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                 Spacer(Modifier.height(8.dp))
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction amount", modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                ErrorBanner(error)
+                ErrorBanner(error, onDismiss = { error = null })
                 Button(
                     onClick = {
                         val h = hours.toDoubleOrNull()
@@ -159,7 +159,7 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
                 Spacer(Modifier.weight(0.2f))
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction", modifier = Modifier.weight(1f))
             }
-            ErrorBanner(error)
+            ErrorBanner(error, onDismiss = { error = null })
             Row {
                 Button(onClick = {
                     val h = hours.toDoubleOrNull()
@@ -221,7 +221,7 @@ private fun PenaltiesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    ErrorBanner(error)
+                    ErrorBanner(error, onDismiss = { error = null })
                     Button(onClick = {
                         val selectedId = employeeId
                         val employee = selectedId?.let { id -> state.employees.firstOrNull { it.id == id } }
@@ -271,7 +271,7 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
             Text("Deduction ${money(safeNumber(penalty.deductionAmount))}  |  Due ${penalty.dueAt ?: "-"}", style = MaterialTheme.typography.bodySmall)
             if (penalty.status == "pending") {
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Adjust deduction", modifier = Modifier.fillMaxWidth())
-                ErrorBanner(error)
+                ErrorBanner(error, onDismiss = { error = null })
                 Row {
                     Button(onClick = {
                         val value = amount.toDoubleOrNull()

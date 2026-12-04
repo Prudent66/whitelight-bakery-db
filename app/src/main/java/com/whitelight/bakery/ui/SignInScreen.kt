@@ -57,6 +57,7 @@ fun SignInScreen(state: BakeryAppState) {
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var submitError by remember { mutableStateOf<String?>(null) }
+    var configNoticeDismissed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -156,10 +157,11 @@ fun SignInScreen(state: BakeryAppState) {
                         )
                         Spacer(Modifier.height(20.dp))
 
-                        if (!state.hasConfig) {
+                        if (!state.hasConfig && !configNoticeDismissed) {
                             Box(Modifier.fillMaxWidth()) {
                                 ErrorBanner(
                                     "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY when building the app.",
+                                    onDismiss = { configNoticeDismissed = true },
                                 )
                             }
                             Spacer(Modifier.height(12.dp))

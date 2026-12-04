@@ -108,9 +108,11 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 Spacer(Modifier.height(12.dp))
                 }
             }
-            if (formError != null) {
-                Text(formError ?: "", color = DesktopDanger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            DesktopErrorCard(
+                formError,
+                onDismiss = { formError = null },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(Modifier.height(12.dp))

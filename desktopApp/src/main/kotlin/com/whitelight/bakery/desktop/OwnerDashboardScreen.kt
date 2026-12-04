@@ -86,7 +86,7 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
             }
         }
 
-        DesktopErrorCard(state.message)
+        DesktopErrorCard(state.message, onDismiss = { state.clearMessage() })
         if (state.isLoading) {
             Spacer(Modifier.height(8.dp))
             DesktopLoadingState("Refreshing scoped bakery data...")

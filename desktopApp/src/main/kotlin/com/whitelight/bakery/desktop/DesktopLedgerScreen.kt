@@ -15,12 +15,21 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /** Append-only stock movement ledger for the selected scope. */
 @Composable
 fun DesktopLedgerScreen(state: DesktopAppState) {
+    var movementDateFilter by remember { mutableStateOf("") }
+    val visibleEntries = state.ledger.filter { entry ->
+        movementDateFilter.isBlank() || entry.createdAt?.take(10) == movementDateFilter
+    }
+
     fun itemName(id: String): String =
         state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
 
@@ -28,12 +37,26 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Stock ledger (last ${state.ledger.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+        Text("Stock ledger (last ${visibleEntries.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         Text("Append-only: corrections are posted as new adjustment movements.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
         Spacer(Modifier.height(12.dp))
+        DesktopDatePickerField(
+            value = movementDateFilter,
+            onValueChange = { movementDateFilter = it },
+            label = "Movement date filter",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (visibleEntries.isEmpty()) {
+            DesktopEmptyState(
+                if (movementDateFilter.isBlank()) "No stock movements recorded yet."
+                else "No stock movements recorded on $movementDateFilter.",
+            )
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.ledger, key = { it.id }) { entry ->
+            items(visibleEntries, key = { it.id }) { entry ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),

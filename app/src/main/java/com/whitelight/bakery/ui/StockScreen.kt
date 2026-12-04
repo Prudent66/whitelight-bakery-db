@@ -12,6 +12,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
@@ -20,6 +24,11 @@ import com.whitelight.bakery.theme.Warning
 /** Item catalogue and per-warehouse balances with weighted-average cost. */
 @Composable
 fun StockScreen(state: BakeryAppState) {
+    var balanceDateFilter by remember { mutableStateOf("") }
+    val visibleBalances = state.balances.filter { balance ->
+        balanceDateFilter.isBlank() || balance.updatedAt?.take(10) == balanceDateFilter
+    }
+
     fun itemName(itemId: String): String =
         state.items.firstOrNull { it.id == itemId }?.name ?: itemId.take(8)
 
@@ -30,6 +39,15 @@ fun StockScreen(state: BakeryAppState) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item {
+            BakeryDatePickerField(
+                value = balanceDateFilter,
+                onValueChange = { balanceDateFilter = it },
+                label = "Balance updated date",
+                modifier = Modifier.fillMaxWidth(),
+                allowClear = true,
+            )
+        }
         item { SectionTitle("Item catalogue (${state.items.size})") }
         if (state.items.isEmpty()) {
             item { EmptyState("No items configured yet.") }
@@ -56,11 +74,16 @@ fun StockScreen(state: BakeryAppState) {
             }
         }
 
-        item { SectionTitle("Stock balances (${state.balances.size})") }
-        if (state.balances.isEmpty()) {
-            item { EmptyState("No stock balances yet. Post an opening or receipt movement to start tracking.") }
+        item { SectionTitle("Stock balances (${visibleBalances.size})") }
+        if (visibleBalances.isEmpty()) {
+            val message = if (balanceDateFilter.isBlank()) {
+                "No stock balances yet. Post an opening or receipt movement to start tracking."
+            } else {
+                "No stock balances were updated on $balanceDateFilter."
+            }
+            item { EmptyState(message) }
         }
-        items(state.balances, key = { "balance-${it.id}" }) { balance ->
+        items(visibleBalances, key = { "balance-${it.id}" }) { balance ->
             val item = state.items.firstOrNull { it.id == balance.itemId }
             val low = item != null && balance.quantity <= item.reorderThreshold
             SurfaceCard(
@@ -78,6 +101,13 @@ fun StockScreen(state: BakeryAppState) {
                             text = "Warehouse ${warehouseLabel(balance.warehouseId)}",
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        balance.updatedAt?.let { updatedAt ->
+                            Text(
+                                text = "Updated ${updatedAt.take(10)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (low) {
                             Text(
                                 text = "Below reorder level",
