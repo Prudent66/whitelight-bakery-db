@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,7 +75,7 @@ fun DesktopTransferScreen(state: DesktopAppState) {
         )
         Spacer(Modifier.height(12.dp))
 
-        DesktopSurfaceCard(
+        DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -156,7 +155,7 @@ fun DesktopTransferScreen(state: DesktopAppState) {
                 else "No inter-factory transfers match this request date.",
             )
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleTransfers, key = { it.id }) { transfer ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,109 +45,119 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
     val activeStaff = state.companyEmployees.count { it.status == "active" }
     val companyNet = state.companyItems.filter { it.payrollRunId in selectedRunIds }.sumOf { it.netPay }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        DesktopPageHeader(
-            eyebrow = "Overview",
-            title = "Owner Dashboard",
-            subtitle = "Company-wide view. Choose a factory to focus the operational screens.",
-            action = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    WhitelightLogo(size = 36.dp, showMonogram = false)
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "Signed in as ${state.email}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = DesktopMuted,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
-                }
-            },
-        )
-
-        Box {
-            OutlinedButton(onClick = { expanded = true }) { Text("Scope: $scopeLabel") }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = false),
-            ) {
-                DropdownMenuItem(
-                    text = { Text("All Factories") },
-                    onClick = { state.selectFactory(null); expanded = false },
-                )
-                state.factories.forEach { factory ->
-                    DropdownMenuItem(
-                        text = { Text("${factory.code} - ${factory.name}") },
-                        onClick = { state.selectFactory(factory.id); expanded = false },
-                    )
-                }
-            }
-        }
-
-        DesktopErrorCard(state.message, onDismiss = { state.clearMessage() })
-        if (state.isLoading) {
-            Spacer(Modifier.height(8.dp))
-            DesktopLoadingState("Refreshing scoped bakery data...")
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            DesktopDatePickerField(
-                value = state.attendanceDate,
-                onValueChange = { state.updateAttendanceDate(it) },
-                label = "Attendance date",
-                modifier = Modifier.weight(1f),
-            )
-            DesktopMonthPickerField(
-                value = state.payrollMonth,
-                onValueChange = { state.updatePayrollMonth(it) },
-                label = "Payroll period",
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        DesktopSectionTitle("Company-wide summary")
-        val summaryCards: List<@Composable () -> Unit> = listOf(
-            { DesktopInfoCard("Factories", "${state.factories.size}", "frozen sites") },
-            { DesktopInfoCard("Staff", "${state.companyEmployees.size}", "$activeStaff active") },
-            { DesktopInfoCard("Latest payroll", money(companyNet), latestPeriod) },
-            { DesktopInfoCard("Attendance", "${state.attendance.size}", state.attendanceDate) },
-        )
-        DesktopResponsiveCardRow(cards = summaryCards)
-
-        Spacer(Modifier.height(24.dp))
-        DesktopSectionTitle("Factories (${state.factories.size})")
-        LazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            items(state.factories, key = { it.id }) { factory ->
-                DesktopSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${factory.code} - ${factory.name}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = DesktopPrimary,
-                            )
-                            Text(
-                                text = "${state.companyEmployees.count { it.factoryId == factory.id }} staff",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = DesktopMuted,
-                            )
-                        }
-                        DesktopStatusPill(
-                            if (factory.isActive) "Active" else "Inactive",
-                            if (factory.isActive) DesktopStatusTone.POSITIVE else DesktopStatusTone.NEUTRAL,
+    BakeryLazyColumn(modifier = Modifier.fillMaxSize()) {
+        item {
+            DesktopPageHeader(
+                eyebrow = "Overview",
+                title = "Owner Dashboard",
+                subtitle = "Company-wide view. Choose a factory to focus the operational screens.",
+                action = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WhitelightLogo(size = 36.dp, showMonogram = false)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "Signed in as ${state.email}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DesktopMuted,
                         )
-                        TextButton(onClick = { state.selectFactory(factory.id) }) { Text("View") }
+                        Spacer(Modifier.width(12.dp))
+                        TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                    }
+                },
+            )
+        }
+
+        item {
+            Box {
+                OutlinedButton(onClick = { expanded = true }) { Text("Scope: $scopeLabel") }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    properties = PopupProperties(focusable = false),
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("All Factories") },
+                        onClick = { state.selectFactory(null); expanded = false },
+                    )
+                    state.factories.forEach { factory ->
+                        DropdownMenuItem(
+                            text = { Text("${factory.code} - ${factory.name}") },
+                            onClick = { state.selectFactory(factory.id); expanded = false },
+                        )
                     }
                 }
             }
+        }
+
+        item {
+            DesktopErrorCard(state.message, onDismiss = { state.clearMessage() })
+        }
+
+        if (state.isLoading) {
+            item {
+                Spacer(Modifier.height(8.dp))
+                DesktopLoadingState("Refreshing scoped bakery data...")
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                DesktopDatePickerField(
+                    value = state.attendanceDate,
+                    onValueChange = { state.updateAttendanceDate(it) },
+                    label = "Attendance date",
+                    modifier = Modifier.weight(1f),
+                )
+                DesktopMonthPickerField(
+                    value = state.payrollMonth,
+                    onValueChange = { state.updatePayrollMonth(it) },
+                    label = "Payroll period",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            DesktopSectionTitle("Company-wide summary")
+            val summaryCards: List<@Composable () -> Unit> = listOf(
+                { DesktopInfoCard("Factories", "${state.factories.size}", "frozen sites") },
+                { DesktopInfoCard("Staff", "${state.companyEmployees.size}", "$activeStaff active") },
+                { DesktopInfoCard("Latest payroll", money(companyNet), latestPeriod) },
+                { DesktopInfoCard("Attendance", "${state.attendance.size}", state.attendanceDate) },
+            )
+            DesktopResponsiveCardRow(cards = summaryCards)
+            Spacer(Modifier.height(24.dp))
+            DesktopSectionTitle("Factories (${state.factories.size})")
+        }
+
+        items(state.factories, key = { it.id }) { factory ->
+            DesktopSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${factory.code} - ${factory.name}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = DesktopPrimary,
+                        )
+                        Text(
+                            text = "${state.companyEmployees.count { it.factoryId == factory.id }} staff",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    }
+                    DesktopStatusPill(
+                        if (factory.isActive) "Active" else "Inactive",
+                        if (factory.isActive) DesktopStatusTone.POSITIVE else DesktopStatusTone.NEUTRAL,
+                    )
+                    TextButton(onClick = { state.selectFactory(factory.id) }) { Text("View") }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

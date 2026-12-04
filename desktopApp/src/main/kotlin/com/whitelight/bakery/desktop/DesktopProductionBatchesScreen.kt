@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -66,7 +65,7 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Production batches (${visibleBatches.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        DesktopSurfaceCard(
+        DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -138,7 +137,7 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
                 else "No production batches planned for $batchDateFilter.",
             )
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleBatches, key = { it.id }) { batch ->
                 val summary = state.batchSummaries.firstOrNull { it.batchId == batch.id }
                 val recipe = state.recipes.firstOrNull { it.id == batch.recipeId }

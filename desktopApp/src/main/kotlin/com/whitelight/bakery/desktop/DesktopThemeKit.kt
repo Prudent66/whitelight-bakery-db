@@ -1,9 +1,11 @@
 package com.whitelight.bakery.desktop
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +69,15 @@ import androidx.compose.ui.unit.dp
 
 /** Desktop status tones; mirrors the Android app vocabulary. */
 enum class DesktopStatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
+
+private val DesktopBlueScrollbarStyle = ScrollbarStyle(
+    minimalHeight = 36.dp,
+    thickness = 10.dp,
+    shape = RoundedCornerShape(5.dp),
+    hoverDurationMillis = 250,
+    unhoverColor = DesktopPrimary.copy(alpha = 0.30f),
+    hoverColor = DesktopPrimary.copy(alpha = 0.58f),
+)
 
 /** Standard desktop card: rounded, subtly bordered and softly elevated. */
 @Composable
@@ -365,12 +377,13 @@ internal fun VerticalScrollIndicator(
     }
 }
 
-/** Scrollable list with a visible vertical scrollbar. */
+/** Scrollable list with a visible vertical scrollbar and keyboard-safe bottom clearance. */
 @Composable
 fun BakeryLazyColumn(
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    contentPadding: PaddingValues = PaddingValues(end = 12.dp, bottom = 96.dp),
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -380,6 +393,7 @@ fun BakeryLazyColumn(
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
+            contentPadding = contentPadding,
             content = content,
         )
         VerticalScrollbar(
@@ -388,12 +402,13 @@ fun BakeryLazyColumn(
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
                 .padding(end = 2.dp)
-                .width(6.dp),
+                .width(10.dp),
+            style = DesktopBlueScrollbarStyle,
         )
     }
 }
 
-/** Scrollable column with a visible vertical scrollbar. */
+/** Scrollable column with a visible vertical scrollbar and generous bottom clearance. */
 @Composable
 fun BakeryScrollableColumn(
     modifier: Modifier = Modifier,
@@ -409,16 +424,60 @@ fun BakeryScrollableColumn(
                 .verticalScroll(scrollState),
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
-            content = content,
-        )
+        ) {
+            content()
+            Spacer(Modifier.height(96.dp))
+        }
         VerticalScrollbar(
             adapter = rememberScrollbarAdapter(scrollState),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
                 .padding(end = 2.dp)
-                .width(6.dp),
+                .width(10.dp),
+            style = DesktopBlueScrollbarStyle,
         )
+    }
+}
+
+/** Form card that scrolls internally when tall, with a visible scrollbar and bottom clearance. */
+@Composable
+fun DesktopFormCard(
+    modifier: Modifier = Modifier,
+    colors: CardColors = CardDefaults.cardColors(
+        containerColor = DesktopWhite,
+        contentColor = DesktopPrimary,
+    ),
+    elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DesktopSurfaceCard(
+        modifier = modifier,
+        colors = colors,
+        elevation = elevation,
+    ) {
+        val scrollState = rememberScrollState()
+        Box(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
+            ) {
+                content()
+                Spacer(Modifier.height(96.dp))
+            }
+            Box(modifier = Modifier.matchParentSize()) {
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(scrollState),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(end = 2.dp)
+                        .width(10.dp),
+                    style = DesktopBlueScrollbarStyle,
+                )
+            }
+        }
     }
 }
 

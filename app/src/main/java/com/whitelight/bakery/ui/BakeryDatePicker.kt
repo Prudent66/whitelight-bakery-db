@@ -43,7 +43,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.BrandPrimaryDark
-import com.whitelight.bakery.theme.Golden
 import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.LightBlue
 import com.whitelight.bakery.theme.MutedText
@@ -184,7 +183,7 @@ private fun PickerDropdown(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                border = BorderStroke(1.dp, Golden),
+                border = BorderStroke(1.dp, BrandPrimary),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
             ) {
                 Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -254,7 +253,7 @@ private fun PickerNavButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.height(44.dp).padding(horizontal = 2.dp),
-        border = BorderStroke(1.dp, if (enabled) Golden else LightBlue),
+        border = BorderStroke(1.dp, if (enabled) BrandPrimary else LightBlue),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
     ) {
@@ -305,7 +304,7 @@ private fun SelectedDateReadout(calendar: Calendar) {
         modifier = Modifier.fillMaxWidth(),
         color = Highlight,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Golden),
+        border = BorderStroke(1.dp, BrandPrimary),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -329,7 +328,7 @@ private fun SelectedMonthReadout(calendar: Calendar) {
         modifier = Modifier.fillMaxWidth(),
         color = Highlight,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Golden),
+        border = BorderStroke(1.dp, BrandPrimary),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -362,7 +361,7 @@ fun BakeryDatePickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, Golden),
+        border = BorderStroke(1.dp, BrandPrimary),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -422,7 +421,7 @@ private fun BakeryCalendarDialog(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = White,
-            border = BorderStroke(1.dp, Golden),
+            border = BorderStroke(1.dp, BrandPrimary),
             tonalElevation = 6.dp,
             shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),
@@ -507,7 +506,7 @@ private fun BakeryCalendarDialog(
                 ) {
                     OutlinedButton(
                         onClick = { selected = normalizedPickerDate(null) },
-                        border = BorderStroke(1.dp, Golden),
+                        border = BorderStroke(1.dp, BrandPrimary),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
                     ) {
                         Text("Today", fontWeight = FontWeight.SemiBold)
@@ -567,7 +566,7 @@ private fun DayTile(
                     },
                 )
                 .then(
-                    if (isToday && !isSelected) Modifier.border(1.dp, Golden, shape) else Modifier,
+                    if (isToday && !isSelected) Modifier.border(1.dp, BrandPrimary, shape) else Modifier,
                 )
                 .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -601,7 +600,7 @@ fun BakeryMonthPickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, Golden),
+        border = BorderStroke(1.dp, BrandPrimary),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -628,7 +627,7 @@ fun BakeryMonthPickerField(
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = White,
-                border = BorderStroke(1.dp, Golden),
+                border = BorderStroke(1.dp, BrandPrimary),
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth(),
@@ -678,7 +677,7 @@ fun BakeryMonthPickerField(
                             month = today.get(Calendar.MONTH)
                             year = today.get(Calendar.YEAR).coercePickerYear()
                         },
-                        border = BorderStroke(1.dp, Golden),
+                        border = BorderStroke(1.dp, BrandPrimary),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
                     ) {
                         Text("This month", fontWeight = FontWeight.SemiBold)

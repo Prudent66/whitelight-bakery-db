@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -51,7 +50,7 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Sales orders (${visibleOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        DesktopSurfaceCard(
+        DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -124,7 +123,7 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
                 else "No sales orders recorded on $orderDateFilter.",
             )
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleOrders, key = { it.id }) { order ->
                 val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
                 DesktopSurfaceCard(

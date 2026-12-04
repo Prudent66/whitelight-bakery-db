@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,7 +68,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Deadline & deduction rules", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        DesktopSurfaceCard(
+        DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -134,7 +133,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
         if (state.penaltyRules.isEmpty()) {
             Text("No deadline rules configured yet.", color = DesktopMuted)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
                     DesktopRuleRow(state, rule)
                 }
@@ -197,7 +196,7 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
         if (state.employees.isEmpty()) {
             Text("No employees are available for penalty review.", color = DesktopMuted)
         } else {
-            DesktopSurfaceCard(
+            DesktopFormCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -247,7 +246,7 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
         if (state.penalties.isEmpty()) {
             Text("No penalties recorded yet.", color = DesktopMuted)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
                     DesktopPenaltyRow(state, penalty)
                 }

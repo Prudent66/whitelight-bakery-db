@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,7 +25,7 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
         Spacer(Modifier.height(8.dp))
         Text("Outstanding = received goods value minus recorded payments.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
         Spacer(Modifier.height(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.suppliers, key = { it.id }) { supplier ->
                 val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
                 DesktopSurfaceCard(

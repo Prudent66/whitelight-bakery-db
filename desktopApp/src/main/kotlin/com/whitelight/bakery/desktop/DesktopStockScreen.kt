@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,7 +42,7 @@ fun DesktopStockScreen(state: DesktopAppState) {
         Column(modifier = Modifier.weight(1f)) {
             Text("Items (${state.items.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
             Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.items, key = { "item-${it.id}" }) { item ->
                     DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -82,7 +81,7 @@ fun DesktopStockScreen(state: DesktopAppState) {
                     else "No stock balances were updated on $balanceDateFilter.",
                 )
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(visibleBalances, key = { "balance-${it.id}" }) { balance ->
                     DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),

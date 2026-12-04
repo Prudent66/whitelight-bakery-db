@@ -179,7 +179,7 @@ private fun DesktopPickerDropdown(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                border = BorderStroke(1.dp, DesktopGolden),
+                border = BorderStroke(1.dp, DesktopAccent),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
             ) {
                 Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -187,7 +187,9 @@ private fun DesktopPickerDropdown(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .widthIn(min = 160.dp, max = 180.dp)
+                    .heightIn(max = 320.dp),
                 properties = PopupProperties(focusable = false),
             ) {
                 options.forEach { (id, optionLabel) ->
@@ -249,7 +251,7 @@ private fun DesktopPickerNavButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.height(44.dp).padding(horizontal = 2.dp),
-        border = BorderStroke(1.dp, if (enabled) DesktopGolden else DesktopLightBlue),
+        border = BorderStroke(1.dp, if (enabled) DesktopAccent else DesktopLightBlue),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
     ) {
@@ -300,7 +302,7 @@ private fun DesktopSelectedDateReadout(calendar: Calendar) {
         modifier = Modifier.fillMaxWidth(),
         color = DesktopHighlight,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DesktopGolden),
+        border = BorderStroke(1.dp, DesktopAccent),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -324,7 +326,7 @@ private fun DesktopSelectedMonthReadout(calendar: Calendar) {
         modifier = Modifier.fillMaxWidth(),
         color = DesktopHighlight,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DesktopGolden),
+        border = BorderStroke(1.dp, DesktopAccent),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -357,7 +359,7 @@ fun DesktopDatePickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, DesktopGolden),
+        border = BorderStroke(1.dp, DesktopAccent),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -417,7 +419,7 @@ private fun DesktopCalendarDialog(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = DesktopWhite,
-            border = BorderStroke(1.dp, DesktopGolden),
+            border = BorderStroke(1.dp, DesktopAccent),
             tonalElevation = 6.dp,
             shadowElevation = 8.dp,
             modifier = Modifier.widthIn(min = 360.dp, max = 480.dp).heightIn(max = 680.dp),
@@ -506,7 +508,7 @@ private fun DesktopCalendarDialog(
                 ) {
                     OutlinedButton(
                         onClick = { selected = normalizedDesktopDate(null) },
-                        border = BorderStroke(1.dp, DesktopGolden),
+                        border = BorderStroke(1.dp, DesktopAccent),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
                     ) {
                         Text("Today", fontWeight = FontWeight.SemiBold)
@@ -566,7 +568,7 @@ private fun DesktopDayTile(
                 )
                 .then(
                     if (isToday && !isSelected) {
-                        Modifier.border(1.dp, DesktopGolden, shape)
+                        Modifier.border(1.dp, DesktopAccent, shape)
                     } else {
                         Modifier
                     },
@@ -603,7 +605,7 @@ fun DesktopMonthPickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, DesktopGolden),
+        border = BorderStroke(1.dp, DesktopAccent),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -630,7 +632,7 @@ fun DesktopMonthPickerField(
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = DesktopWhite,
-                border = BorderStroke(1.dp, DesktopGolden),
+                border = BorderStroke(1.dp, DesktopAccent),
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
                 modifier = Modifier.widthIn(min = 360.dp, max = 480.dp),
@@ -680,7 +682,7 @@ fun DesktopMonthPickerField(
                             month = today.get(Calendar.MONTH)
                             year = today.get(Calendar.YEAR).coerceDesktopPickerYear()
                         },
-                        border = BorderStroke(1.dp, DesktopGolden),
+                        border = BorderStroke(1.dp, DesktopAccent),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
                     ) {
                         Text("This month", fontWeight = FontWeight.SemiBold)

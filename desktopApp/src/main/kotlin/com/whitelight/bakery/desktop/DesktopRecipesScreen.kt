@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,7 +64,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
-        DesktopSurfaceCard(
+        DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -155,7 +154,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
 
         Spacer(Modifier.height(12.dp))
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleRecipes, key = { it.id }) { recipe ->
                 val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }
                 DesktopSurfaceCard(
