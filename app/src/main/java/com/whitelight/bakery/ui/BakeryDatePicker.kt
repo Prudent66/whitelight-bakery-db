@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -172,36 +174,41 @@ private fun PickerDropdown(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column(modifier = modifier) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MutedText,
-        )
-        Spacer(Modifier.height(4.dp))
-        Box(modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                border = BorderStroke(1.dp, BrandPrimary),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
-            ) {
-                Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier.fillMaxWidth(),
-                properties = PopupProperties(focusable = false),
-            ) {
-                options.forEach { (id, optionLabel) ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel) },
-                        onClick = {
-                            onSelect(id)
-                            expanded = false
-                        },
-                    )
+    BoxWithConstraints(modifier = modifier) {
+        val menuWidth = maxWidth.coerceAtMost(220.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MutedText,
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    border = BorderStroke(1.dp, BrandPrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+                ) {
+                    Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier
+                        .width(menuWidth)
+                        .heightIn(max = 240.dp),
+                    properties = PopupProperties(focusable = false),
+                ) {
+                    options.forEach { (id, optionLabel) ->
+                        DropdownMenuItem(
+                            text = { Text(optionLabel) },
+                            onClick = {
+                                onSelect(id)
+                                expanded = false
+                            },
+                        )
+                    }
                 }
             }
         }
