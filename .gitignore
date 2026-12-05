@@ -1,5 +1,6 @@
 # Gradle / Android build outputs
 .gradle/
+.kotlin/
 build/
 app/build/
 local.properties
@@ -25,3 +26,5 @@ captures/
 *.jks
 *.keystore
 *.pepk
+# Stable debug signing key for in-place CI APK upgrades (not a release secret).
+!app/whitelight-debug.keystore

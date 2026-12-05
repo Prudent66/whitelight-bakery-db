@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 val BrandPrimary = Color(0xFF1E3A8A)      // #1E3A8A
 val BrandPrimaryDark = Color(0xFF172E6E)
 val BrandAccent = Color(0xFF2563EB)
-// Softer daytime sky backdrop for the redesigned bread-and-wheat emblem.
+// Softer daytime sky backdrop used behind the official EST. 2019 emblem.
 val SkyBlue = Color(0xFF4E9BE0)
 val SkyBlueLight = Color(0xFF9FD6F7)
 val Sunlight = Color(0xFFFFF3C4)

@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -50,17 +53,22 @@ import com.whitelight.bakery.theme.GoldenDark
 import com.whitelight.bakery.theme.MutedText
 import com.whitelight.bakery.theme.White
 
-/** Responsive staff sign-in: sky-blue field, white card, centred bread-and-wheat emblem. */
+/** Responsive staff sign-in: sky-blue field, white card, centred official EST. 2019 emblem. */
 @Composable
 fun SignInScreen(state: BakeryAppState) {
+    var registerMode by remember { mutableStateOf(false) }
+    var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var submitError by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     var configNoticeDismissed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
     Box(
         modifier = Modifier
@@ -105,6 +113,33 @@ fun SignInScreen(state: BakeryAppState) {
             }
         }
 
+        fun attemptRegister() {
+            if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
+                submitError = "Enter your full name, email and password to create an account."
+                return
+            }
+            if (password.length < 6) {
+                submitError = "Choose a password with at least 6 characters."
+                return
+            }
+            if (!state.hasConfig) {
+                submitError = "Registration is not configured. Contact your administrator."
+                return
+            }
+            focusManager.clearFocus()
+            busy = true
+            submitError = null
+            notice = null
+            state.registerStaff(fullName.trim(), email.trim(), password) { error ->
+                submitError = error
+                busy = false
+                if (error == null) {
+                    notice = "Account created. The owner must approve it before you can sign in."
+                    password = ""
+                }
+            }
+        }
+
             SurfaceCard(modifier = Modifier.width(cardWidth).heightIn(max = maxCardHeight)) {
                 Box {
                     Column(
@@ -125,11 +160,18 @@ fun SignInScreen(state: BakeryAppState) {
                                     ),
                                 ),
                         )
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(if (imeVisible) 10.dp else 20.dp))
 
-                        // Centred bread-and-wheat emblem with the WB monogram.
-                        WhitelightLogo(size = if (compact) 76.dp else 92.dp)
-                        Spacer(Modifier.height(14.dp))
+                        // Official EST. 2019 emblem, kept at a strict 1:1 aspect ratio.
+                        WhitelightLogo(
+                            size = when {
+                                imeVisible && compact -> 56.dp
+                                imeVisible -> 72.dp
+                                compact -> 76.dp
+                                else -> 92.dp
+                            },
+                        )
+                        Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
                         Text(
                             text = "Whitelight Bakery",
                             style = BakeryHeadingStyle(
@@ -137,25 +179,29 @@ fun SignInScreen(state: BakeryAppState) {
                                 color = BrandPrimary,
                             ),
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(if (imeVisible) 3.dp else 6.dp))
                         Text(
-                            text = "Welcome back",
+                            text = if (registerMode) "Create staff account" else "Welcome back",
                             style = BakeryHeadingStyle(base = titleStyle, color = BrandPrimary),
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Sign in to continue to your bakery workspace",
+                            text = if (registerMode) {
+                                "Register for owner approval, then sign in"
+                            } else {
+                                "Sign in to continue to your bakery workspace"
+                            },
                             style = bodyStyle,
                             color = MutedText,
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(if (imeVisible) 8.dp else 12.dp))
                         Box(
                             modifier = Modifier
                                 .height(3.dp)
                                 .width(56.dp)
                                 .background(Golden, RoundedCornerShape(2.dp)),
                         )
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(if (imeVisible) 10.dp else 20.dp))
 
                         if (!state.hasConfig && !configNoticeDismissed) {
                             Box(Modifier.fillMaxWidth()) {
@@ -167,6 +213,20 @@ fun SignInScreen(state: BakeryAppState) {
                             Spacer(Modifier.height(12.dp))
                         }
 
+                        if (registerMode) {
+                            OutlinedTextField(
+                                value = fullName,
+                                onValueChange = { fullName = it },
+                                label = { Text("Full name") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
                         OutlinedTextField(
                             value = email,
                             onValueChange = { email = it },
@@ -199,7 +259,7 @@ fun SignInScreen(state: BakeryAppState) {
                             keyboardActions = KeyboardActions(
                                 onDone = {
                                     focusManager.clearFocus()
-                                    attemptSignIn()
+                                    if (registerMode) attemptRegister() else attemptSignIn()
                                 },
                             ),
                             trailingIcon = {
@@ -218,6 +278,22 @@ fun SignInScreen(state: BakeryAppState) {
                         Box(Modifier.fillMaxWidth()) {
                             ErrorBanner(submitError, onDismiss = { submitError = null })
                         }
+                        notice?.let { message ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                StatusPill("Pending approval", StatusTone.INFO)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrandPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
                         if (busy) {
                             LinearProgressIndicator(
                                 modifier = Modifier
@@ -230,7 +306,7 @@ fun SignInScreen(state: BakeryAppState) {
                         }
 
                         Button(
-                            onClick = { attemptSignIn() },
+                            onClick = { if (registerMode) attemptRegister() else attemptSignIn() },
                             enabled = !busy && state.hasConfig,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -241,17 +317,47 @@ fun SignInScreen(state: BakeryAppState) {
                                 contentColor = White,
                             ),
                         ) {
-                            Text(if (busy) "Signing in..." else "Sign in")
+                            Text(
+                                when {
+                                    busy && registerMode -> "Creating account..."
+                                    busy -> "Signing in..."
+                                    registerMode -> "Create account"
+                                    else -> "Sign in"
+                                },
+                            )
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Authorized bakery staff only",
+                            text = if (registerMode) {
+                                "New accounts are reviewed by the owner before first sign-in."
+                            } else {
+                                "Authorized bakery staff only"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MutedText,
                         )
+                        TextButton(
+                            onClick = {
+                                registerMode = !registerMode
+                                submitError = null
+                                notice = null
+                                password = ""
+                                if (!registerMode) fullName = ""
+                            },
+                        ) {
+                            Text(
+                                text = if (registerMode) {
+                                    "Back to sign in"
+                                } else {
+                                    "Register / Create Account"
+                                },
+                                color = BrandPrimary,
+                            )
+                        }
+                        // Bottom clearance lets the keyboard push the button into view.
+                        Spacer(Modifier.height(24.dp))
                     }
 
-                    val density = LocalDensity.current
                     val viewportPx = with(density) { availableHeight.toPx() }
                     val progress = if (scrollState.maxValue > 0) {
                         scrollState.value.toFloat() / scrollState.maxValue

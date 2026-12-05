@@ -7,6 +7,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Monotonic CI build number. The stable upgradeUuid below lets Windows install
+// the new EXE directly over the previous version.
+val ciBuildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER")
+    .orNull
+    ?.toIntOrNull()
+    ?.coerceAtLeast(1)
+    ?: 1
+
 // Values are injected by CI from the SUPABASE_URL / SUPABASE_ANON_KEY secrets.
 // The generated source lives only in build/, so no credentials are ever committed.
 val generatedConfigDir = layout.buildDirectory.dir("generated/source/whitelight/main/kotlin")
@@ -74,6 +82,7 @@ dependencies {
 
     // Shared models / Supabase REST repository (config is resolved by DesktopAppContainer).
     implementation(project(":shared"))
+    implementation(compose.materialIconsExtended)
     implementation("io.ktor:ktor-client-core:2.3.12")
     implementation("io.ktor:ktor-client-cio:2.3.12")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1")
@@ -86,7 +95,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Exe) // Windows installer
             packageName = "WhitelightBakery"
-            packageVersion = "0.1.0"
+            packageVersion = "1.0.$ciBuildNumber"
             vendor = "Whitelight Bakery"
             description = "Owner-only desktop dashboard for Whitelight Bakery"
 

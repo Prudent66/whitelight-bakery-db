@@ -307,7 +307,74 @@ class DesktopAppState(private val scope: CoroutineScope) {
     }
 
     fun updatePayrollMonth(value: String) {
-        if (value.length == 7) payrollMonth = value
+        if (value.length == 7) payrollMonth = "$value-01"
+    }
+
+    fun markAttendance(
+        employee: Employee,
+        status: String,
+        notes: String? = null,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.markAttendance(
+                    employee.id,
+                    employee.factoryId,
+                    attendanceDate,
+                    status,
+                    notes,
+                )
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to record attendance. Please try again.")
+            }
+        }
+    }
+
+    fun approvePayrollRun(runId: String, onComplete: (String?) -> Unit) {
+        scope.launch {
+            try {
+                repository.approvePayrollRun(runId)
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to approve payroll. Please try again.")
+            }
+        }
+    }
+
+    /** Self-service staff registration; the new account waits for owner approval. */
+    fun registerStaff(
+        fullName: String,
+        email: String,
+        password: String,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.signUp(fullName, email, password)
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to create the account. Please try again.")
+            }
+        }
     }
 
     fun signOut(onComplete: () -> Unit) {
@@ -596,6 +663,19 @@ class DesktopAppState(private val scope: CoroutineScope) {
         onComplete: (String?) -> Unit,
     ) = userAdminAction(onComplete) {
         repository.approveUserAccount(userId, role, factoryId, fullName)
+    }
+
+    /** Owner provisioning: create the auth account, then approve it immediately. */
+    fun inviteStaff(
+        fullName: String,
+        email: String,
+        password: String,
+        role: BakeryRole,
+        factoryId: String?,
+        onComplete: (String?) -> Unit,
+    ) = userAdminAction(onComplete) {
+        val userId = repository.signUp(fullName, email, password)
+        repository.approveUserAccount(userId, role, factoryId, fullName.trim())
     }
 
     fun setUserAccountActive(

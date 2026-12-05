@@ -242,6 +242,28 @@ class BakeryAppState(private val scope: CoroutineScope) {
         }
     }
 
+    /** Self-service staff registration; the new account waits for owner approval. */
+    fun registerStaff(
+        fullName: String,
+        email: String,
+        password: String,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.signUp(fullName, email, password)
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to create the account. Please try again.")
+            }
+        }
+    }
+
     fun signOut(onComplete: () -> Unit) {
         scope.launch {
             try {
@@ -653,6 +675,23 @@ class BakeryAppState(private val scope: CoroutineScope) {
         onComplete: (String?) -> Unit,
     ) = userAdminAction(onComplete) {
         repository.approveUserAccount(userId, role, factoryId, fullName)
+    }
+
+    /**
+     * Owner provisioning: create the auth account, then immediately approve it
+     * with the chosen role/factory. If approval fails the account stays pending,
+     * so it can still be handled from the approval list.
+     */
+    fun inviteStaff(
+        fullName: String,
+        email: String,
+        password: String,
+        role: BakeryRole,
+        factoryId: String?,
+        onComplete: (String?) -> Unit,
+    ) = userAdminAction(onComplete) {
+        val userId = repository.signUp(fullName, email, password)
+        repository.approveUserAccount(userId, role, factoryId, fullName.trim())
     }
 
     fun setUserAccountActive(

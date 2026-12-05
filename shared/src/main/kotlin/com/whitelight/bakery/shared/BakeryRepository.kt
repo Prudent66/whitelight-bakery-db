@@ -320,6 +320,44 @@ class BakeryRepository(
         }
     }
 
+    /**
+     * Self-service registration and owner provisioning both use GoTrue's public
+     * signup endpoint. The database trigger creates the profile as inactive and
+     * unapproved, so the account lands in the owner's pending queue.
+     *
+     * This deliberately does not touch [session]: an owner can create a staff
+     * account without being signed out of their own desktop session.
+     */
+    suspend fun signUp(fullName: String, email: String, password: String): String {
+        val safeName = fullName.trim()
+        val safeEmail = email.trim()
+        if (safeName.isBlank()) throw BakeryException("Enter the staff member's full name.")
+        if (safeEmail.isBlank()) throw BakeryException("Enter an email address.")
+        if (password.length < 6) throw BakeryException("Password must be at least 6 characters.")
+
+        val authText = try {
+            retryTransientNetwork {
+                client.post("$baseUrl/auth/v1/signup") {
+                    // Signup is a public GoTrue call; never forward the owner's JWT here.
+                    header("apikey", anonKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(SignUpRequest(safeEmail, password, SignUpMetadata(safeName)))
+                }.requireSuccessBody()
+            }
+        } catch (e: Exception) {
+            throw mapFailure(e)
+        }
+
+        val response: SignUpResponse = try {
+            BakeryJson.decodeFromString(authText)
+        } catch (_: Exception) {
+            SignUpResponse()
+        }
+        response.authErrorMessage()?.let { throw BakeryException(it) }
+        return response.userId()
+            ?: throw BakeryException("Supabase did not return a user id for the new account.")
+    }
+
     suspend fun signOut() {
         try {
             client.post("$baseUrl/auth/v1/logout") { supabaseHeaders() }.requireSuccessBody()
@@ -878,6 +916,47 @@ class BakeryRepository(
 
     @Serializable
     private data class TokenRequest(val email: String, val password: String)
+
+    @Serializable
+    private data class SignUpRequest(
+        val email: String,
+        val password: String,
+        val data: SignUpMetadata,
+    )
+
+    @Serializable
+    private data class SignUpMetadata(
+        @SerialName("full_name") val fullName: String,
+    )
+
+    /**
+     * GoTrue returns either a session (email confirmation disabled) or a bare
+     * user object (confirmation required), so accept both shapes.
+     */
+    @Serializable
+    private data class SignUpResponse(
+        @SerialName("access_token") val accessToken: String? = null,
+        val user: AuthUser? = null,
+        val id: String? = null,
+        val email: String? = null,
+        val error: String? = null,
+        @SerialName("error_description") val errorDescription: String? = null,
+        @SerialName("error_code") val errorCode: String? = null,
+        val message: String? = null,
+        val msg: String? = null,
+        val details: String? = null,
+    ) {
+        fun userId(): String? = user?.id ?: id
+
+        fun authErrorMessage(): String? = listOf(
+            errorDescription,
+            error,
+            message,
+            msg,
+            details,
+            errorCode,
+        ).mapNotNull { sanitizeUserMessage(it) }.firstOrNull()
+    }
 
     /** GoTrue may return either a token payload or an error payload - every field is optional. */
     @Serializable

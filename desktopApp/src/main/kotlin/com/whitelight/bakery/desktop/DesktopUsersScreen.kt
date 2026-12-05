@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.ASSIGNABLE_ROLES
@@ -49,8 +50,139 @@ fun DesktopUsersScreen(state: DesktopAppState) {
         Spacer(Modifier.height(12.dp))
 
         BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.manageableProfiles, key = { it.id }) { profile ->
-                DesktopUserRow(state, profile, state.factories.filter { it.isActive })
+            item { DesktopInviteStaffCard(state) }
+            if (state.manageableProfiles.isEmpty()) {
+                item {
+                    DesktopEmptyState("No registered accounts yet. New sign-ins appear here for approval.")
+                }
+            } else {
+                items(state.manageableProfiles, key = { it.id }) { profile ->
+                    DesktopUserRow(state, profile, state.factories.filter { it.isActive })
+                }
+            }
+        }
+    }
+}
+
+/** Owner provisioning form: creates a pending auth account, then approves it immediately. */
+@Composable
+private fun DesktopInviteStaffCard(state: DesktopAppState) {
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf(BakeryRole.STORE_KEEPER) }
+    var factoryId by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val factories = state.factories.filter { it.isActive }
+
+    DesktopSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                "Add / Invite Staff",
+                style = MaterialTheme.typography.titleMedium,
+                color = DesktopPrimary,
+            )
+            Text(
+                "Create a staff account and assign its role and factory immediately.",
+                style = MaterialTheme.typography.bodySmall,
+                color = DesktopMuted,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        label = { Text("Full name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Temporary password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    DesktopPickerMenu(
+                        "Role",
+                        ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() },
+                        role.name.lowercase(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { id ->
+                        role = BakeryRole.entries.first { it.name.lowercase() == id }
+                        if (role == BakeryRole.OWNER) factoryId = null
+                    }
+                    if (role != BakeryRole.OWNER) {
+                        Spacer(Modifier.height(8.dp))
+                        DesktopPickerMenu(
+                            "Factory",
+                            factories.map { it.id to "${it.code} - ${it.name}" },
+                            factoryId,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { factoryId = it }
+                    }
+                }
+            }
+            DesktopErrorCard(error, onDismiss = { error = null })
+            notice?.let { message ->
+                Spacer(Modifier.height(8.dp))
+                Text(message, style = MaterialTheme.typography.bodySmall, color = DesktopSuccess)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    when {
+                        fullName.isBlank() || email.isBlank() || password.isBlank() -> {
+                            error = "Enter a full name, email and temporary password."
+                        }
+                        password.length < 6 -> {
+                            error = "Choose a password with at least 6 characters."
+                        }
+                        role != BakeryRole.OWNER && factoryId == null -> {
+                            error = "Choose a factory for this role."
+                        }
+                        else -> {
+                            busy = true
+                            error = null
+                            notice = null
+                            state.inviteStaff(
+                                fullName = fullName.trim(),
+                                email = email.trim(),
+                                password = password,
+                                role = role,
+                                factoryId = if (role == BakeryRole.OWNER) null else factoryId,
+                            ) { message ->
+                                busy = false
+                                error = message
+                                if (message == null) {
+                                    notice = "Staff account created and approved."
+                                    fullName = ""
+                                    email = ""
+                                    password = ""
+                                    factoryId = null
+                                }
+                            }
+                        }
+                    }
+                },
+                enabled = !busy,
+            ) {
+                Text(if (busy) "Creating staff account..." else "Add staff")
             }
         }
     }

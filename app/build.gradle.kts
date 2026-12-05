@@ -7,6 +7,14 @@ plugins {
 val supabaseUrl = System.getenv("SUPABASE_URL").orEmpty()
 val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY").orEmpty()
 
+// GitHub Actions supplies a monotonically increasing run number. Local builds
+// keep a deterministic fallback so the APK remains installable over CI builds.
+val ciBuildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER")
+    .orNull
+    ?.toIntOrNull()
+    ?.coerceAtLeast(1)
+    ?: 1
+
 android {
     namespace = "com.whitelight.bakery"
     compileSdk = 34
@@ -15,15 +23,30 @@ android {
         applicationId = "com.whitelight.bakery"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // Offset keeps CI builds above the old 0.1.0 (versionCode 1) baseline.
+        versionCode = 100_000 + ciBuildNumber
+        versionName = "1.0.$ciBuildNumber"
 
         // Values are injected from the shell environment (see .env.example and README.md).
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
     }
 
+    signingConfigs {
+        // A committed debug keystore keeps CI APK signatures stable, which is
+        // required for installing a newer build directly over an older one.
+        create("ciDebug") {
+            storeFile = file("whitelight-debug.keystore")
+            storePassword = "whitelight"
+            keyAlias = "whitelight"
+            keyPassword = "whitelight"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("ciDebug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

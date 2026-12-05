@@ -1,95 +1,275 @@
 package com.whitelight.bakery.desktop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.ManageAccounts
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MenuOpen
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.PrecisionManufacturing
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Owner-only host. Wide windows get a persistent navigation pane beside the content. */
+private data class DesktopModule(
+    val title: String,
+    val icon: ImageVector,
+)
+
+private val DESKTOP_MODULES = listOf(
+    DesktopModule("Overview", Icons.Default.Home),
+    DesktopModule("Factories", Icons.Default.Business),
+    DesktopModule("Staff", Icons.Default.People),
+    DesktopModule("Attendance", Icons.Default.EventAvailable),
+    DesktopModule("Payroll", Icons.Default.Payments),
+    DesktopModule("Stock", Icons.Default.Inventory),
+    DesktopModule("Ledger", Icons.Default.ReceiptLong),
+    DesktopModule("Transfers", Icons.Default.SwapHoriz),
+    DesktopModule("Purchasing", Icons.Default.ShoppingCart),
+    DesktopModule("Production", Icons.Default.PrecisionManufacturing),
+    DesktopModule("Sales", Icons.Default.PointOfSale),
+    DesktopModule("Reports", Icons.Default.BarChart),
+    DesktopModule("Users", Icons.Default.ManageAccounts),
+    DesktopModule("Compliance", Icons.Default.Gavel),
+)
+
+/** Owner-only host with a collapsible vertical navigation sidebar and a Back/Home top bar. */
 @Composable
 fun DesktopOwnerScreen(state: DesktopAppState) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf(
-        "Overview", "Stock", "Ledger", "Transfers", "Purchasing",
-        "Production", "Sales", "Reports", "Users", "Compliance",
-    )
+    var collapsed by remember { mutableStateOf(false) }
 
-    DesktopTwoPane(
-        navigation = {
-            val scroll = rememberScrollState()
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "Whitelight Bakery",
-                    style = DesktopScriptStyle(
-                        base = MaterialTheme.typography.titleMedium,
-                        color = DesktopAccent,
-                    ),
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val autoCollapse = maxWidth < 980.dp
+        LaunchedEffect(autoCollapse) {
+            if (autoCollapse) collapsed = true
+        }
+        // autoCollapse only seeds the initial state; the toggle always wins so the
+        // user can expand the sidebar again on a narrow window.
+        val isCollapsed = collapsed
+        val selectedTitle = DESKTOP_MODULES.getOrNull(tab)?.title ?: "Overview"
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            DesktopOwnerTopBar(
+                selectedTitle = selectedTitle,
+                onHome = { tab = 0 },
+            )
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                DesktopSidebar(
+                    selectedTab = tab,
+                    collapsed = isCollapsed,
+                    onToggle = { collapsed = !collapsed },
+                    onSelect = { tab = it },
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Owner dashboard",
-                    style = DesktopScriptStyle(
-                        base = MaterialTheme.typography.titleLarge,
-                        color = DesktopPrimary,
-                    ),
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll)) {
-                    tabs.forEachIndexed { index, title ->
-                        val selected = tab == index
-                        TextButton(
-                            onClick = { tab = index },
-                            modifier = Modifier
-                                .then(if (selected) Modifier.width(180.dp) else Modifier)
-                                .background(
-                                    if (selected) DesktopLightBlue else androidx.compose.ui.graphics.Color.Transparent,
-                                    RoundedCornerShape(10.dp),
-                                ),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = if (selected) DesktopPrimary else DesktopMuted,
-                            ),
-                        ) { Text(title) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(DesktopBackground)
+                        .padding(24.dp),
+                ) {
+                    when (tab) {
+                        0 -> OwnerDashboardScreen(state)
+                        1 -> DesktopFactoriesScreen(state)
+                        2 -> DesktopStaffScreen(state)
+                        3 -> DesktopAttendanceScreen(state)
+                        4 -> DesktopPayrollScreen(state)
+                        5 -> DesktopStockScreen(state)
+                        6 -> DesktopLedgerScreen(state)
+                        7 -> DesktopTransferScreen(state)
+                        8 -> DesktopPurchasingScreen(state)
+                        9 -> DesktopProductionScreen(state)
+                        10 -> DesktopSalesScreen(state)
+                        11 -> DesktopReportsScreen(state)
+                        12 -> DesktopUsersScreen(state)
+                        13 -> DesktopComplianceScreen(state)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
             }
-        },
-        content = {
-            Column(modifier = Modifier.fillMaxSize()) {
-                when (tab) {
-                    0 -> OwnerDashboardScreen(state)
-                    1 -> DesktopStockScreen(state)
-                    2 -> DesktopLedgerScreen(state)
-                    3 -> DesktopTransferScreen(state)
-                    4 -> DesktopPurchasingScreen(state)
-                    5 -> DesktopProductionScreen(state)
-                    6 -> DesktopSalesScreen(state)
-                    7 -> DesktopReportsScreen(state)
-                    8 -> DesktopUsersScreen(state)
-                    9 -> DesktopComplianceScreen(state)
+        }
+    }
+}
+
+@Composable
+private fun DesktopOwnerTopBar(
+    selectedTitle: String,
+    onHome: () -> Unit,
+) {
+    Surface(color = DesktopWhite, shadowElevation = 2.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selectedTitle != "Overview") {
+                TextButton(onClick = onHome) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = "Back to Overview",
+                        tint = DesktopPrimary,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Back / Home (Overview)", color = DesktopPrimary)
+                }
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(
+                selectedTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = DesktopPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.weight(1f))
+            DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
+        }
+    }
+}
+
+@Composable
+private fun DesktopSidebar(
+    selectedTab: Int,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    onSelect: (Int) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .width(if (collapsed) 84.dp else 252.dp)
+            .fillMaxHeight()
+            .background(DesktopHighlight)
+            .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
+    ) {
+        BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
+            if (collapsed) {
+                // The collapsed rail is only 68dp wide inside its padding, so the
+                // toggle and brand mark are stacked instead of competing for width.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    IconButton(onClick = onToggle) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Expand navigation",
+                            tint = DesktopPrimary,
+                        )
+                    }
+                    WhitelightLogo(size = 40.dp)
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WhitelightLogo(size = 42.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Whitelight Bakery",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = DesktopPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "Owner dashboard",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DesktopMuted,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    IconButton(onClick = onToggle) {
+                        Icon(
+                            imageVector = Icons.Default.MenuOpen,
+                            contentDescription = "Collapse navigation",
+                            tint = DesktopPrimary,
+                        )
+                    }
                 }
             }
-        },
-    )
+            Spacer(Modifier.height(14.dp))
+            DESKTOP_MODULES.forEachIndexed { index, module ->
+                val selected = index == selectedTab
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) DesktopLightBlue else Color.Transparent)
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
+                ) {
+                    Icon(
+                        imageVector = module.icon,
+                        contentDescription = module.title,
+                        tint = if (selected) DesktopPrimary else DesktopMuted,
+                        modifier = Modifier.size(21.dp),
+                    )
+                    if (!collapsed) {
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            module.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) DesktopPrimary else DesktopMuted,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+            }
+        }
+    }
 }

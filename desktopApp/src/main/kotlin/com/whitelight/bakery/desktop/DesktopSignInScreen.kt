@@ -3,12 +3,12 @@ package com.whitelight.bakery.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,13 +31,50 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun DesktopSignInScreen(state: DesktopAppState) {
+    var registerMode by remember { mutableStateOf(false) }
+    var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
+    fun submit() {
+        if (registerMode) {
+            when {
+                fullName.isBlank() || email.isBlank() || password.isBlank() -> {
+                    error = "Enter your full name, email and password to create an account."
+                    return
+                }
+                password.length < 6 -> {
+                    error = "Choose a password with at least 6 characters."
+                    return
+                }
+            }
+            busy = true
+            error = null
+            notice = null
+            state.registerStaff(fullName.trim(), email.trim(), password) { message ->
+                busy = false
+                error = message
+                if (message == null) {
+                    notice = "Account created. The owner must approve it before you can sign in."
+                    password = ""
+                }
+            }
+        } else {
+            busy = true
+            error = null
+            notice = null
+            state.signIn(email.trim(), password) { message ->
+                busy = false
+                error = message
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        DesktopSurfaceCard(modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
+        DesktopFormCard(modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)) {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -45,19 +83,26 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             )
             Column(Modifier.padding(32.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    WhitelightLogo(size = 28.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Whitelight Bakery",
-                        style = DesktopScriptStyle(
-                            base = MaterialTheme.typography.titleLarge,
-                            color = DesktopAccent,
-                        ),
-                    )
+                    WhitelightLogo(size = 44.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            "Whitelight Bakery",
+                            style = DesktopScriptStyle(
+                                base = MaterialTheme.typography.titleLarge,
+                                color = DesktopAccent,
+                            ),
+                        )
+                        Text(
+                            "EST. 2019",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DesktopGoldenDark,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    "Welcome back",
+                    if (registerMode) "Create staff account" else "Owner sign in",
                     style = DesktopScriptStyle(
                         base = MaterialTheme.typography.headlineMedium,
                         color = DesktopPrimary,
@@ -65,15 +110,50 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Owner accounts only. Staff sign in on the Android app.",
+                    if (registerMode) {
+                        "Register for owner approval, then use the Android staff app."
+                    } else {
+                        "Owner accounts use this desktop dashboard. Staff can register below."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DesktopMuted,
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(20.dp))
 
                 DesktopErrorCard(error, onDismiss = { error = null })
                 if (error != null) Spacer(Modifier.height(12.dp))
+                notice?.let { message ->
+                    DesktopSurfaceCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = DesktopLightBlue,
+                            contentColor = DesktopPrimary,
+                        ),
+                        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            DesktopStatusPill("Pending approval", DesktopStatusTone.INFO)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                message,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
 
+                if (registerMode) {
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        label = { Text("Full name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -94,18 +174,34 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                 )
                 Spacer(Modifier.height(20.dp))
                 Button(
-                    onClick = {
-                        busy = true
-                        error = null
-                        state.signIn(email, password) { message ->
-                            error = message
-                            busy = false
-                        }
-                    },
-                    enabled = !busy,
+                    onClick = { submit() },
+                    enabled = !busy && state.hasConfig,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
-                    Text(if (busy) "Signing in..." else "Sign in")
+                    Text(
+                        when {
+                            busy && registerMode -> "Creating account..."
+                            busy -> "Signing in..."
+                            registerMode -> "Create account"
+                            else -> "Sign in"
+                        },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = {
+                        registerMode = !registerMode
+                        error = null
+                        notice = null
+                        password = ""
+                        if (!registerMode) fullName = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        if (registerMode) "Back to sign in" else "Register / Create Account",
+                        color = DesktopPrimary,
+                    )
                 }
             }
         }
@@ -138,4 +234,3 @@ fun DesktopConfigMissingScreen() {
         }
     }
 }
-
