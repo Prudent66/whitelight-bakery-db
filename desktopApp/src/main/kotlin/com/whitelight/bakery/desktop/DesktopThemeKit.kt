@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import com.whitelight.bakery.shared.DecimalInput
 import androidx.compose.ui.unit.Dp
@@ -109,31 +110,81 @@ fun DesktopPageHeader(
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = eyebrow.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = DesktopAccent,
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineLarge,
-                color = DesktopPrimary,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = DesktopMuted,
-                    modifier = Modifier.padding(top = 4.dp),
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        val compact = maxWidth < 720.dp
+        if (compact) {
+            // Reflow page actions under the title instead of squeezing the title
+            // into a one-character-wide column on a narrow or minimized window.
+            Column(Modifier.fillMaxWidth()) {
+                DesktopPageHeaderText(
+                    eyebrow = eyebrow,
+                    title = title,
+                    subtitle = subtitle,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                if (action != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth()) { action() }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                DesktopPageHeaderText(
+                    eyebrow = eyebrow,
+                    title = title,
+                    subtitle = subtitle,
+                    compact = false,
+                    modifier = Modifier.weight(1f),
+                )
+                if (action != null) action()
             }
         }
-        if (action != null) action()
+    }
+}
+
+@Composable
+private fun DesktopPageHeaderText(
+    eyebrow: String,
+    title: String,
+    subtitle: String?,
+    compact: Boolean,
+    modifier: Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = eyebrow.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = DesktopAccent,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = title,
+            style = if (compact) {
+                MaterialTheme.typography.headlineMedium
+            } else {
+                MaterialTheme.typography.headlineLarge
+            },
+            color = DesktopPrimary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DesktopMuted,
+                modifier = Modifier.padding(top = 4.dp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

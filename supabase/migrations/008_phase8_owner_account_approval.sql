@@ -165,7 +165,7 @@ begin
     update public.profiles pr
     set role = v_role,
         factory_id = v_factory_id,
-        full_name = coalesce(nullif(pg_catalog.trim(p_full_name), ''), pr.full_name),
+        full_name = coalesce(nullif(btrim(p_full_name), ''), pr.full_name),
         is_approved = true,
         is_active = true,
         approved_at = now(),
@@ -184,7 +184,7 @@ begin
         pg_catalog.jsonb_build_object(
             'role', p_role,
             'factory_id', v_factory_id,
-            'full_name', coalesce(nullif(pg_catalog.trim(p_full_name), ''), v_profile.full_name)
+            'full_name', coalesce(nullif(btrim(p_full_name), ''), v_profile.full_name)
         )
     );
 end

@@ -543,12 +543,12 @@ begin
     if v_delivery.status <> 'scheduled' then
         raise exception 'only scheduled deliveries can be dispatched';
     end if;
-    if p_driver_name is null or pg_catalog.length(pg_catalog.trim(p_driver_name)) = 0 then
+    if p_driver_name is null or pg_catalog.length(btrim(p_driver_name)) = 0 then
         raise exception 'a driver name is required to dispatch';
     end if;
 
     update public.deliveries d
-    set status = 'dispatched', driver_name = pg_catalog.trim(p_driver_name)
+    set status = 'dispatched', driver_name = btrim(p_driver_name)
     where d.delivery_number = v_delivery.delivery_number and d.status = 'scheduled';
 end
 $$;

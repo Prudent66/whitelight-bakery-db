@@ -41,7 +41,7 @@ fun StaffListScreen(state: BakeryAppState) {
         )
         Spacer(Modifier.height(8.dp))
         if (employees.isEmpty()) {
-            EmptyState("No employees yet. Add staff from the web admin or Supabase table editor.")
+            EmptyState("No employees yet. Add and approve staff from the in-app Users module.")
         } else {
             BakeryLazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 items(employees, key = { it.id }) { employee ->

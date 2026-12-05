@@ -134,7 +134,8 @@ fun SignInScreen(state: BakeryAppState) {
                 submitError = error
                 busy = false
                 if (error == null) {
-                    notice = "Account created. The owner must approve it before you can sign in."
+                    notice = "Account created in pending approval. No email confirmation is needed; " +
+                        "the owner approves it in Users."
                     password = ""
                 }
             }

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -35,6 +36,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -58,8 +60,10 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                 busy = false
                 error = message
                 if (message == null) {
-                    notice = "Account created. The owner must approve it before you can sign in."
+                    notice = "Account created in pending approval. No email confirmation is needed; " +
+                        "the owner approves it in Users."
                     password = ""
+                    passwordVisible = false
                 }
             }
         } else {
@@ -168,8 +172,21 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                     onValueChange = { password = it },
                     label = { Text("Password") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Text(
+                                text = if (passwordVisible) "Hide" else "Show",
+                                color = DesktopPrimary,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(20.dp))
@@ -194,6 +211,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                         error = null
                         notice = null
                         password = ""
+                        passwordVisible = false
                         if (!registerMode) fullName = ""
                     },
                     modifier = Modifier.fillMaxWidth(),

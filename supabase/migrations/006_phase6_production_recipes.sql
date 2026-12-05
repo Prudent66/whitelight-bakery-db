@@ -285,7 +285,7 @@ begin
     if p_factory_id is null or not public.can_manage_production(p_factory_id) then
         raise exception 'not allowed to create recipes in this factory';
     end if;
-    if p_code is null or pg_catalog.trim(p_code) = '' or p_name is null or pg_catalog.trim(p_name) = '' then
+    if p_code is null or btrim(p_code) = '' or p_name is null or btrim(p_name) = '' then
         raise exception 'recipe code and name are required';
     end if;
     if coalesce(p_output_quantity, 0) <= 0 then
@@ -303,7 +303,7 @@ begin
     insert into public.recipes
         (factory_id, code, name, description, output_item_id, output_quantity)
     values
-        (p_factory_id, pg_catalog.trim(p_code), pg_catalog.trim(p_name),
+        (p_factory_id, btrim(p_code), btrim(p_name),
          p_description, p_output_item_id, p_output_quantity)
     returning id into v_recipe_id;
 

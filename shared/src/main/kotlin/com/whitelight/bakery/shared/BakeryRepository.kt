@@ -94,6 +94,8 @@ private fun sanitizeUserMessage(raw: String?): String? {
             "The server took too long to respond. Please try again."
         lower.contains("unknownhost") || lower.contains("connectexception") ->
             "No internet connection. Check your connection and try again."
+        lower.contains("email not confirmed") || lower.contains("email_not_confirmed") ->
+            "This account is waiting for owner approval. Ask the owner to approve it in Users."
         else -> value
     }
 }
@@ -323,7 +325,8 @@ class BakeryRepository(
     /**
      * Self-service registration and owner provisioning both use GoTrue's public
      * signup endpoint. The database trigger creates the profile as inactive and
-     * unapproved, so the account lands in the owner's pending queue.
+     * unapproved, so the account lands in the owner's pending queue. Phase 10 also
+     * auto-confirms the auth email, making owner approval the only gate.
      *
      * This deliberately does not touch [session]: an owner can create a staff
      * account without being signed out of their own desktop session.

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import java.text.NumberFormat
@@ -52,15 +54,22 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
                 title = "Owner Dashboard",
                 subtitle = "Company-wide view. Choose a factory to focus the operational screens.",
                 action = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WhitelightLogo(size = 36.dp, showMonogram = false)
-                        Spacer(Modifier.width(12.dp))
+                    Row(
+                        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WhitelightLogo(size = 34.dp, showMonogram = false)
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             "Signed in as ${state.email}",
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                             color = DesktopMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(8.dp))
                         TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
                     }
                 },

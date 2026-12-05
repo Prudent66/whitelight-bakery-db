@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.shared.AppModules
@@ -132,7 +133,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp)
+                        .height(68.dp)
                         .padding(horizontal = 8.dp),
                 ) {
                     // Menu sits at the top-left; the brand stays centered and clean.
@@ -206,18 +207,21 @@ private fun BakeryShell(state: BakeryAppState) {
                         }
                     }
                     Row(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        WhitelightLogo(size = 26.dp, showMonogram = false)
-                        Spacer(Modifier.width(8.dp))
+                        // Keep the signed-in header as clear as the sign-in screen.
+                        WhitelightLogo(size = 40.dp, showMonogram = false)
+                        Spacer(Modifier.width(9.dp))
                         Text(
                             text = "Whitelight Bakery",
                             style = BakeryHeadingStyle(
-                                base = MaterialTheme.typography.titleMedium,
+                                base = MaterialTheme.typography.titleLarge,
                                 color = BrandPrimary,
                             ),
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

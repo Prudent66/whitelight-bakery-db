@@ -46,11 +46,11 @@ from `BuildConfig` at build time; on Desktop they are read at runtime from
 `whitelight.supabaseAnonKey`). The desktop dashboard accepts only a signed-in
 `owner`; any other role is blocked with a message pointing to the Android app.
 
-Apply all nine migrations with the Supabase CLI or SQL editor:
+Apply all ten migrations with the Supabase CLI or SQL editor:
 
 ```sh
 supabase link --project-ref <your-project-ref>
-supabase db push   # 001 + ... + 008 + 009_phase9_compliance_penalties_restrictions.sql
+supabase db push   # 001 + ... + 009 + 010_phase10_registration_approval_hardening.sql
 ```
 
 After the first owner signs in, promote that account (see the bootstrap comment at
@@ -83,6 +83,7 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/007_phase7_reporting_audit.sql` | Read-only per-factory/company snapshots, capped low-stock alerts and audit trail RPCs |
 | `supabase/migrations/008_phase8_owner_account_approval.sql` | Unapproved-by-default profiles, owner-only approval/role RPC, dynamic factory validation, profile listing, audit entries |
 | `supabase/migrations/009_phase9_compliance_penalties_restrictions.sql` | SLA/deduction rules, penalty evaluation/waiver/payroll application, module restrictions with RLS enforcement, complete app removal |
+| `supabase/migrations/010_phase10_registration_approval_hardening.sql` | Auto-confirms registration emails while keeping profiles pending, backfills existing accounts, and recreates the approval, delivery-dispatch and recipe RPCs with `btrim(text)` instead of the invalid `pg_catalog.trim(text)` |
 
 ## Roles and platform access
 
@@ -102,8 +103,10 @@ the Kotlin `UserRole` enum are kept in sync).
 The desktop gate is `OwnerAccessGate` in `desktopApp`; a non-owner or failed
 sign-in is blocked. Android remains open to all six roles **after owner approval**.
 New registrations are unapproved/inactive and see "Awaiting Owner Approval" instead
-of operational data on both apps. The owner-only Users tab (Android and Desktop)
-approves accounts, assigns one of the six roles, and selects any factory from
+of operational data on both apps. Registration does not require email confirmation:
+Phase 10 auto-confirms the auth email while keeping the profile pending, so the
+owner-only Users tab (Android and Desktop) is the single approval gate. It approves
+accounts, assigns one of the six roles, and selects any factory from
 `public.factories`; owner accounts are never pinned to a factory.
 
 ## Frozen factories and warehouses
@@ -118,7 +121,7 @@ approves accounts, assigns one of the six roles, and selects any factory from
 | Abuja Factory 2 | `ABJ2` | `WH-ABJ2-01` |
 | Maiduguri Factory | `MDG1` | `WH-MDG1-01` |
 
-## Phase 1 / Phase 2 / Phase 3 / Phase 4 / Phase 5 / Phase 6 / Phase 7 / Phase 8 / Phase 9 guarantees
+## Phase 1 / Phase 2 / Phase 3 / Phase 4 / Phase 5 / Phase 6 / Phase 7 / Phase 8 / Phase 9 / Phase 10 guarantees
 
 - `owner` can access all seven factories; every other role is restricted through
   `public.can_access_factory(factory_id)` to its assigned `factory_id`.
