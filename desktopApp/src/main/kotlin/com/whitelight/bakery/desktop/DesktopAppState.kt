@@ -87,10 +87,16 @@ class DesktopAppState(private val scope: CoroutineScope) {
     val canRecordSupplierPayments: Boolean get() = isOwner
     // Owner-only desktop: every sales action is available.
     val canUseSales: Boolean get() = isOwner
+    val canCreateCustomers: Boolean get() = isOwner
     val canCreateSalesOrders: Boolean get() = isOwner
     val canConfirmSalesOrders: Boolean get() = isOwner
     val canRecordSalesPayments: Boolean get() = isOwner
-    // Owner-only desktop: full production control across every factory.
+    val canCreatePayrollRun: Boolean get() = isOwner
+    // Owner-only desktop: full stock and production control across every factory.
+    val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR ||
+        role == BakeryRole.STORE_KEEPER
     val canUseProduction: Boolean get() = isOwner
     val canManageProduction: Boolean get() = isOwner
 
@@ -351,6 +357,99 @@ class DesktopAppState(private val scope: CoroutineScope) {
             } catch (e: Exception) {
                 onComplete(e.message?.takeIf { it.isNotBlank() }
                     ?: "Unable to approve payroll. Please try again.")
+            }
+        }
+    }
+
+    fun createPayrollRun(
+        factoryId: String,
+        periodMonth: String,
+        employees: List<Employee>,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.createPayrollRun(factoryId, periodMonth, employees)
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to create the payroll run. Please try again.")
+            }
+        }
+    }
+
+    fun createCustomer(
+        factoryId: String,
+        code: String,
+        name: String,
+        customerType: String,
+        isDistributor: Boolean,
+        creditLimit: Double,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+        onComplete: (String?, String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                val customer = repository.createCustomer(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    customerType = customerType,
+                    isDistributor = isDistributor,
+                    creditLimit = creditLimit,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                )
+                load()
+                onComplete(null, customer.id)
+            } catch (e: BakeryException) {
+                onComplete(e.message, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "Unable to create the customer. Please try again.",
+                    null,
+                )
+            }
+        }
+    }
+
+    fun postStockMovement(
+        factoryId: String,
+        warehouseId: String,
+        itemId: String,
+        movementType: String,
+        quantityChange: Double,
+        unitCost: Double,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.postStockMovement(
+                    factoryId, warehouseId, itemId, movementType, quantityChange, unitCost, notes,
+                )
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to post the stock movement. Please try again.")
             }
         }
     }

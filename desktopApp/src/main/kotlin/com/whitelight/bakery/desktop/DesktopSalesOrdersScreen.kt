@@ -29,6 +29,7 @@ import com.whitelight.bakery.shared.SalesOrderItemInput
 @Composable
 fun DesktopSalesOrdersScreen(state: DesktopAppState) {
     var customerId by remember { mutableStateOf<String?>(null) }
+    var showQuickCustomer by remember { mutableStateOf(false) }
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
@@ -58,6 +59,22 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu("Customer", state.customers.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, customerId) { customerId = it }
+                    if (state.canCreateCustomers) {
+                        TextButton(onClick = { showQuickCustomer = !showQuickCustomer }) {
+                            Text(if (showQuickCustomer) "Hide new customer form" else "+ New customer")
+                        }
+                        if (showQuickCustomer) {
+                            DesktopCustomerEntryForm(
+                                state = state,
+                                onCreated = { createdId ->
+                                    customerId = createdId
+                                    showQuickCustomer = false
+                                },
+                                onCancel = { showQuickCustomer = false },
+                                embedded = true,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DesktopPickerMenu("Item", state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, itemId) { itemId = it }
                 }

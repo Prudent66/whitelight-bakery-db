@@ -12,9 +12,11 @@ import com.whitelight.bakery.state.BakeryAppState
 
 /** Host for Recipes, Production Batches, Outputs and Waste. */
 @Composable
-fun ProductionScreen(state: BakeryAppState) {
-    var tab by remember { mutableStateOf(0) }
+fun ProductionScreen(state: BakeryAppState, initialTab: String? = null) {
     val tabs = listOf("Recipes", "Batches", "Outputs", "Waste")
+    var tab by remember(initialTab) {
+        mutableStateOf(tabs.indexOf(initialTab ?: "Recipes").takeIf { it >= 0 } ?: 0)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })

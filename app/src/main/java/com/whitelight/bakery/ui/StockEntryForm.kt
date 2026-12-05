@@ -134,7 +134,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                                     quantityChange = quantity * kind.sign,
                                     unitCost = unitCost,
                                     notes = notes.takeIf { it.isNotBlank() },
-                                ) { error ->
+                                ) { error: String? ->
                                     formError = error
                                     if (error == null) {
                                         quantityText = ""

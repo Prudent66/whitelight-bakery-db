@@ -37,6 +37,7 @@ fun ProductionOutputsScreen(state: BakeryAppState) {
             text = "Finished output: ${outputs.size} line(s), $totalProduced produced",
             style = MaterialTheme.typography.titleMedium,
         )
+        ProductionEntryCard(state, "output")
         if (outputs.isEmpty()) {
             EmptyState("No finished output recorded yet. Complete a production batch first.")
         } else {

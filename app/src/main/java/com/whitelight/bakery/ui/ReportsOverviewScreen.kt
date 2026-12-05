@@ -34,7 +34,7 @@ fun ReportsOverviewScreen(state: BakeryAppState) {
             PageHeader(
                 eyebrow = "Reporting",
                 title = "Factory overview",
-                subtitle = "Read-only figures derived from scoped Supabase RPCs.",
+                subtitle = "Live summary for your assigned factory scope.",
                 action = { StatusPill(scopeLabel, StatusTone.INFO) },
             )
         }

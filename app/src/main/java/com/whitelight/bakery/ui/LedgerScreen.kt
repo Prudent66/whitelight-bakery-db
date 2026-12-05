@@ -44,6 +44,8 @@ fun LedgerScreen(state: BakeryAppState) {
             allowClear = true,
         )
         Spacer(Modifier.height(8.dp))
+        StockMovementEntryCard(state)
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "Last ${visibleEntries.size} movements (append-only)",
             style = MaterialTheme.typography.bodySmall,

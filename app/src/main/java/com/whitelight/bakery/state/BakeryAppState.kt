@@ -86,6 +86,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
     val canApprovePayroll: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+    val canCreatePayrollRun: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
     val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR ||
@@ -106,6 +108,9 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.SALES_DELIVERY_OFFICER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
+    val canCreateCustomers: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER
     val canCreateSalesOrders: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.SALES_DELIVERY_OFFICER
@@ -443,6 +448,81 @@ class BakeryAppState(private val scope: CoroutineScope) {
         scope.launch {
             try {
                 repository.approvePayrollRun(runId)
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun createPayrollRun(
+        factoryId: String,
+        periodMonth: String,
+        employees: List<Employee>,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.createPayrollRun(factoryId, periodMonth, employees)
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            }
+        }
+    }
+
+    fun createCustomer(
+        factoryId: String,
+        code: String,
+        name: String,
+        customerType: String,
+        isDistributor: Boolean,
+        creditLimit: Double,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+        onComplete: (String?, String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                val customer = repository.createCustomer(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    customerType = customerType,
+                    isDistributor = isDistributor,
+                    creditLimit = creditLimit,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                )
+                load()
+                onComplete(null, customer.id)
+            } catch (e: BakeryException) {
+                onComplete(e.message, null)
+            }
+        }
+    }
+
+    fun postStockMovement(
+        factoryId: String,
+        warehouseId: String,
+        itemId: String,
+        movementType: String,
+        quantityChange: Double,
+        unitCost: Double,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                repository.postStockMovement(
+                    factoryId, warehouseId, itemId, movementType, quantityChange, unitCost, notes,
+                )
                 load()
                 onComplete(null)
             } catch (e: BakeryException) {

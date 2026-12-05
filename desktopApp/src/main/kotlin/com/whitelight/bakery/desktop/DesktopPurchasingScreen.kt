@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 
 /** Owner-only purchasing tab host. */
 @Composable
-fun DesktopPurchasingScreen(state: DesktopAppState) {
-    var tab by remember { mutableStateOf(0) }
+fun DesktopPurchasingScreen(state: DesktopAppState, initialTab: String? = null) {
     val tabs = listOf("Suppliers", "Orders", "Receipts", "Payments")
+    var tab by remember(initialTab) {
+        mutableStateOf(tabs.indexOf(initialTab ?: "Suppliers").takeIf { it >= 0 } ?: 0)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })

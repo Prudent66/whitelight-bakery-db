@@ -30,6 +30,7 @@ import com.whitelight.bakery.state.BakeryAppState
 @Composable
 fun SalesOrdersScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(false) }
+    var showQuickCustomer by remember { mutableStateOf(false) }
     var customerId by remember { mutableStateOf<String?>(null) }
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
@@ -68,6 +69,22 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                         selectedId = customerId,
                         onSelect = { customerId = it },
                     )
+                    if (state.canCreateCustomers) {
+                        TextButton(onClick = { showQuickCustomer = !showQuickCustomer }) {
+                            Text(if (showQuickCustomer) "Hide new customer form" else "+ New customer")
+                        }
+                        if (showQuickCustomer) {
+                            CustomerEntryForm(
+                                state = state,
+                                onCreated = { createdId ->
+                                    customerId = createdId
+                                    showQuickCustomer = false
+                                },
+                                onCancel = { showQuickCustomer = false },
+                                embedded = true,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Item",

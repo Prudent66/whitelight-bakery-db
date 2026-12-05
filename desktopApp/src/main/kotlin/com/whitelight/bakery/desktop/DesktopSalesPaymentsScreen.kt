@@ -18,6 +18,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ private val DESKTOP_SALES_METHODS = listOf("cash", "bank_transfer", "cheque", "p
 @Composable
 fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
     var customerId by remember { mutableStateOf<String?>(null) }
+    var showQuickCustomer by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(DESKTOP_SALES_METHODS[0]) }
     var paymentDate by remember { mutableStateOf(desktopTodayIsoDate()) }
@@ -53,6 +55,22 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu("Customer", state.customers.map { it.id to "${it.code} - ${it.name}" }, customerId) { customerId = it }
+                    if (state.canCreateCustomers) {
+                        TextButton(onClick = { showQuickCustomer = !showQuickCustomer }) {
+                            Text(if (showQuickCustomer) "Hide new customer form" else "+ New customer")
+                        }
+                        if (showQuickCustomer) {
+                            DesktopCustomerEntryForm(
+                                state = state,
+                                onCreated = { createdId ->
+                                    customerId = createdId
+                                    showQuickCustomer = false
+                                },
+                                onCancel = { showQuickCustomer = false },
+                                embedded = true,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DesktopPickerMenu("Method", DESKTOP_SALES_METHODS.map { it to it.replace('_', ' ') }, method) { method = it }
                 }

@@ -40,6 +40,8 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
         Spacer(Modifier.height(8.dp))
         Text("Append-only: corrections are posted as new adjustment movements.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
         Spacer(Modifier.height(12.dp))
+        DesktopStockMovementEntryCard(state)
+        Spacer(Modifier.height(12.dp))
         DesktopDatePickerField(
             value = movementDateFilter,
             onValueChange = { movementDateFilter = it },

@@ -33,7 +33,10 @@ import java.util.Locale
 
 /** Reached only through OwnerAccessGate for a signed-in owner. */
 @Composable
-fun OwnerDashboardScreen(state: DesktopAppState) {
+fun OwnerDashboardScreen(
+    state: DesktopAppState,
+    onOpenModule: (String, String?) -> Unit = { _, _ -> },
+) {
     var expanded by remember { mutableStateOf(false) }
     val selected = state.factories.firstOrNull { it.id == state.selectedFactoryId }
     val scopeLabel = if (state.selectedFactoryId == null) {
@@ -138,6 +141,37 @@ fun OwnerDashboardScreen(state: DesktopAppState) {
             )
             DesktopResponsiveCardRow(cards = summaryCards)
             Spacer(Modifier.height(24.dp))
+            DesktopSectionTitle("Quick entry")
+            val quickEntries = listOf(
+                Triple("New customer", "Sales", "Customers"),
+                Triple("New sales order", "Sales", "Orders"),
+                Triple("Record sales payment", "Sales", "Payments"),
+                Triple("New purchase order", "Purchasing", "Orders"),
+                Triple("Receive purchase goods", "Purchasing", "Receipts"),
+                Triple("New transfer", "Transfers", null),
+                Triple("New production batch", "Production", "Batches"),
+                Triple("Record output / waste", "Production", "Outputs"),
+                Triple("Create payroll run", "Payroll", null),
+                Triple("Record attendance", "Attendance", null),
+                Triple("Post stock movement", "Stock", null),
+                Triple("Open stock ledger", "Ledger", null),
+            )
+            quickEntries.chunked(3).forEach { rowEntries ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowEntries.forEach { (label, module, subTab) ->
+                        OutlinedButton(
+                            onClick = { onOpenModule(module, subTab) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(label, maxLines = 2) }
+                    }
+                    repeat(3 - rowEntries.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(16.dp))
             DesktopSectionTitle("Factories (${state.factories.size})")
         }
 

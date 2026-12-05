@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 
 /** Owner-only production tab host. */
 @Composable
-fun DesktopProductionScreen(state: DesktopAppState) {
-    var tab by remember { mutableStateOf(0) }
+fun DesktopProductionScreen(state: DesktopAppState, initialTab: String? = null) {
     val tabs = listOf("Recipes", "Batches", "Outputs", "Waste")
+    var tab by remember(initialTab) {
+        mutableStateOf(tabs.indexOf(initialTab ?: "Recipes").takeIf { it >= 0 } ?: 0)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })

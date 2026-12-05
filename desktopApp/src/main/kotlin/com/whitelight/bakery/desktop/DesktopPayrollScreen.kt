@@ -23,6 +23,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun DesktopPayrollScreen(state: DesktopAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
+    var showCreateForm by remember { mutableStateOf(false) }
+    var formFactoryId by remember {
+        mutableStateOf(state.selectedFactoryId ?: state.factories.singleOrNull()?.id)
+    }
+    var formError by remember { mutableStateOf<String?>(null) }
     val monthLabel = state.payrollMonth.take(7)
     val runs = state.payrollRuns
         .distinctBy { it.id }
@@ -47,6 +52,73 @@ fun DesktopPayrollScreen(state: DesktopAppState) {
             )
             Spacer(Modifier.height(8.dp))
             DesktopErrorCard(actionError, onDismiss = { actionError = null })
+        }
+        if (state.canCreatePayrollRun) {
+            item {
+                Button(onClick = { showCreateForm = !showCreateForm }) {
+                    Text(if (showCreateForm) "Hide payroll form" else "Create payroll run")
+                }
+                if (showCreateForm) {
+                    Spacer(Modifier.height(10.dp))
+                    val activeEmployees = state.employees.filter {
+                        it.factoryId == formFactoryId && it.status == "active"
+                    }
+                    DesktopFormCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "New payroll run for $monthLabel",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = DesktopPrimary,
+                            )
+                            if (state.isOwner) {
+                                Spacer(Modifier.height(8.dp))
+                                DesktopPickerMenu(
+                                    "Factory",
+                                    state.factories.filter { it.isActive }
+                                        .map { it.id to "${it.code} - ${it.name}" },
+                                    formFactoryId,
+                                ) { formFactoryId = it }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "${activeEmployees.size} active employee(s) will receive a draft payroll line " +
+                                    "based on their base salary.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopMuted,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            DesktopErrorCard(formError, onDismiss = { formError = null })
+                            Button(
+                                onClick = {
+                                    if (formFactoryId == null) {
+                                        formError = "Choose the factory for this payroll run."
+                                    } else if (activeEmployees.isEmpty()) {
+                                        formError = "Add active employees before creating a payroll run."
+                                    } else if (
+                                        state.payrollRuns.any {
+                                            it.factoryId == formFactoryId &&
+                                                it.periodMonth.take(7) == monthLabel
+                                        }
+                                    ) {
+                                        formError = "A payroll run already exists for this factory and month."
+                                    } else {
+                                        state.createPayrollRun(
+                                            factoryId = formFactoryId!!,
+                                            periodMonth = state.payrollMonth,
+                                            employees = activeEmployees,
+                                        ) { error ->
+                                            formError = error
+                                            if (error == null) showCreateForm = false
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Create draft payroll run") }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
         }
         if (runs.isEmpty()) {
             item {

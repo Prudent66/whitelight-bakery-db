@@ -12,9 +12,11 @@ import com.whitelight.bakery.state.BakeryAppState
 
 /** Host for Suppliers / Purchase Orders / Goods Receipts / Supplier Payments. */
 @Composable
-fun PurchasingScreen(state: BakeryAppState) {
-    var tab by remember { mutableStateOf(0) }
+fun PurchasingScreen(state: BakeryAppState, initialTab: String? = null) {
     val tabs = listOf("Suppliers", "Orders", "Receipts", "Payments")
+    var tab by remember(initialTab) {
+        mutableStateOf(tabs.indexOf(initialTab ?: "Suppliers").takeIf { it >= 0 } ?: 0)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })

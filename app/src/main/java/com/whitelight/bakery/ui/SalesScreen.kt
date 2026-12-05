@@ -12,9 +12,11 @@ import com.whitelight.bakery.state.BakeryAppState
 
 /** Host for Customers/Distributors, Sales Orders, Payments, Deliveries and Top Distributors. */
 @Composable
-fun SalesScreen(state: BakeryAppState) {
-    var tab by remember { mutableStateOf(0) }
+fun SalesScreen(state: BakeryAppState, initialTab: String? = null) {
     val tabs = listOf("Customers", "Orders", "Payments", "Deliveries", "Top Distributors")
+    var tab by remember(initialTab) {
+        mutableStateOf(tabs.indexOf(initialTab ?: "Customers").takeIf { it >= 0 } ?: 0)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })

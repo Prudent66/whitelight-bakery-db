@@ -37,6 +37,7 @@ fun ProductionWasteScreen(state: BakeryAppState) {
             text = "Production waste: ${waste.size} line(s), $totalWaste units",
             style = MaterialTheme.typography.titleMedium,
         )
+        ProductionEntryCard(state, "waste")
         if (waste.isEmpty()) {
             EmptyState("No waste recorded yet. Waste is entered when a batch is completed.")
         } else {

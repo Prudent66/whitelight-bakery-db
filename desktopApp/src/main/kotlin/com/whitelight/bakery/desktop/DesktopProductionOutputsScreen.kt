@@ -36,6 +36,8 @@ fun DesktopProductionOutputsScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Finished output (${outputs.size}) - $totalProduced produced", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(12.dp))
+        DesktopProductionEntryCard(state, "output")
+        Spacer(Modifier.height(12.dp))
         BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(outputs, key = { it.id }) { output ->
                 DesktopSurfaceCard(

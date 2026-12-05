@@ -40,6 +40,8 @@ fun DesktopStockScreen(state: DesktopAppState) {
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            DesktopStockMovementEntryCard(state)
+            Spacer(Modifier.height(12.dp))
             Text("Items (${state.items.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
             Spacer(Modifier.height(8.dp))
             BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

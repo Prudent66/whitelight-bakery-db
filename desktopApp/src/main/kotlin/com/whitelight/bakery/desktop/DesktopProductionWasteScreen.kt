@@ -36,6 +36,8 @@ fun DesktopProductionWasteScreen(state: DesktopAppState) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Production waste (${waste.size}) - $totalWaste units", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(12.dp))
+        DesktopProductionEntryCard(state, "waste")
+        Spacer(Modifier.height(12.dp))
         BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(waste, key = { it.id }) { row ->
                 DesktopSurfaceCard(

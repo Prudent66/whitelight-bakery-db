@@ -35,7 +35,7 @@ fun DesktopReportsOverviewScreen(state: DesktopAppState) {
             DesktopPageHeader(
                 eyebrow = "Reporting",
                 title = "Reports - $scopeLabel",
-                subtitle = "Read-only figures derived from factory-scoped Supabase RPCs.",
+                subtitle = "Live summary for your assigned factory scope.",
                 action = { DesktopStatusPill(scopeLabel, DesktopStatusTone.INFO) },
             )
         }

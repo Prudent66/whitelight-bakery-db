@@ -25,6 +25,11 @@ import com.whitelight.bakery.state.BakeryAppState
 @Composable
 fun PayrollScreen(state: BakeryAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
+    var showCreateForm by remember { mutableStateOf(false) }
+    var formFactoryId by remember {
+        mutableStateOf(state.selectedFactoryId ?: state.factories.singleOrNull()?.id)
+    }
+    var formError by remember { mutableStateOf<String?>(null) }
     val monthLabel = state.payrollMonth.take(7)
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -37,6 +42,72 @@ fun PayrollScreen(state: BakeryAppState) {
             modifier = Modifier.fillMaxWidth(),
         )
         ErrorBanner(actionError, onDismiss = { actionError = null })
+
+        if (state.canCreatePayrollRun) {
+            Button(onClick = { showCreateForm = !showCreateForm }) {
+                Text(if (showCreateForm) "Hide payroll form" else "Create payroll run")
+            }
+            if (showCreateForm) {
+                Spacer(Modifier.height(8.dp))
+                val activeEmployees = state.employees.filter {
+                    it.factoryId == formFactoryId && it.status == "active"
+                }
+                BakeryFormCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("New payroll run for $monthLabel", style = MaterialTheme.typography.titleMedium)
+                        if (state.isOwner) {
+                            Spacer(Modifier.height(8.dp))
+                            PickerMenu(
+                                label = "Factory",
+                                options = state.factories.filter { it.isActive }
+                                    .map { it.id to "${it.code} - ${it.name}" },
+                                selectedId = formFactoryId,
+                                onSelect = { formFactoryId = it },
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "${activeEmployees.size} active employee(s) will receive a draft payroll line " +
+                                "based on their base salary.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        ErrorBanner(formError, onDismiss = { formError = null })
+                        Button(
+                            onClick = {
+                                if (formFactoryId == null) {
+                                    formError = "Choose the factory for this payroll run."
+                                } else if (activeEmployees.isEmpty()) {
+                                    formError = "Add active employees before creating a payroll run."
+                                } else if (
+                                    state.payrollRuns.any {
+                                        it.factoryId == formFactoryId &&
+                                            it.periodMonth.take(7) == monthLabel
+                                    }
+                                ) {
+                                    formError = "A payroll run already exists for this factory and month."
+                                } else {
+                                    state.createPayrollRun(
+                                        factoryId = formFactoryId!!,
+                                        periodMonth = state.payrollMonth,
+                                        employees = activeEmployees,
+                                    ) { error ->
+                                        formError = error
+                                        if (error == null) showCreateForm = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Create draft payroll run") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
 
         if (state.payrollRuns.isEmpty()) {
             EmptyState("No payroll runs for $monthLabel. Runs are created with status draft; nothing is marked paid automatically.")

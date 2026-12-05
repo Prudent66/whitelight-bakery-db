@@ -49,6 +49,14 @@ fun TransfersScreen(state: BakeryAppState) {
     val visibleTransfers = state.transfers.filter { transfer ->
         requestDateFilter.isBlank() || transfer.createdAt?.take(10) == requestDateFilter
     }
+    val sourceOptions = state.warehouses.filter { warehouse ->
+        state.isOwner && state.selectedFactoryId == null ||
+            warehouse.factoryId == state.selectedFactoryId
+    }
+    val sourceWarehouse = state.warehouses.firstOrNull { it.id == sourceWarehouseId }
+    val destinationOptions = state.warehouses.filter { warehouse ->
+        sourceWarehouse == null || warehouse.factoryId != sourceWarehouse.factoryId
+    }
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
@@ -86,17 +94,41 @@ fun TransfersScreen(state: BakeryAppState) {
                         Spacer(Modifier.height(8.dp))
                         SelectionMenu(
                             label = "Source warehouse",
-                            options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
+                            options = sourceOptions.map { it.id to "${it.code} (${it.name})" },
                             selectedId = sourceWarehouseId,
-                            onSelect = { sourceWarehouseId = it },
+                            onSelect = {
+                                sourceWarehouseId = it
+                                val destination = state.warehouses.firstOrNull { candidate -> candidate.id == destinationWarehouseId }
+                                if (destination != null && destination.factoryId == state.warehouses.firstOrNull { w -> w.id == it }?.factoryId) {
+                                    destinationWarehouseId = null
+                                }
+                            },
                         )
                         Spacer(Modifier.height(8.dp))
                         SelectionMenu(
                             label = "Destination warehouse",
-                            options = state.warehouses.map { it.id to "${it.code} (${it.name})" },
+                            options = destinationOptions.map { it.id to "${it.code} (${it.name})" },
                             selectedId = destinationWarehouseId,
                             onSelect = { destinationWarehouseId = it },
                         )
+                        if (state.warehouses.size < 2) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Only one warehouse is available in your scope. A transfer needs a " +
+                                    "source and a different destination factory warehouse; ask the owner " +
+                                    "to add one or check your warehouse access.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else if (sourceWarehouse != null && destinationOptions.isEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "No other factory warehouse is available as a destination. " +
+                                    "Choose a different source factory or ask the owner to add a warehouse.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         DecimalTextField(
                             value = quantityText,
@@ -116,10 +148,14 @@ fun TransfersScreen(state: BakeryAppState) {
                         Button(
                             onClick = {
                                 val quantity = quantityText.toDoubleOrNull()
+                                val sourceFactory = state.warehouses.firstOrNull { it.id == sourceWarehouseId }?.factoryId
+                                val destinationFactory = state.warehouses.firstOrNull { it.id == destinationWarehouseId }?.factoryId
                                 if (itemId == null || sourceWarehouseId == null || destinationWarehouseId == null ||
                                     quantity == null || quantity <= 0
                                 ) {
                                     formError = "Choose an item, both warehouses and a positive quantity."
+                                } else if (sourceFactory == destinationFactory) {
+                                    formError = "Choose a destination warehouse in a different factory."
                                 } else {
                                     state.createTransfer(
                                         itemId = itemId!!,

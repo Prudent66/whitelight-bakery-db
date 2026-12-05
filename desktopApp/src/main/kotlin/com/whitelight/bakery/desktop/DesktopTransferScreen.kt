@@ -47,6 +47,13 @@ fun DesktopTransferScreen(state: DesktopAppState) {
     val visibleTransfers = state.transfers.filter { transfer ->
         requestDateFilter.isBlank() || transfer.createdAt?.take(10) == requestDateFilter
     }
+    val sourceOptions = state.warehouses.filter { warehouse ->
+        state.selectedFactoryId == null || warehouse.factoryId == state.selectedFactoryId
+    }
+    val sourceWarehouse = state.warehouses.firstOrNull { it.id == sourceWarehouseId }
+    val destinationOptions = state.warehouses.filter { warehouse ->
+        sourceWarehouse == null || warehouse.factoryId != sourceWarehouse.factoryId
+    }
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
@@ -84,10 +91,41 @@ fun DesktopTransferScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     SelectionMenu("Item", state.items.map { it.id to "${it.code} - ${it.name}" }, itemId) { itemId = it }
                     Spacer(Modifier.height(8.dp))
-                    SelectionMenu("Source warehouse", state.warehouses.map { it.id to "${it.code} (${it.name})" }, sourceWarehouseId) { sourceWarehouseId = it }
+                    SelectionMenu(
+                        "Source warehouse",
+                        sourceOptions.map { it.id to "${it.code} (${it.name})" },
+                        sourceWarehouseId,
+                    ) { selectedId ->
+                        sourceWarehouseId = selectedId
+                        val destination = state.warehouses.firstOrNull { it.id == destinationWarehouseId }
+                        val selectedFactory = state.warehouses.firstOrNull { it.id == selectedId }?.factoryId
+                        if (destination != null && destination.factoryId == selectedFactory) {
+                            destinationWarehouseId = null
+                        }
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    SelectionMenu("Destination warehouse", state.warehouses.map { it.id to "${it.code} (${it.name})" }, destinationWarehouseId) { destinationWarehouseId = it }
+                    SelectionMenu(
+                        "Destination warehouse",
+                        destinationOptions.map { it.id to "${it.code} (${it.name})" },
+                        destinationWarehouseId,
+                    ) { destinationWarehouseId = it }
+                    if (state.warehouses.size < 2) {
+                        Text(
+                            "Only one warehouse is available in your scope. A transfer needs a source " +
+                                "and a different destination factory warehouse; ask the owner to add one " +
+                                "or check your warehouse access.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    } else if (sourceWarehouse != null && destinationOptions.isEmpty()) {
+                        Text(
+                            "No other factory warehouse is available as a destination. Choose a different " +
+                                "source factory or add another warehouse.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = quantityText,
@@ -108,10 +146,14 @@ fun DesktopTransferScreen(state: DesktopAppState) {
                     Button(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
+                            val sourceFactory = state.warehouses.firstOrNull { it.id == sourceWarehouseId }?.factoryId
+                            val destinationFactory = state.warehouses.firstOrNull { it.id == destinationWarehouseId }?.factoryId
                             if (itemId == null || sourceWarehouseId == null || destinationWarehouseId == null ||
                                 quantity == null || quantity <= 0
                             ) {
                                 formError = "Choose an item, both warehouses and a positive quantity."
+                            } else if (sourceFactory == destinationFactory) {
+                                formError = "Choose a destination warehouse in a different factory."
                             } else {
                                 state.createTransfer(
                                     itemId!!, quantity, sourceWarehouseId!!, destinationWarehouseId!!,

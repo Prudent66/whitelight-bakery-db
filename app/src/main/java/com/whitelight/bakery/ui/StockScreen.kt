@@ -48,6 +48,7 @@ fun StockScreen(state: BakeryAppState) {
                 allowClear = true,
             )
         }
+        item { StockMovementEntryCard(state) }
         item { SectionTitle("Item catalogue (${state.items.size})") }
         if (state.items.isEmpty()) {
             item { EmptyState("No items configured yet.") }

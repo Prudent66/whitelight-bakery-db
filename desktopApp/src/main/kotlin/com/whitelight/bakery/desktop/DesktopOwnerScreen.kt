@@ -88,6 +88,9 @@ private val DESKTOP_MODULES = listOf(
 fun DesktopOwnerScreen(state: DesktopAppState) {
     var tab by remember { mutableStateOf(0) }
     var collapsed by remember { mutableStateOf(false) }
+    var salesInitialTab by remember { mutableStateOf<String?>(null) }
+    var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
+    var productionInitialTab by remember { mutableStateOf<String?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compactWindow = maxWidth < 760.dp
@@ -108,7 +111,12 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
         Column(modifier = Modifier.fillMaxSize()) {
             DesktopOwnerTopBar(
                 selectedTitle = selectedTitle,
-                onHome = { tab = 0 },
+                onHome = {
+                    salesInitialTab = null
+                    purchasingInitialTab = null
+                    productionInitialTab = null
+                    tab = 0
+                },
             )
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 DesktopSidebar(
@@ -116,7 +124,12 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                     collapsed = isCollapsed,
                     expandedWidth = expandedSidebarWidth,
                     onToggle = { collapsed = !collapsed },
-                    onSelect = { tab = it },
+                    onSelect = {
+                        salesInitialTab = null
+                        purchasingInitialTab = null
+                        productionInitialTab = null
+                        tab = it
+                    },
                 )
                 Box(
                     modifier = Modifier
@@ -126,7 +139,18 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                         .padding(if (compactWindow) 16.dp else 24.dp),
                 ) {
                     when (tab) {
-                        0 -> OwnerDashboardScreen(state)
+                        0 -> OwnerDashboardScreen(
+                            state = state,
+                            onOpenModule = { module, subTab ->
+                                when (module) {
+                                    "Sales" -> salesInitialTab = subTab
+                                    "Purchasing" -> purchasingInitialTab = subTab
+                                    "Production" -> productionInitialTab = subTab
+                                }
+                                val index = DESKTOP_MODULES.indexOfFirst { it.title == module }
+                                if (index >= 0) tab = index
+                            },
+                        )
                         1 -> DesktopFactoriesScreen(state)
                         2 -> DesktopStaffScreen(state)
                         3 -> DesktopAttendanceScreen(state)
@@ -134,9 +158,9 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                         5 -> DesktopStockScreen(state)
                         6 -> DesktopLedgerScreen(state)
                         7 -> DesktopTransferScreen(state)
-                        8 -> DesktopPurchasingScreen(state)
-                        9 -> DesktopProductionScreen(state)
-                        10 -> DesktopSalesScreen(state)
+                        8 -> DesktopPurchasingScreen(state, initialTab = purchasingInitialTab)
+                        9 -> DesktopProductionScreen(state, initialTab = productionInitialTab)
+                        10 -> DesktopSalesScreen(state, initialTab = salesInitialTab)
                         11 -> DesktopReportsScreen(state)
                         12 -> DesktopUsersScreen(state)
                         13 -> DesktopComplianceScreen(state)

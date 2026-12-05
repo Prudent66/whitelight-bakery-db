@@ -444,6 +444,38 @@ class BakeryRepository(
         throw mapFailure(e)
     }
 
+    /**
+     * Create a draft run and one draft item per active employee. The database's
+     * unique (factory_id, period_month) constraint prevents duplicate runs, and
+     * payroll_status_guard ensures a run can never be created as paid.
+     */
+    suspend fun createPayrollRun(
+        factoryId: String,
+        periodMonth: String,
+        employees: List<Employee>,
+    ): PayrollRun = try {
+        val normalizedPeriod = if (periodMonth.length == 7) "$periodMonth-01" else periodMonth
+        val run = client.post("$baseUrl/rest/v1/payroll_runs") {
+            supabaseHeaders()
+            header("Prefer", "return=representation")
+            contentType(ContentType.Application.Json)
+            setBody(PayrollRunInsert(factoryId, normalizedPeriod))
+        }.decodeSuccess<List<PayrollRun>>().first()
+
+        employees.filter { it.status == "active" && it.factoryId == factoryId }.forEach { employee ->
+            client.post("$baseUrl/rest/v1/payroll_items") {
+                supabaseHeaders()
+                header("Prefer", "return=representation")
+                contentType(ContentType.Application.Json)
+                setBody(PayrollItemInsert(run.id, factoryId, employee.id, employee.baseSalary))
+            }.requireSuccessBody()
+        }
+        run
+    } catch (e: Exception) {
+        throw mapFailure(e)
+    }
+
+
     // -----------------------------------------------------------------------
     // Phase 3: items, stock balances, ledger, inter-factory transfers
     // -----------------------------------------------------------------------
@@ -629,6 +661,42 @@ class BakeryRepository(
             if (factoryId != null) add("factory_id" to "eq.$factoryId")
         }
         return restGet("customers", *filters.toTypedArray())
+    }
+
+    /** Direct customer entry is protected by the customers_write_scoped RLS policy. */
+    suspend fun createCustomer(
+        factoryId: String,
+        code: String,
+        name: String,
+        customerType: String,
+        isDistributor: Boolean,
+        creditLimit: Double = 0.0,
+        contactPerson: String? = null,
+        phone: String? = null,
+        email: String? = null,
+        address: String? = null,
+    ): Customer = try {
+        client.post("$baseUrl/rest/v1/customers") {
+            supabaseHeaders()
+            header("Prefer", "return=representation")
+            contentType(ContentType.Application.Json)
+            setBody(
+                CustomerInsert(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    customerType = customerType,
+                    isDistributor = isDistributor,
+                    creditLimit = creditLimit,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                ),
+            )
+        }.decodeSuccess<List<Customer>>().first()
+    } catch (e: Exception) {
+        throw mapFailure(e)
     }
 
     suspend fun listSalesOrders(factoryId: String?): List<SalesOrder> {
@@ -997,6 +1065,36 @@ class BakeryRepository(
         @SerialName("work_date") val workDate: String,
         val status: String,
         val notes: String? = null,
+    )
+
+    @Serializable
+    private data class CustomerInsert(
+        @SerialName("factory_id") val factoryId: String,
+        val code: String,
+        val name: String,
+        @SerialName("customer_type") val customerType: String,
+        @SerialName("is_distributor") val isDistributor: Boolean,
+        @SerialName("credit_limit") val creditLimit: Double,
+        @SerialName("contact_person") val contactPerson: String? = null,
+        val phone: String? = null,
+        val email: String? = null,
+        val address: String? = null,
+    )
+
+    @Serializable
+    private data class PayrollRunInsert(
+        @SerialName("factory_id") val factoryId: String,
+        @SerialName("period_month") val periodMonth: String,
+    )
+
+    @Serializable
+    private data class PayrollItemInsert(
+        @SerialName("payroll_run_id") val payrollRunId: String,
+        @SerialName("factory_id") val factoryId: String,
+        @SerialName("employee_id") val employeeId: String,
+        @SerialName("basic_pay") val basicPay: Double,
+        val allowances: Double = 0.0,
+        val deductions: Double = 0.0,
     )
 
     @Serializable

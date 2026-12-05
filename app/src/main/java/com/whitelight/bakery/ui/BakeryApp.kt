@@ -125,6 +125,9 @@ private fun BakeryShell(state: BakeryAppState) {
     }
     var selectedDestination by remember { mutableStateOf("Home") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var salesInitialTab by remember { mutableStateOf<String?>(null) }
+    var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
+    var productionInitialTab by remember { mutableStateOf<String?>(null) }
     val currentModule = destinations.firstOrNull { it == selectedDestination } ?: "Home"
 
     Scaffold(
@@ -186,6 +189,9 @@ private fun BakeryShell(state: BakeryAppState) {
                                         if (active) Highlight else Color.Transparent,
                                     ),
                                     onClick = {
+                                        salesInitialTab = null
+                                        purchasingInitialTab = null
+                                        productionInitialTab = null
                                         selectedDestination = title
                                         menuExpanded = false
                                     },
@@ -239,7 +245,12 @@ private fun BakeryShell(state: BakeryAppState) {
                     destinations.forEach { title ->
                         val active = title == currentModule
                         TextButton(
-                            onClick = { selectedDestination = title },
+                            onClick = {
+                                salesInitialTab = null
+                                purchasingInitialTab = null
+                                productionInitialTab = null
+                                selectedDestination = title
+                            },
                             colors = ButtonDefaults.textButtonColors(
                                 containerColor = if (active) Highlight else Color.Transparent,
                                 contentColor = if (active) BrandPrimary else MutedText,
@@ -358,13 +369,23 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Stock" -> StockScreen(state)
                 "Ledger" -> LedgerScreen(state)
                 "Transfers" -> TransfersScreen(state)
-                "Purchasing" -> PurchasingScreen(state)
-                "Production" -> ProductionScreen(state)
-                "Sales" -> SalesScreen(state)
+                "Purchasing" -> PurchasingScreen(state, initialTab = purchasingInitialTab)
+                "Production" -> ProductionScreen(state, initialTab = productionInitialTab)
+                "Sales" -> SalesScreen(state, initialTab = salesInitialTab)
                 "Reports" -> ReportsScreen(state)
                 "Users" -> UsersScreen(state)
                 "Compliance" -> ComplianceScreen(state)
-                else -> HomeScreen(state)
+                else -> HomeScreen(
+                    state = state,
+                    onOpenModule = { module, subTab ->
+                        when (module) {
+                            "Sales" -> salesInitialTab = subTab
+                            "Purchasing" -> purchasingInitialTab = subTab
+                            "Production" -> productionInitialTab = subTab
+                        }
+                        if (module in destinations) selectedDestination = module
+                    },
+                )
             }
         }
     }

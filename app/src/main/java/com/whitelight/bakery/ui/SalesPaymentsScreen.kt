@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ private val SALES_PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "p
 @Composable
 fun SalesPaymentsScreen(state: BakeryAppState) {
     var customerId by remember { mutableStateOf<String?>(null) }
+    var showQuickCustomer by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(SALES_PAYMENT_METHODS[0]) }
     var paymentDate by remember { mutableStateOf(todayIsoDate()) }
@@ -60,6 +62,22 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                         selectedId = customerId,
                         onSelect = { customerId = it },
                     )
+                    if (state.canCreateCustomers) {
+                        TextButton(onClick = { showQuickCustomer = !showQuickCustomer }) {
+                            Text(if (showQuickCustomer) "Hide new customer form" else "+ New customer")
+                        }
+                        if (showQuickCustomer) {
+                            CustomerEntryForm(
+                                state = state,
+                                onCreated = { createdId ->
+                                    customerId = createdId
+                                    showQuickCustomer = false
+                                },
+                                onCancel = { showQuickCustomer = false },
+                                embedded = true,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Amount", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
