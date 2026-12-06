@@ -571,6 +571,40 @@ class BakeryRepository(
         return restGet("suppliers", *filters.toTypedArray())
     }
 
+    /** Direct supplier entry is protected by the suppliers_write_scoped RLS policy. */
+    suspend fun createSupplier(
+        factoryId: String,
+        code: String,
+        name: String,
+        contactPerson: String? = null,
+        phone: String? = null,
+        email: String? = null,
+        address: String? = null,
+        paymentTermsDays: Int = 0,
+        isActive: Boolean = true,
+    ): Supplier = try {
+        client.post("$baseUrl/rest/v1/suppliers") {
+            supabaseHeaders()
+            header("Prefer", "return=representation")
+            contentType(ContentType.Application.Json)
+            setBody(
+                SupplierInsert(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                    paymentTermsDays = paymentTermsDays,
+                    isActive = isActive,
+                ),
+            )
+        }.decodeSuccess<List<Supplier>>().first()
+    } catch (e: Exception) {
+        throw mapFailure(e)
+    }
+
     suspend fun listPurchaseOrders(factoryId: String?): List<PurchaseOrder> {
         val filters = buildList {
             add("select" to "id,factory_id,supplier_id,po_number,order_date,expected_date,status,notes,created_at")
@@ -1079,6 +1113,19 @@ class BakeryRepository(
         val phone: String? = null,
         val email: String? = null,
         val address: String? = null,
+    )
+
+    @Serializable
+    private data class SupplierInsert(
+        @SerialName("factory_id") val factoryId: String,
+        val code: String,
+        val name: String,
+        @SerialName("contact_person") val contactPerson: String? = null,
+        val phone: String? = null,
+        val email: String? = null,
+        val address: String? = null,
+        @SerialName("payment_terms_days") val paymentTermsDays: Int = 0,
+        @SerialName("is_active") val isActive: Boolean = true,
     )
 
     @Serializable

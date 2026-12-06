@@ -11,6 +11,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,14 +24,17 @@ import com.whitelight.bakery.theme.Warning
 
 /** Item catalogue and per-warehouse balances with weighted-average cost. */
 @Composable
-fun StockScreen(state: BakeryAppState) {
+fun StockScreen(
+    state: BakeryAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var balanceDateFilter by remember { mutableStateOf("") }
     val visibleBalances = state.balances.filter { balance ->
         balanceDateFilter.isBlank() || balance.updatedAt?.take(10) == balanceDateFilter
     }
 
     fun itemName(itemId: String): String =
-        state.items.firstOrNull { it.id == itemId }?.name ?: itemId.take(8)
+        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} (${it.unit})" } ?: itemId.take(8)
 
     fun warehouseLabel(warehouseId: String): String =
         state.warehouses.firstOrNull { it.id == warehouseId }?.code ?: warehouseId.take(8)
@@ -49,6 +53,16 @@ fun StockScreen(state: BakeryAppState) {
             )
         }
         item { StockMovementEntryCard(state) }
+        if (onNavigate != null) {
+            item {
+                Text(
+                    text = "Need more stock? Record a production batch or post a receipt/opening movement above.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { onNavigate("Production", null) }) { Text("Open Production") }
+            }
+        }
         item { SectionTitle("Item catalogue (${state.items.size})") }
         if (state.items.isEmpty()) {
             item { EmptyState("No items configured yet.") }

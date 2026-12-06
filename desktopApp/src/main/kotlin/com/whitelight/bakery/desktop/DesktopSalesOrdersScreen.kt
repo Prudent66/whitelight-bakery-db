@@ -27,7 +27,10 @@ import com.whitelight.bakery.shared.SalesOrderItemInput
 
 /** Order creation validates stock; confirmation validates the credit limit. */
 @Composable
-fun DesktopSalesOrdersScreen(state: DesktopAppState) {
+fun DesktopSalesOrdersScreen(
+    state: DesktopAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var customerId by remember { mutableStateOf<String?>(null) }
     var showQuickCustomer by remember { mutableStateOf(false) }
     var itemId by remember { mutableStateOf<String?>(null) }
@@ -46,7 +49,7 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
         state.customers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Sales orders (${visibleOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
@@ -76,7 +79,18 @@ fun DesktopSalesOrdersScreen(state: DesktopAppState) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    DesktopPickerMenu("Item", state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, itemId) { itemId = it }
+                    DesktopPickerMenu("Item", state.items.filter { it.isActive && it.kind == "finished_product" }.map { it.id to "${it.code} - ${it.name} (${it.unit})" }, itemId) { itemId = it }
+                    Text(
+                        text = "Only finished goods with available stock can be sold. Need stock? Record a production batch or a stock entry first.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopPrimary,
+                    )
+                    if (onNavigate != null) {
+                        Row {
+                            TextButton(onClick = { onNavigate("Stock", null) }) { Text("Open Stock Entry") }
+                            TextButton(onClick = { onNavigate("Production", null) }) { Text("Open Production") }
+                        }
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())

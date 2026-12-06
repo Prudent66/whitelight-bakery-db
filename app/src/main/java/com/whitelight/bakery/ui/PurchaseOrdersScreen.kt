@@ -35,6 +35,7 @@ import com.whitelight.bakery.state.BakeryAppState
 @Composable
 fun PurchaseOrdersScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(false) }
+    var showQuickSupplier by remember { mutableStateOf(false) }
     var supplierId by remember { mutableStateOf<String?>(null) }
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
@@ -53,7 +54,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
         state.suppliers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select supplier"
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (state.canCreatePurchaseOrders) {
@@ -74,10 +75,26 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         selectedId = supplierId,
                         onSelect = { supplierId = it },
                     )
+                    if (state.canCreatePurchaseOrders) {
+                        TextButton(onClick = { showQuickSupplier = !showQuickSupplier }) {
+                            Text(if (showQuickSupplier) "Hide new supplier form" else "+ New supplier")
+                        }
+                        if (showQuickSupplier) {
+                            SupplierEntryForm(
+                                state = state,
+                                onCreated = { createdId ->
+                                    supplierId = createdId
+                                    showQuickSupplier = false
+                                },
+                                onCancel = { showQuickSupplier = false },
+                                embedded = true,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Item",
-                        options = state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
+                        options = state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                         selectedId = itemId,
                         onSelect = { itemId = it },
                     )

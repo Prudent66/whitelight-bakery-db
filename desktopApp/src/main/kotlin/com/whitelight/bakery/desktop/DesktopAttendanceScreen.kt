@@ -12,6 +12,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,10 @@ private val DESKTOP_ATTENDANCE_STATUSES = listOf("present", "late", "absent", "l
 
 /** Daily attendance capture for the selected factory scope. */
 @Composable
-fun DesktopAttendanceScreen(state: DesktopAppState) {
+fun DesktopAttendanceScreen(
+    state: DesktopAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var actionError by remember { mutableStateOf<String?>(null) }
 
     BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -50,6 +54,9 @@ fun DesktopAttendanceScreen(state: DesktopAppState) {
         if (state.employees.isEmpty()) {
             item {
                 DesktopEmptyState("No employees in this factory scope, so there is no attendance to record.")
+                if (onNavigate != null) {
+                    TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                }
             }
         } else {
             items(state.employees, key = { it.id }) { employee ->

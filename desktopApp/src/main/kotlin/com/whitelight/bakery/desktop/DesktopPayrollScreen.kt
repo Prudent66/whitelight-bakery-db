@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +22,10 @@ import androidx.compose.ui.unit.dp
 
 /** Monthly payroll runs for the selected factory scope. */
 @Composable
-fun DesktopPayrollScreen(state: DesktopAppState) {
+fun DesktopPayrollScreen(
+    state: DesktopAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var actionError by remember { mutableStateOf<String?>(null) }
     var showCreateForm by remember { mutableStateOf(false) }
     var formFactoryId by remember {
@@ -86,6 +90,16 @@ fun DesktopPayrollScreen(state: DesktopAppState) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopMuted,
                             )
+                            if (activeEmployees.isEmpty()) {
+                                Text(
+                                    "No active employees in this factory yet. Add staff (with a base salary) before creating payroll.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopMuted,
+                                )
+                                if (onNavigate != null) {
+                                    TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                                }
+                            }
                             Spacer(Modifier.height(8.dp))
                             DesktopErrorCard(formError, onDismiss = { formError = null })
                             Button(
@@ -126,6 +140,14 @@ fun DesktopPayrollScreen(state: DesktopAppState) {
                     "No payroll runs for $monthLabel. Runs are created with status draft; " +
                         "nothing is marked paid automatically.",
                 )
+                Row {
+                    if (state.canCreatePayrollRun) {
+                        TextButton(onClick = { showCreateForm = true }) { Text("Create payroll run") }
+                    }
+                    if (state.employees.none { it.status == "active" } && onNavigate != null) {
+                        TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                    }
+                }
             }
         } else {
             items(runs, key = { it.id }) { run ->

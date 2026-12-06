@@ -91,6 +91,15 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
     var salesInitialTab by remember { mutableStateOf<String?>(null) }
     var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
     var productionInitialTab by remember { mutableStateOf<String?>(null) }
+    val navigateToModule: (String, String?) -> Unit = { module, subTab ->
+        when (module) {
+            "Sales" -> salesInitialTab = subTab
+            "Purchasing" -> purchasingInitialTab = subTab
+            "Production" -> productionInitialTab = subTab
+        }
+        val index = DESKTOP_MODULES.indexOfFirst { it.title == module }
+        if (index >= 0) tab = index
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compactWindow = maxWidth < 760.dp
@@ -152,15 +161,15 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                             },
                         )
                         1 -> DesktopFactoriesScreen(state)
-                        2 -> DesktopStaffScreen(state)
-                        3 -> DesktopAttendanceScreen(state)
-                        4 -> DesktopPayrollScreen(state)
-                        5 -> DesktopStockScreen(state)
+                        2 -> DesktopStaffScreen(state, onNavigate = navigateToModule)
+                        3 -> DesktopAttendanceScreen(state, onNavigate = navigateToModule)
+                        4 -> DesktopPayrollScreen(state, onNavigate = navigateToModule)
+                        5 -> DesktopStockScreen(state, onNavigate = navigateToModule)
                         6 -> DesktopLedgerScreen(state)
-                        7 -> DesktopTransferScreen(state)
+                        7 -> DesktopTransferScreen(state, onNavigate = navigateToModule)
                         8 -> DesktopPurchasingScreen(state, initialTab = purchasingInitialTab)
                         9 -> DesktopProductionScreen(state, initialTab = productionInitialTab)
-                        10 -> DesktopSalesScreen(state, initialTab = salesInitialTab)
+                        10 -> DesktopSalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
                         11 -> DesktopReportsScreen(state)
                         12 -> DesktopUsersScreen(state)
                         13 -> DesktopComplianceScreen(state)

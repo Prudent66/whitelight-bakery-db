@@ -508,6 +508,37 @@ class BakeryAppState(private val scope: CoroutineScope) {
         }
     }
 
+    fun createSupplier(
+        factoryId: String,
+        code: String,
+        name: String,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+        paymentTermsDays: Int,
+        onComplete: (String?, String?) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                val supplier = repository.createSupplier(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                    paymentTermsDays = paymentTermsDays,
+                )
+                load()
+                onComplete(null, supplier.id)
+            } catch (e: BakeryException) {
+                onComplete(e.message, null)
+            }
+        }
+    }
+
     fun postStockMovement(
         factoryId: String,
         warehouseId: String,

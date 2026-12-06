@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +24,10 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
 
 @Composable
-fun PayrollScreen(state: BakeryAppState) {
+fun PayrollScreen(
+    state: BakeryAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var actionError by remember { mutableStateOf<String?>(null) }
     var showCreateForm by remember { mutableStateOf(false) }
     var formFactoryId by remember {
@@ -75,6 +79,16 @@ fun PayrollScreen(state: BakeryAppState) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (activeEmployees.isEmpty()) {
+                            Text(
+                                "No active employees in this factory yet. Add staff (with a base salary) before creating payroll.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (onNavigate != null) {
+                                TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         ErrorBanner(formError, onDismiss = { formError = null })
                         Button(
@@ -111,6 +125,14 @@ fun PayrollScreen(state: BakeryAppState) {
 
         if (state.payrollRuns.isEmpty()) {
             EmptyState("No payroll runs for $monthLabel. Runs are created with status draft; nothing is marked paid automatically.")
+            Column {
+                if (state.canCreatePayrollRun) {
+                    TextButton(onClick = { showCreateForm = true }) { Text("Create payroll run") }
+                }
+                if (state.employees.none { it.status == "active" } && onNavigate != null) {
+                    TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                }
+            }
         } else {
             BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.payrollRuns.distinctBy { it.id }, key = { it.id }) { run ->

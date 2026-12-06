@@ -87,7 +87,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                         Spacer(Modifier.height(8.dp))
                         DesktopPickerMenu(
                             "Output product",
-                            finishedGoods.map { it.id to "${it.code} - ${it.name}" },
+                            finishedGoods.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                             outputItemId,
                         ) { outputItemId = it }
                         Spacer(Modifier.height(8.dp))
@@ -101,7 +101,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                         Column(modifier = Modifier.weight(1f)) {
                             DesktopPickerMenu(
                                 "Ingredient ${index + 1}",
-                                rawMaterials.map { it.id to "${it.code} - ${it.name}" },
+                                rawMaterials.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                                 draft.itemId,
                             ) { drafts[index] = draft.copy(itemId = it) }
                         }

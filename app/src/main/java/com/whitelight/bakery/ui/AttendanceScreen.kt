@@ -14,6 +14,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,10 @@ import com.whitelight.bakery.theme.LightBlue
 private val STATUSES = listOf("present", "late", "absent", "leave")
 
 @Composable
-fun AttendanceScreen(state: BakeryAppState) {
+fun AttendanceScreen(
+    state: BakeryAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var actionError by remember { mutableStateOf<String?>(null) }
 
     fun selectDate(date: String) {
@@ -49,6 +53,9 @@ fun AttendanceScreen(state: BakeryAppState) {
 
         if (state.employees.isEmpty()) {
             EmptyState("No employees in this factory yet, so there is no attendance to record.")
+            if (onNavigate != null) {
+                TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+            }
         } else {
             BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.employees, key = { it.id }) { employee ->

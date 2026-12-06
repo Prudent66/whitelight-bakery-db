@@ -36,7 +36,10 @@ import com.whitelight.bakery.theme.White
 
 /** Site staff raise requests; only the owner can approve, dispatch and receive. */
 @Composable
-fun TransfersScreen(state: BakeryAppState) {
+fun TransfersScreen(
+    state: BakeryAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var showForm by remember { mutableStateOf(false) }
     var itemId by remember { mutableStateOf<String?>(null) }
     var sourceWarehouseId by remember { mutableStateOf<String?>(null) }
@@ -59,7 +62,7 @@ fun TransfersScreen(state: BakeryAppState) {
     }
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
 
     fun warehouseLabel(id: String?): String =
         state.warehouses.firstOrNull { it.id == id }?.let { "${it.code} (${it.name})" } ?: "Select warehouse"
@@ -87,7 +90,7 @@ fun TransfersScreen(state: BakeryAppState) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         SelectionMenu(
                             label = "Item",
-                            options = state.items.map { it.id to "${it.code} - ${it.name}" },
+                            options = state.items.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                             selectedId = itemId,
                             onSelect = { itemId = it },
                         )
@@ -128,6 +131,11 @@ fun TransfersScreen(state: BakeryAppState) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        if (onNavigate != null) {
+                            TextButton(onClick = { onNavigate("Stock", null) }) {
+                                Text("Open Stock Entry")
+                            }
                         }
                         Spacer(Modifier.height(8.dp))
                         DecimalTextField(

@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun DesktopProductionWasteScreen(state: DesktopAppState) {
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
 
     fun batchLabel(id: String): String =
         state.productionBatches.firstOrNull { it.id == id }?.batchNumber ?: id.take(8)

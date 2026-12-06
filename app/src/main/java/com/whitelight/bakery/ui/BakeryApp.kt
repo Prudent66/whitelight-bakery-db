@@ -129,6 +129,14 @@ private fun BakeryShell(state: BakeryAppState) {
     var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
     var productionInitialTab by remember { mutableStateOf<String?>(null) }
     val currentModule = destinations.firstOrNull { it == selectedDestination } ?: "Home"
+    val navigateToModule: (String, String?) -> Unit = { module, subTab ->
+        when (module) {
+            "Sales" -> salesInitialTab = subTab
+            "Purchasing" -> purchasingInitialTab = subTab
+            "Production" -> productionInitialTab = subTab
+        }
+        if (module in destinations) selectedDestination = module
+    }
 
     Scaffold(
         topBar = {
@@ -363,15 +371,15 @@ private fun BakeryShell(state: BakeryAppState) {
                     state = state,
                     onSignOut = { state.signOut {} },
                 )
-                "Staff" -> StaffListScreen(state)
-                "Attendance" -> AttendanceScreen(state)
-                "Payroll" -> PayrollScreen(state)
-                "Stock" -> StockScreen(state)
+                "Staff" -> StaffListScreen(state, onNavigate = navigateToModule)
+                "Attendance" -> AttendanceScreen(state, onNavigate = navigateToModule)
+                "Payroll" -> PayrollScreen(state, onNavigate = navigateToModule)
+                "Stock" -> StockScreen(state, onNavigate = navigateToModule)
                 "Ledger" -> LedgerScreen(state)
-                "Transfers" -> TransfersScreen(state)
+                "Transfers" -> TransfersScreen(state, onNavigate = navigateToModule)
                 "Purchasing" -> PurchasingScreen(state, initialTab = purchasingInitialTab)
                 "Production" -> ProductionScreen(state, initialTab = productionInitialTab)
-                "Sales" -> SalesScreen(state, initialTab = salesInitialTab)
+                "Sales" -> SalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
                 "Reports" -> ReportsScreen(state)
                 "Users" -> UsersScreen(state)
                 "Compliance" -> ComplianceScreen(state)

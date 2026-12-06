@@ -11,7 +11,11 @@ import androidx.compose.ui.Modifier
 
 /** Owner-only sales tab host. */
 @Composable
-fun DesktopSalesScreen(state: DesktopAppState, initialTab: String? = null) {
+fun DesktopSalesScreen(
+    state: DesktopAppState,
+    initialTab: String? = null,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     val tabs = listOf("Customers", "Orders", "Payments", "Deliveries", "Top Distributors")
     var tab by remember(initialTab) {
         mutableStateOf(tabs.indexOf(initialTab ?: "Customers").takeIf { it >= 0 } ?: 0)
@@ -21,7 +25,7 @@ fun DesktopSalesScreen(state: DesktopAppState, initialTab: String? = null) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
         when (tabs.getOrNull(tab)) {
             "Customers" -> DesktopCustomersScreen(state)
-            "Orders" -> DesktopSalesOrdersScreen(state)
+            "Orders" -> DesktopSalesOrdersScreen(state, onNavigate = onNavigate)
             "Payments" -> DesktopSalesPaymentsScreen(state)
             "Deliveries" -> DesktopDeliveriesScreen(state)
             "Top Distributors" -> DesktopTopDistributorsScreen(state)

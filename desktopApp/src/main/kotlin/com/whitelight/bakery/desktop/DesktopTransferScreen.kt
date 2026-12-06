@@ -35,7 +35,10 @@ import androidx.compose.ui.window.PopupProperties
 
 /** Owner view of inter-factory transfers with the approve/dispatch/receive workflow. */
 @Composable
-fun DesktopTransferScreen(state: DesktopAppState) {
+fun DesktopTransferScreen(
+    state: DesktopAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var itemId by remember { mutableStateOf<String?>(null) }
     var sourceWarehouseId by remember { mutableStateOf<String?>(null) }
     var destinationWarehouseId by remember { mutableStateOf<String?>(null) }
@@ -56,7 +59,7 @@ fun DesktopTransferScreen(state: DesktopAppState) {
     }
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
 
     fun warehouseLabel(id: String?): String =
         state.warehouses.firstOrNull { it.id == id }?.let { "${it.code} (${it.name})" } ?: "Select warehouse"
@@ -89,7 +92,7 @@ fun DesktopTransferScreen(state: DesktopAppState) {
         ) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    SelectionMenu("Item", state.items.map { it.id to "${it.code} - ${it.name}" }, itemId) { itemId = it }
+                    SelectionMenu("Item", state.items.map { it.id to "${it.code} - ${it.name} (${it.unit})" }, itemId) { itemId = it }
                     Spacer(Modifier.height(8.dp))
                     SelectionMenu(
                         "Source warehouse",
@@ -125,6 +128,9 @@ fun DesktopTransferScreen(state: DesktopAppState) {
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,
                         )
+                    }
+                    if (onNavigate != null) {
+                        TextButton(onClick = { onNavigate("Stock", null) }) { Text("Open Stock Entry") }
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(

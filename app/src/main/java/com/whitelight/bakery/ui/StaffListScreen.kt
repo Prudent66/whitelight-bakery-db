@@ -13,6 +13,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,13 +24,19 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
 
 @Composable
-fun StaffListScreen(state: BakeryAppState) {
+fun StaffListScreen(
+    state: BakeryAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var query by remember { mutableStateOf("") }
     val employees = state.employees.filter {
         it.fullName.contains(query, ignoreCase = true) ||
             it.employeeCode.contains(query, ignoreCase = true) ||
             it.roleTitle.contains(query, ignoreCase = true)
     }
+
+    fun factoryLabel(id: String): String =
+        state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         OutlinedTextField(
@@ -42,6 +49,9 @@ fun StaffListScreen(state: BakeryAppState) {
         Spacer(Modifier.height(8.dp))
         if (employees.isEmpty()) {
             EmptyState("No employees yet. Add and approve staff from the in-app Users module.")
+            if (onNavigate != null && state.isOwner) {
+                TextButton(onClick = { onNavigate("Users", null) }) { Text("Open Users") }
+            }
         } else {
             BakeryLazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 items(employees, key = { it.id }) { employee ->
@@ -63,6 +73,11 @@ fun StaffListScreen(state: BakeryAppState) {
                                 )
                             }
                             Text(text = employee.roleTitle, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Factory: ${factoryLabel(employee.factoryId)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Text(
                                 text = "Status: ${employee.status}" +
                                     (employee.phone?.let { "  |  $it" } ?: ""),

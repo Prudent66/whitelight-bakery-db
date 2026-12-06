@@ -28,7 +28,10 @@ import com.whitelight.bakery.state.BakeryAppState
 
 /** Order creation validates stock; confirmation validates the credit limit. */
 @Composable
-fun SalesOrdersScreen(state: BakeryAppState) {
+fun SalesOrdersScreen(
+    state: BakeryAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var showForm by remember { mutableStateOf(false) }
     var showQuickCustomer by remember { mutableStateOf(false) }
     var customerId by remember { mutableStateOf<String?>(null) }
@@ -48,7 +51,7 @@ fun SalesOrdersScreen(state: BakeryAppState) {
         state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (state.canCreateSalesOrders) {
@@ -88,10 +91,21 @@ fun SalesOrdersScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Item",
-                        options = state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
+                        options = state.items.filter { it.isActive && it.kind == "finished_product" }.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                         selectedId = itemId,
                         onSelect = { itemId = it },
                     )
+                    Text(
+                        text = "Only finished goods with available stock can be sold. Need stock? Record a production batch or a stock entry first.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (onNavigate != null) {
+                        Row {
+                            TextButton(onClick = { onNavigate("Stock", null) }) { Text("Open Stock Entry") }
+                            TextButton(onClick = { onNavigate("Production", null) }) { Text("Open Production") }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = quantityText, onValueChange = { quantityText = it }, label = "Quantity", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))

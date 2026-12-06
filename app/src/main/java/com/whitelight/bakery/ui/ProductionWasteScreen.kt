@@ -20,7 +20,7 @@ import com.whitelight.bakery.state.BakeryAppState
 @Composable
 fun ProductionWasteScreen(state: BakeryAppState) {
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
 
     fun batchLabel(id: String): String =
         state.productionBatches.firstOrNull { it.id == id }?.batchNumber ?: id.take(8)

@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,14 +24,17 @@ import androidx.compose.ui.unit.dp
 
 /** Item catalogue and per-warehouse weighted-average balances for the owner. */
 @Composable
-fun DesktopStockScreen(state: DesktopAppState) {
+fun DesktopStockScreen(
+    state: DesktopAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var balanceDateFilter by remember { mutableStateOf("") }
     val visibleBalances = state.balances.filter { balance ->
         balanceDateFilter.isBlank() || balance.updatedAt?.take(10) == balanceDateFilter
     }
 
     fun itemName(id: String): String =
-        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.name} (${it.unit})" } ?: id.take(8)
 
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -41,6 +45,14 @@ fun DesktopStockScreen(state: DesktopAppState) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             DesktopStockMovementEntryCard(state)
+            if (onNavigate != null) {
+                Text(
+                    text = "Need more stock? Record a production batch or post a receipt/opening movement above.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopPrimary,
+                )
+                TextButton(onClick = { onNavigate("Production", null) }) { Text("Open Production") }
+            }
             Spacer(Modifier.height(12.dp))
             Text("Items (${state.items.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
             Spacer(Modifier.height(8.dp))

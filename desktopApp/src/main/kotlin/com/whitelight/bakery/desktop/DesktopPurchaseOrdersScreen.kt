@@ -32,6 +32,7 @@ import com.whitelight.bakery.shared.PoItemInput
 @Composable
 fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     var supplierId by remember { mutableStateOf<String?>(null) }
+    var showQuickSupplier by remember { mutableStateOf(false) }
     var itemId by remember { mutableStateOf<String?>(null) }
     var quantityText by remember { mutableStateOf("") }
     var costText by remember { mutableStateOf("") }
@@ -49,7 +50,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Purchase orders (${visibleOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
@@ -62,8 +63,22 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu("Supplier", state.suppliers.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, supplierId) { supplierId = it }
+                    TextButton(onClick = { showQuickSupplier = !showQuickSupplier }) {
+                        Text(if (showQuickSupplier) "Hide new supplier form" else "+ New supplier")
+                    }
+                    if (showQuickSupplier) {
+                        DesktopSupplierEntryForm(
+                            state = state,
+                            onCreated = { createdId ->
+                                supplierId = createdId
+                                showQuickSupplier = false
+                            },
+                            onCancel = { showQuickSupplier = false },
+                            embedded = true,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
-                    DesktopPickerMenu("Item", state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" }, itemId) { itemId = it }
+                    DesktopPickerMenu("Item", state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name} (${it.unit})" }, itemId) { itemId = it }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())

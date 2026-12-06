@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,13 +23,19 @@ import androidx.compose.ui.unit.dp
 
 /** Read-only staff directory for the owner dashboard. */
 @Composable
-fun DesktopStaffScreen(state: DesktopAppState) {
+fun DesktopStaffScreen(
+    state: DesktopAppState,
+    onNavigate: ((String, String?) -> Unit)? = null,
+) {
     var query by remember { mutableStateOf("") }
     val employees = state.employees.filter {
         it.fullName.contains(query, ignoreCase = true) ||
             it.employeeCode.contains(query, ignoreCase = true) ||
             it.roleTitle.contains(query, ignoreCase = true)
     }
+
+    fun factoryLabel(id: String): String =
+        state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -51,6 +58,9 @@ fun DesktopStaffScreen(state: DesktopAppState) {
         if (employees.isEmpty()) {
             item {
                 DesktopEmptyState("No employees in this factory scope yet.")
+                if (onNavigate != null) {
+                    TextButton(onClick = { onNavigate("Users", null) }) { Text("Open Users") }
+                }
             }
         } else {
             items(employees, key = { it.id }) { employee ->
@@ -73,6 +83,11 @@ fun DesktopStaffScreen(state: DesktopAppState) {
                             )
                         }
                         Text(employee.roleTitle, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+                        Text(
+                            "Factory: ${factoryLabel(employee.factoryId)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
                         Text(
                             "Status: ${employee.status}" + (employee.phone?.let { "  |  $it" } ?: ""),
                             style = MaterialTheme.typography.bodySmall,

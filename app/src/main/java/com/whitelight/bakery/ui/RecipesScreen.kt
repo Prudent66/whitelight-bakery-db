@@ -134,7 +134,7 @@ fun RecipesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Output product",
-                        options = finishedGoods.map { it.id to "${it.code} - ${it.name}" },
+                        options = finishedGoods.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                         selectedId = outputItemId,
                         onSelect = { outputItemId = it },
                     )
@@ -151,7 +151,7 @@ fun RecipesScreen(state: BakeryAppState) {
                         Spacer(Modifier.height(6.dp))
                         PickerMenu(
                             label = "Ingredient ${index + 1}",
-                            options = rawMaterials.map { it.id to "${it.code} - ${it.name}" },
+                            options = rawMaterials.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
                             selectedId = draft.itemId,
                             onSelect = { drafts[index] = draft.copy(itemId = it) },
                         )
