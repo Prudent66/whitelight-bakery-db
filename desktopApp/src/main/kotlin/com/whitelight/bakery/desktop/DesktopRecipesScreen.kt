@@ -37,8 +37,6 @@ private data class DesktopIngredientDraft(
 @Composable
 fun DesktopRecipesScreen(state: DesktopAppState) {
     var formFactoryId by remember { mutableStateOf<String?>(null) }
-    var code by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var outputItemId by remember { mutableStateOf<String?>(null) }
     var outputQuantity by remember { mutableStateOf("") }
@@ -77,10 +75,6 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                             state.factories.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
                             formFactoryId,
                         ) { formFactoryId = it }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -132,18 +126,19 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                         if (draft.itemId == null || qty == null || qty <= 0) null
                         else RecipeIngredientInput(draft.itemId!!, qty, draft.isOptional)
                     }
-                    if (targetFactoryId == null || code.isBlank() || name.isBlank() ||
+                    if (targetFactoryId == null ||
                         outputItemId == null || quantity == null || quantity <= 0 || lines.isEmpty()
                     ) {
                         formError = "Choose a factory, output product and at least one valid ingredient."
                     } else {
+                        val outputItem = state.items.firstOrNull { it.id == outputItemId }
                         state.createRecipe(
-                            targetFactoryId, code.trim(), name.trim(),
+                            targetFactoryId, desktopRecipeCode(outputItem?.code), desktopRecipeName(outputItem?.name),
                             description.takeIf { it.isNotBlank() }, outputItemId!!, quantity, lines,
                         ) { error ->
                             formError = error
                             if (error == null) {
-                                code = ""; name = ""; description = ""; outputQuantity = ""
+                                description = ""; outputQuantity = ""
                                 drafts.clear(); drafts.add(DesktopIngredientDraft())
                             }
                         }
@@ -192,3 +187,13 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
         }
     }
 }
+
+private fun desktopRecipeCode(outputCode: String?): String {
+    val stamp = java.text.SimpleDateFormat("yyyyMMddHHmmssSSS", java.util.Locale.US)
+        .format(java.util.Date())
+    val base = outputCode?.trim()?.takeIf { it.isNotBlank() } ?: "GEN"
+    return "RCP-$base-$stamp"
+}
+
+private fun desktopRecipeName(outputName: String?): String =
+    (outputName?.trim()?.takeIf { it.isNotBlank() } ?: "Recipe") + " recipe"

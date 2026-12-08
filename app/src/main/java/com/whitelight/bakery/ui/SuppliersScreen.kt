@@ -120,7 +120,6 @@ fun SupplierEntryForm(
     var factoryId by remember {
         mutableStateOf(state.selectedFactoryId ?: visibleFactories.singleOrNull()?.id)
     }
-    var code by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var contactPerson by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -140,14 +139,6 @@ fun SupplierEntryForm(
                 onSelect = { factoryId = it },
             )
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it },
-            label = { Text("Supplier code (optional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = name,
@@ -203,7 +194,7 @@ fun SupplierEntryForm(
                 if (factoryId == null || name.isBlank() || terms == null || terms < 0) {
                     formError = "Choose a factory, enter a supplier name, and a non-negative payment term."
                 } else {
-                    val resolvedCode = code.trim().ifBlank { generatedSupplierCode() }
+                    val resolvedCode = generatedSupplierCode()
                     state.createSupplier(
                         factoryId = factoryId!!,
                         code = resolvedCode,

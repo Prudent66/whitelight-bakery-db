@@ -228,6 +228,34 @@ class DesktopAppState(private val scope: CoroutineScope) {
         }
     }
 
+    /** Re-check approval/removal flags without signing out (Access Removed screen). */
+    fun refreshAccess(onComplete: (String?) -> Unit) {
+        scope.launch {
+            isLoading = true
+            try {
+                repository.refreshSessionProfile()
+                role = repository.session.role
+                isApproved = repository.session.isApproved
+                isRemoved = repository.session.isRemoved
+                this@DesktopAppState.email = repository.session.email
+                displayName = repository.session.fullName
+                if (isApproved && !isRemoved) {
+                    selectedFactoryId = if (isOwner) null else repository.session.factoryId
+                    if (isOwner) load()
+                    onComplete(null)
+                } else if (isRemoved) {
+                    onComplete("Your access is still removed. Ask the owner to restore / re-approve your account.")
+                } else {
+                    onComplete("Your account is still waiting for owner approval.")
+                }
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
     suspend fun load() = loadMutex.withLock {
         // Unapproved accounts never load operational data.
         if (!repository.isSignedIn() || !isApproved || isRemoved) {
@@ -822,6 +850,15 @@ class DesktopAppState(private val scope: CoroutineScope) {
         onComplete: (String?) -> Unit,
     ) = userAdminAction(onComplete) {
         repository.setUserAccountActive(userId, isActive)
+    }
+
+    /** Owner-only password reset via the set_user_password RPC (bcrypt in auth.users). */
+    fun setUserPassword(
+        userId: String,
+        password: String,
+        onComplete: (String?) -> Unit,
+    ) = userAdminAction(onComplete) {
+        repository.setUserPassword(userId, password)
     }
 
     private fun userAdminAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {

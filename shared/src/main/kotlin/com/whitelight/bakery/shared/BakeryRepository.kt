@@ -96,6 +96,13 @@ private fun sanitizeUserMessage(raw: String?): String? {
             "No internet connection. Check your connection and try again."
         lower.contains("email not confirmed") || lower.contains("email_not_confirmed") ->
             "This account is waiting for owner approval. Ask the owner to approve it in Users."
+        lower.contains("user already registered") ||
+            (lower.contains("already") && lower.contains("email")) ||
+            (lower.contains("already registered") && lower.contains("email")) ||
+            lower.contains("email address already") ||
+            lower.contains("already been registered") ->
+            "This email already has an account. Ask the owner to restore / re-approve it from Users " +
+                "instead of registering again."
         else -> value
     }
 }
@@ -307,12 +314,16 @@ class BakeryRepository(
             val profile = profiles.firstOrNull()
                 ?: throw BakeryException("No staff profile exists for this account.")
 
+            session.userId = userId
             session.role = profile.role
             session.factoryId = profile.factoryId
             session.email = token.user?.email ?: email.trim()
             session.fullName = profile.fullName
             session.isApproved = profile.isApproved
             session.isRemoved = profile.isRemoved
+            session.allFactories = profile.role != BakeryRole.OWNER &&
+            profile.factoryId == null &&
+            (profile.isApproved || profile.isRemoved)
         } catch (e: BakeryException) {
             session.clear()
             throw e
@@ -320,6 +331,36 @@ class BakeryRepository(
             session.clear()
             throw mapFailure(e)
         }
+    }
+
+    /**
+     * Re-read the signed-in user's profile without a full sign-out. Used by the
+     * "Access Removed" screen so a user who has just been restored can get back
+     * in without re-entering credentials.
+     */
+    suspend fun refreshSessionProfile() {
+        val userId = session.userId
+            ?: throw BakeryException("Your session has expired. Please sign in again.")
+        val profiles: List<StaffProfile> = try {
+            restGet(
+                "profiles",
+                "select" to "id,full_name,role,factory_id,is_approved,is_active,is_removed",
+                "id" to "eq.$userId",
+            )
+        } catch (e: Exception) {
+            throw mapFailure(e)
+        }
+        val profile = profiles.firstOrNull()
+            ?: throw BakeryException("No staff profile exists for this account.")
+
+        session.role = profile.role
+        session.factoryId = profile.factoryId
+        session.fullName = profile.fullName
+        session.isApproved = profile.isApproved
+        session.isRemoved = profile.isRemoved
+        session.allFactories = profile.role != BakeryRole.OWNER &&
+            profile.factoryId == null &&
+            (profile.isApproved || profile.isRemoved)
     }
 
     /**
@@ -860,6 +901,10 @@ class BakeryRepository(
     suspend fun setUserAccountActive(userId: String, isActive: Boolean) =
         rpc("set_user_account_active", SetUserActiveRequest(userId, isActive))
 
+    /** Owner-only: writes a fresh bcrypt hash to auth.users (no service-role key). */
+    suspend fun setUserPassword(userId: String, password: String) =
+        rpc("set_user_password", SetUserPasswordRequest(userId, password))
+
     // -----------------------------------------------------------------------
     // Phase 9: compliance penalties and module restrictions
     // -----------------------------------------------------------------------
@@ -1335,6 +1380,12 @@ class BakeryRepository(
     private data class SetUserActiveRequest(
         @SerialName("p_user_id") val userId: String,
         @SerialName("p_is_active") val isActive: Boolean,
+    )
+
+    @Serializable
+    private data class SetUserPasswordRequest(
+        @SerialName("p_user_id") val userId: String,
+        @SerialName("p_password") val password: String,
     )
 
     @Serializable

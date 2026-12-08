@@ -102,7 +102,6 @@ fun DesktopCustomerEntryForm(
     var factoryId by remember {
         mutableStateOf(state.selectedFactoryId ?: factories.singleOrNull()?.id)
     }
-    var code by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var customerType by remember { mutableStateOf(DESKTOP_CUSTOMER_TYPES.first()) }
     var isDistributor by remember { mutableStateOf(false) }
@@ -126,14 +125,6 @@ fun DesktopCustomerEntryForm(
                     ) { factoryId = it }
                     Spacer(Modifier.height(8.dp))
                 }
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text("Customer code (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -200,7 +191,7 @@ fun DesktopCustomerEntryForm(
                         if (factoryId == null || name.isBlank() || limit == null || limit < 0) {
                             formError = "Choose a factory and enter a customer name plus a non-negative credit limit."
                         } else {
-                            val resolvedCode = code.trim().ifBlank { desktopCustomerCode() }
+                            val resolvedCode = desktopCustomerCode()
                             state.createCustomer(
                                 factoryId = factoryId!!,
                                 code = resolvedCode,

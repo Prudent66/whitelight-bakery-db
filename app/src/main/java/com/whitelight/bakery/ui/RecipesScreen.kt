@@ -45,8 +45,6 @@ private data class IngredientDraft(
 fun RecipesScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(false) }
     var formFactoryId by remember { mutableStateOf<String?>(null) }
-    var code by rememberSaveable { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var outputItemId by remember { mutableStateOf<String?>(null) }
     var outputQuantity by rememberSaveable { mutableStateOf("") }
@@ -97,30 +95,6 @@ fun RecipesScreen(state: BakeryAppState) {
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it },
-                        label = { Text("Code") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Name") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
@@ -183,15 +157,16 @@ fun RecipesScreen(state: BakeryAppState) {
                                 if (draft.itemId == null || qty == null || qty <= 0) null
                                 else RecipeIngredientInput(draft.itemId!!, qty, draft.isOptional)
                             }
-                            if (targetFactoryId == null || code.isBlank() || name.isBlank() ||
+                            if (targetFactoryId == null ||
                                 outputItemId == null || quantity == null || quantity <= 0 || lines.isEmpty()
                             ) {
                                 formError = "Choose a factory, output product and at least one valid ingredient."
                             } else {
+                                val outputItem = state.items.firstOrNull { it.id == outputItemId }
                                 state.createRecipe(
                                     factoryId = targetFactoryId,
-                                    code = code.trim(),
-                                    name = name.trim(),
+                                    code = generatedRecipeCode(outputItem?.code),
+                                    name = recipeName(outputItem?.name),
                                     description = description.takeIf { it.isNotBlank() },
                                     outputItemId = outputItemId!!,
                                     outputQuantity = quantity,
@@ -200,8 +175,6 @@ fun RecipesScreen(state: BakeryAppState) {
                                     formError = error
                                     if (error == null) {
                                         showForm = false
-                                        code = ""
-                                        name = ""
                                         description = ""
                                         outputQuantity = ""
                                         drafts.clear()
@@ -261,3 +234,13 @@ fun RecipesScreen(state: BakeryAppState) {
         }
     }
 }
+
+private fun generatedRecipeCode(outputCode: String?): String {
+    val stamp = java.text.SimpleDateFormat("yyyyMMddHHmmssSSS", java.util.Locale.US)
+        .format(java.util.Date())
+    val base = outputCode?.trim()?.takeIf { it.isNotBlank() } ?: "GEN"
+    return "RCP-$base-$stamp"
+}
+
+private fun recipeName(outputName: String?): String =
+    (outputName?.trim()?.takeIf { it.isNotBlank() } ?: "Recipe") + " recipe"

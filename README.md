@@ -46,11 +46,11 @@ from `BuildConfig` at build time; on Desktop they are read at runtime from
 `whitelight.supabaseAnonKey`). The desktop dashboard accepts only a signed-in
 `owner`; any other role is blocked with a message pointing to the Android app.
 
-Apply all ten migrations with the Supabase CLI or SQL editor:
+Apply all fourteen migrations with the Supabase CLI or SQL editor:
 
 ```sh
 supabase link --project-ref <your-project-ref>
-supabase db push   # 001 + ... + 009 + 010_phase10_registration_approval_hardening.sql
+supabase db push   # 001 ... 013 + 014_phase14_user_recovery_and_access.sql
 ```
 
 After the first owner signs in, promote that account (see the bootstrap comment at
@@ -84,6 +84,7 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/008_phase8_owner_account_approval.sql` | Unapproved-by-default profiles, owner-only approval/role RPC, dynamic factory validation, profile listing, audit entries |
 | `supabase/migrations/009_phase9_compliance_penalties_restrictions.sql` | SLA/deduction rules, penalty evaluation/waiver/payroll application, module restrictions with RLS enforcement, complete app removal |
 | `supabase/migrations/010_phase10_registration_approval_hardening.sql` | Auto-confirms registration emails while keeping profiles pending, backfills existing accounts, and recreates the approval, delivery-dispatch and recipe RPCs with `btrim(text)` instead of the invalid `pg_catalog.trim(text)` |
+| `supabase/migrations/014_phase14_user_recovery_and_access.sql` | One-tap restore clears `is_removed` and the `'all'` module block; `manageable_profiles()` exposes removed users; approved role/factory reassignment including all factories; owner-only `set_user_password()` bcrypt RPC; auto-generated recipe code/name |
 
 ## Roles and platform access
 
@@ -178,10 +179,26 @@ accounts, assigns one of the six roles, and selects any factory from
   approval, so unapproved users cannot read factory data under RLS. Existing
   active accounts are backfilled as approved by the migration.
 - `approve_user_account()` is owner-only, validates the role against the six
-  allowed values, requires an active factory from `public.factories` for every
-  non-owner role, forces `factory_id = null` for owners, and writes an audit
-  entry. `manageable_profiles()` is also owner-only; both are `SECURITY DEFINER`
-  with a pinned search path and are revoked from `anon`.
+  allowed values, requires an active factory from `public.factories` for a
+  non-owner role **or accepts no factory to mean all factories**, forces
+  `factory_id = null` for owners, and writes an audit entry. It also clears
+  `is_removed` and the synthetic `'all'` module block, so re-approving a removed
+  account restores access. `manageable_profiles()` is also owner-only; both are
+  `SECURITY DEFINER` with a pinned search path and are revoked from `anon`.
+- The Users tab (Android and Desktop) has All / Pending / Approved / Removed
+  filters. Removed staff stay visible and get a one-tap "Restore / re-approve"
+  action that reuses their stored role/factory; approved staff can have their
+  role and factory changed in place, including an explicit All factories option.
+- A non-owner with `factory_id = null` is treated as all-factories staff by
+  `can_access_factory()` and every role helper, so both RLS reads and RPC writes
+  work across every factory.
+- Password resets use the owner-only `public.set_user_password(uuid, text)` RPC.
+  It writes a bcrypt hash directly to `auth.users.encrypted_password` and needs
+  the `pgcrypto` extension (created by migration 014); no service-role key,
+  Admin API key or Edge Function is required.
+- Customer, supplier and recipe forms no longer ask for a code: the clients and
+  `create_recipe()` generate one. Recipe names are generated from the output
+  product, so the manual Name field is gone.
 - Android and Desktop show a dedicated "Awaiting Owner Approval" screen and skip
   all operational loading until approval; factory lists for role assignment are
   read dynamically from `factories`.

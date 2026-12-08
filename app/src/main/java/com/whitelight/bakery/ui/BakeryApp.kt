@@ -311,7 +311,7 @@ private fun BakeryShell(state: BakeryAppState) {
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    if (state.isOwner) {
+                    if (state.canSelectAllFactories) {
                         FactorySwitcher(
                             factories = state.factories,
                             selectedId = state.selectedFactoryId,

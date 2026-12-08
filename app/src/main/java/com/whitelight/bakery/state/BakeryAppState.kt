@@ -73,6 +73,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
         private set
     var isRemoved by mutableStateOf(false)
         private set
+    var allFactories by mutableStateOf(false)
+        private set
     var role by mutableStateOf<BakeryRole?>(null)
         private set
     var email by mutableStateOf<String?>(null)
@@ -126,6 +128,9 @@ class BakeryAppState(private val scope: CoroutineScope) {
     val canManageProduction: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
+
+    /** Owners and approved all-factories staff may choose the factory scope. */
+    val canSelectAllFactories: Boolean get() = isOwner || allFactories
 
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
         private set
@@ -233,12 +238,45 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 role = repository.session.role
                 isApproved = repository.session.isApproved
                 isRemoved = repository.session.isRemoved
+                allFactories = repository.session.allFactories
                 this@BakeryAppState.email = repository.session.email
                 displayName = repository.session.fullName
                 selectedFactoryId = if (role == BakeryRole.OWNER) null else repository.session.factoryId
                 isSignedIn = true
                 load()
                 onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    /**
+     * Re-check approval/removal flags without signing out. A user who was just
+     * restored by the owner can tap "Check again" on the Access Removed screen.
+     */
+    fun refreshAccess(onComplete: (String?) -> Unit) {
+        scope.launch {
+            isLoading = true
+            try {
+                repository.refreshSessionProfile()
+                role = repository.session.role
+                isApproved = repository.session.isApproved
+                isRemoved = repository.session.isRemoved
+                allFactories = repository.session.allFactories
+                this@BakeryAppState.email = repository.session.email
+                displayName = repository.session.fullName
+                if (isApproved && !isRemoved) {
+                    selectedFactoryId = if (role == BakeryRole.OWNER) null else repository.session.factoryId
+                    load()
+                    onComplete(null)
+                } else if (isRemoved) {
+                    onComplete("Your access is still removed. Ask the owner to restore / re-approve your account.")
+                } else {
+                    onComplete("Your account is still waiting for owner approval.")
+                }
             } catch (e: BakeryException) {
                 onComplete(e.message)
             } finally {
@@ -279,6 +317,7 @@ class BakeryAppState(private val scope: CoroutineScope) {
             isSignedIn = false
             isApproved = false
             isRemoved = false
+            allFactories = false
             role = null
             email = null
             displayName = null
@@ -811,6 +850,15 @@ class BakeryAppState(private val scope: CoroutineScope) {
         onComplete: (String?) -> Unit,
     ) = userAdminAction(onComplete) {
         repository.setUserAccountActive(userId, isActive)
+    }
+
+    /** Owner-only password reset via the set_user_password RPC (bcrypt in auth.users). */
+    fun setUserPassword(
+        userId: String,
+        password: String,
+        onComplete: (String?) -> Unit,
+    ) = userAdminAction(onComplete) {
+        repository.setUserPassword(userId, password)
     }
 
     private fun userAdminAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {

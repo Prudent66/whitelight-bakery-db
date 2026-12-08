@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -21,42 +20,81 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.ASSIGNABLE_ROLES
 import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.FactoryInfo
 import com.whitelight.bakery.shared.UserProfileInfo
 import com.whitelight.bakery.shared.label
 
-/** Owner-only account approval and role assignment across all factories. */
+private const val DESKTOP_ALL_FACTORIES_ID = "__all_factories__"
+
+private fun desktopFactoryOptions(factories: List<FactoryInfo>): List<Pair<String, String>> =
+    listOf(DESKTOP_ALL_FACTORIES_ID to "All factories") +
+        factories.map { it.id to "${it.code} - ${it.name}" }
+
+private fun desktopModuleLabel(module: String): String =
+    if (module == AppModules.ALL) "All modules"
+    else module.replaceFirstChar { it.uppercase() }
+
+/** Owner-only account approval, recovery, role/factory reassignment and passwords. */
 @Composable
 fun DesktopUsersScreen(state: DesktopAppState) {
-    val pendingCount = state.manageableProfiles.count { !it.isApproved }
+    val totalCount = state.manageableProfiles.size
+    val pendingCount = state.manageableProfiles.count { !it.isApproved && !it.isRemoved }
+    val approvedCount = state.manageableProfiles.count { it.isApproved && !it.isRemoved }
+    val removedCount = state.manageableProfiles.count { it.isRemoved }
+    val filters = listOf(
+        "All ($totalCount)",
+        "Pending ($pendingCount)",
+        "Approved ($approvedCount)",
+        "Removed ($removedCount)",
+    )
+    var filterIndex by remember { mutableStateOf(0) }
+    val visibleProfiles = when (filterIndex) {
+        1 -> state.manageableProfiles.filter { !it.isApproved && !it.isRemoved }
+        2 -> state.manageableProfiles.filter { it.isApproved && !it.isRemoved }
+        3 -> state.manageableProfiles.filter { it.isRemoved }
+        else -> state.manageableProfiles
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text(
-            "User approval & roles (${state.manageableProfiles.size}) - $pendingCount pending",
+            "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
             style = MaterialTheme.typography.titleLarge,
             color = DesktopPrimary,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Roles and factories come from public.user_role and public.factories, so new factories appear automatically.",
+            "Roles and factories come from public.user_role and public.factories, so new factories appear automatically. " +
+                "Assigning All factories grants an approved staff member access to every factory.",
             style = MaterialTheme.typography.bodyMedium,
             color = DesktopPrimary,
         )
         Spacer(Modifier.height(12.dp))
+        DesktopSubTabRow(
+            selectedTabIndex = filterIndex,
+            tabs = filters,
+            onSelect = { filterIndex = it },
+        )
 
         BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { DesktopInviteStaffCard(state) }
-            if (state.manageableProfiles.isEmpty()) {
+            if (visibleProfiles.isEmpty()) {
                 item {
-                    DesktopEmptyState("No registered accounts yet. New sign-ins appear here for approval.")
+                    DesktopEmptyState(
+                        when (filterIndex) {
+                            3 -> "No removed users. Removed staff will appear here for one-tap restore."
+                            else -> "No registered accounts in this filter yet."
+                        },
+                    )
                 }
             } else {
-                items(state.manageableProfiles, key = { it.id }) { profile ->
+                items(visibleProfiles, key = { it.id }) { profile ->
                     DesktopUserRow(state, profile, state.factories.filter { it.isActive })
                 }
             }
@@ -72,6 +110,7 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
     var password by remember { mutableStateOf("") }
     var role by remember { mutableStateOf(BakeryRole.STORE_KEEPER) }
     var factoryId by remember { mutableStateOf<String?>(null) }
+    var allFactories by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -125,16 +164,33 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     ) { id ->
                         role = BakeryRole.entries.first { it.name.lowercase() == id }
-                        if (role == BakeryRole.OWNER) factoryId = null
+                        if (role == BakeryRole.OWNER) {
+                            factoryId = null
+                            allFactories = false
+                        }
                     }
                     if (role != BakeryRole.OWNER) {
                         Spacer(Modifier.height(8.dp))
                         DesktopPickerMenu(
                             "Factory",
-                            factories.map { it.id to "${it.code} - ${it.name}" },
-                            factoryId,
+                            desktopFactoryOptions(factories),
+                            if (allFactories) DESKTOP_ALL_FACTORIES_ID else factoryId,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { factoryId = it }
+                        ) { id ->
+                            if (id == DESKTOP_ALL_FACTORIES_ID) {
+                                allFactories = true
+                                factoryId = null
+                            } else {
+                                allFactories = false
+                                factoryId = id
+                            }
+                        }
+                        Text(
+                            if (allFactories) "This staff member will access every factory."
+                            else "Choose one factory or All factories.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
                     }
                 }
             }
@@ -153,8 +209,8 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                         password.length < 6 -> {
                             error = "Choose a password with at least 6 characters."
                         }
-                        role != BakeryRole.OWNER && factoryId == null -> {
-                            error = "Choose a factory for this role."
+                        role != BakeryRole.OWNER && !allFactories && factoryId == null -> {
+                            error = "Choose a factory or All factories for this role."
                         }
                         else -> {
                             busy = true
@@ -165,7 +221,7 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                                 email = email.trim(),
                                 password = password,
                                 role = role,
-                                factoryId = if (role == BakeryRole.OWNER) null else factoryId,
+                                factoryId = if (role == BakeryRole.OWNER || allFactories) null else factoryId,
                             ) { message ->
                                 busy = false
                                 error = message
@@ -175,6 +231,7 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                                     email = ""
                                     password = ""
                                     factoryId = null
+                                    allFactories = false
                                 }
                             }
                         }
@@ -192,13 +249,41 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
 private fun DesktopUserRow(
     state: DesktopAppState,
     profile: UserProfileInfo,
-    factories: List<com.whitelight.bakery.shared.FactoryInfo>,
+    factories: List<FactoryInfo>,
 ) {
-    var role by remember { mutableStateOf(profile.role) }
-    var factoryId by remember { mutableStateOf<String?>(profile.factoryId) }
-    var fullName by remember { mutableStateOf(profile.fullName.orEmpty()) }
-    var restrictionModule by remember { mutableStateOf(AppModules.ALL_MODULES.first()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var role by remember(profile.id) { mutableStateOf(profile.role) }
+    var factoryId by remember(profile.id) { mutableStateOf(profile.factoryId) }
+    var allFactories by remember(profile.id) { mutableStateOf(profile.allFactories) }
+    var fullName by remember(profile.id) { mutableStateOf(profile.fullName.orEmpty()) }
+    var restrictionModule by remember(profile.id) { mutableStateOf(AppModules.ALL_MODULES.first()) }
+    var error by remember(profile.id) { mutableStateOf<String?>(null) }
+    var notice by remember(profile.id) { mutableStateOf<String?>(null) }
+    var password by remember(profile.id) { mutableStateOf("") }
+    var showPasswordReset by remember(profile.id) { mutableStateOf(false) }
+
+    fun saveAccess() {
+        if (role != BakeryRole.OWNER && !allFactories && factoryId == null) {
+            error = "Choose a factory or All factories for this role."
+        } else {
+            error = null
+            notice = null
+            state.approveUserAccount(
+                profile.id,
+                role,
+                if (role == BakeryRole.OWNER || allFactories) null else factoryId,
+                fullName.takeIf { it.isNotBlank() },
+            ) { message ->
+                error = message
+                if (message == null) {
+                    notice = if (profile.isRemoved) {
+                        "Access restored and re-approved."
+                    } else {
+                        "Access saved for ${profile.email ?: "this user"}."
+                    }
+                }
+            }
+        }
+    }
 
     DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
@@ -207,24 +292,49 @@ private fun DesktopUserRow(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(profile.email ?: "Unknown email", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+            val statusText = when {
+                profile.isRemoved -> "Removed from app"
+                profile.isApproved -> "Approved"
+                else -> "Pending approval"
+            }
             Text(
-                "Status: ${if (profile.isApproved) "Approved" else "Pending"}" +
-                    (if (profile.isActive) " / Active" else " / Inactive"),
+                "Status: $statusText" + (if (profile.isActive) " / Active" else " / Inactive"),
                 style = MaterialTheme.typography.bodySmall,
                 color = DesktopPrimary,
             )
-            profile.factoryCode?.let {
+            val currentFactory = when {
+                profile.allFactories -> "All factories"
+                profile.factoryCode != null -> profile.factoryCode
+                else -> null
+            }
+            currentFactory?.let {
                 Text("Current factory: $it", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
             }
+            if (profile.isRemoved) {
+                Text(
+                    "This account is blocked by the Access Removed screen. Restoring clears " +
+                        "the removal flag and the all-modules block.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopDanger,
+                )
+            }
 
-            if (!profile.isApproved) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        DesktopPickerMenu(
-                            "Role",
-                            ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() },
-                            role.name.lowercase(),
-                        ) { id -> role = BakeryRole.entries.first { it.name.lowercase() == id } }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    DesktopPickerMenu(
+                        "Role",
+                        ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() },
+                        role.name.lowercase(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { id ->
+                        role = BakeryRole.entries.first { it.name.lowercase() == id }
+                        if (role == BakeryRole.OWNER) {
+                            factoryId = null
+                            allFactories = false
+                        }
+                    }
+                    if (!profile.isApproved && !profile.isRemoved) {
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = fullName,
@@ -234,75 +344,162 @@ private fun DesktopUserRow(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (role != BakeryRole.OWNER) {
-                            DesktopPickerMenu(
-                                "Factory",
-                                factories.map { it.id to "${it.code} - ${it.name}" },
-                                factoryId,
-                            ) { factoryId = it }
-                        } else {
-                            Text("Owner accounts see all factories (no factory assignment).", color = DesktopPrimary)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = {
-                            if (role != BakeryRole.OWNER && factoryId == null) {
-                                error = "Choose a factory for this role."
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    if (role != BakeryRole.OWNER) {
+                        DesktopPickerMenu(
+                            "Factory",
+                            desktopFactoryOptions(factories),
+                            if (allFactories) DESKTOP_ALL_FACTORIES_ID else factoryId,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { id ->
+                            if (id == DESKTOP_ALL_FACTORIES_ID) {
+                                allFactories = true
+                                factoryId = null
                             } else {
-                                state.approveUserAccount(
-                                    profile.id, role,
-                                    if (role == BakeryRole.OWNER) null else factoryId,
-                                    fullName.takeIf { it.isNotBlank() },
-                                ) { message -> error = message }
+                                allFactories = false
+                                factoryId = id
                             }
-                        }) { Text("Approve & assign") }
-                    }
-                }
-                DesktopErrorCard(error, onDismiss = { error = null })
-            } else {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(
-                        "Approved as ${role.label()}" +
-                            (if (factoryId != null) " / ${factories.firstOrNull { it.id == factoryId }?.code ?: ""}" else ""),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = DesktopPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = {
-                        state.setUserAccountActive(profile.id, !profile.isActive) { message -> error = message }
-                    }) { Text(if (profile.isActive) "Deactivate" else "Activate") }
-                }
-                if (profile.isRemoved) {
-                    Text("Removed from app", style = MaterialTheme.typography.bodyMedium, color = DesktopDanger)
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                    Text("Module restrictions", style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
-                    state.moduleRestrictions.filter { it.userId == profile.id }.forEach { restriction ->
+                        }
                         Text(
-                            "${restriction.module}: ${if (restriction.isBlocked) "blocked" else "allowed"}",
+                            if (allFactories) "This user will access every factory."
+                            else "Choose one factory or All factories.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    } else {
+                        Text(
+                            "Owner accounts always see all factories (no factory assignment).",
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopPrimary,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DesktopPickerMenu(
-                            "Module",
-                            (listOf(AppModules.ALL) + AppModules.ALL_MODULES).map { it to it },
-                            restrictionModule,
-                        ) { restrictionModule = it }
-                        Button(onClick = {
-                            state.setModuleRestriction(profile.id, restrictionModule, true, "Restricted by owner") { message -> error = message }
-                        }) { Text("Block") }
-                        Button(onClick = {
-                            state.setModuleRestriction(profile.id, restrictionModule, false, "Allowed by owner") { message -> error = message }
-                        }) { Text("Allow") }
-                        Button(onClick = {
-                            state.removeUserFromApp(profile.id, "Removed by owner") { message -> error = message }
-                        }) { Text("Remove from app") }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            when {
+                profile.isRemoved -> {
+                    Button(onClick = { saveAccess() }) { Text("Restore / re-approve") }
+                }
+                !profile.isApproved -> {
+                    Button(onClick = { saveAccess() }) { Text("Approve & assign") }
+                }
+                else -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { saveAccess() }) { Text("Update role / factory") }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
+                            state.setUserAccountActive(profile.id, !profile.isActive) { message ->
+                                error = message
+                                if (message == null) {
+                                    notice = if (profile.isActive) {
+                                        "Account deactivated."
+                                    } else {
+                                        "Account activated."
+                                    }
+                                } else {
+                                    notice = null
+                                }
+                            }
+                        }) { Text(if (profile.isActive) "Deactivate" else "Activate") }
                     }
                 }
-                DesktopErrorCard(error, onDismiss = { error = null })
             }
+
+            TextButton(onClick = { showPasswordReset = !showPasswordReset }) {
+                Text(if (showPasswordReset) "Hide password reset" else "Reset / set new password")
+            }
+            if (showPasswordReset) {
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("New password (min 6 characters)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = {
+                    if (password.length < 6) {
+                        error = "Choose a password with at least 6 characters."
+                    } else {
+                        error = null
+                        notice = null
+                        state.setUserPassword(profile.id, password) { message ->
+                            error = message
+                            if (message == null) {
+                                notice = "Password updated. Share it with the staff member securely."
+                                password = ""
+                            }
+                        }
+                    }
+                }) { Text("Save new password") }
+            }
+
+            if (profile.isApproved && !profile.isRemoved) {
+                Spacer(Modifier.height(8.dp))
+                Text("Module restrictions", style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
+                state.moduleRestrictions.filter { it.userId == profile.id }.forEach { restriction ->
+                    Text(
+                        "${desktopModuleLabel(restriction.module)}: " +
+                            (if (restriction.isBlocked) "blocked" else "allowed"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopPrimary,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DesktopPickerMenu(
+                        "Module",
+                        (listOf(AppModules.ALL) + AppModules.ALL_MODULES)
+                            .map { it to desktopModuleLabel(it) },
+                        restrictionModule,
+                    ) { selected ->
+                        restrictionModule = selected
+                        error = null
+                        notice = "Selected ${desktopModuleLabel(selected)}. Choose Block or Allow."
+                    }
+                    Button(onClick = {
+                        state.setModuleRestriction(
+                            profile.id, restrictionModule, true, "Restricted by owner",
+                        ) { message ->
+                            error = message
+                            if (message == null) {
+                                notice = "${desktopModuleLabel(restrictionModule)} blocked for this user."
+                            } else {
+                                notice = null
+                            }
+                        }
+                    }) { Text("Block") }
+                    Button(onClick = {
+                        state.setModuleRestriction(
+                            profile.id, restrictionModule, false, "Allowed by owner",
+                        ) { message ->
+                            error = message
+                            if (message == null) {
+                                notice = "${desktopModuleLabel(restrictionModule)} allowed for this user."
+                            } else {
+                                notice = null
+                            }
+                        }
+                    }) { Text("Allow") }
+                    Button(onClick = {
+                        state.removeUserFromApp(profile.id, "Removed by owner") { message ->
+                            error = message
+                            if (message == null) {
+                                notice = "User removed. Find them under Removed."
+                            } else {
+                                notice = null
+                            }
+                        }
+                    }) { Text("Remove from app") }
+                }
+            }
+
+            notice?.let { message ->
+                Spacer(Modifier.height(8.dp))
+                Text(message, style = MaterialTheme.typography.bodySmall, color = DesktopSuccess)
+            }
+            DesktopErrorCard(error, onDismiss = { error = null })
         }
     }
 }

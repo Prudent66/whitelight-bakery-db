@@ -48,6 +48,7 @@ data class UserProfileInfo(
     @SerialName("is_approved") val isApproved: Boolean = false,
     @SerialName("is_active") val isActive: Boolean = false,
     @SerialName("is_removed") val isRemoved: Boolean = false,
+    @SerialName("all_factories") val allFactories: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("approved_at") val approvedAt: String? = null,
 )
@@ -620,6 +621,7 @@ data class AuditLogEntry(
 
 class AuthSession {
     var accessToken: String? = null
+    var userId: String? = null
     var role: BakeryRole? = null
     var factoryId: String? = null
     var email: String? = null
@@ -627,14 +629,19 @@ class AuthSession {
     var isApproved: Boolean = false
     var isRemoved: Boolean = false
 
+    /** Approved non-owner with no factory is scoped to every factory. */
+    var allFactories: Boolean = false
+
     fun clear() {
         accessToken = null
+        userId = null
         role = null
         factoryId = null
         email = null
         fullName = null
         isApproved = false
         isRemoved = false
+        allFactories = false
     }
 }
 
