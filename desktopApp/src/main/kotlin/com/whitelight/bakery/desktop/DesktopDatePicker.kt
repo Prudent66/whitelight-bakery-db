@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -192,13 +196,35 @@ private fun DesktopPickerDropdown(
                     .heightIn(max = 320.dp),
                 properties = PopupProperties(focusable = false),
             ) {
-                options.forEach { (id, optionLabel) ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel) },
-                        onClick = {
-                            onSelect(id)
-                            expanded = false
-                        },
+                val listState = rememberLazyListState()
+                Box(modifier = Modifier.widthIn(min = 160.dp, max = 180.dp).height(300.dp)) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                        items(options) { (id, optionLabel) ->
+                            DropdownMenuItem(
+                                text = { Text(optionLabel) },
+                                onClick = {
+                                    onSelect(id)
+                                    expanded = false
+                                },
+                            )
+                        }
+                    }
+                    val info = listState.layoutInfo
+                    val total = info.totalItemsCount
+                    val visible = info.visibleItemsInfo.size
+                    val progress = if (total > 1) {
+                        (info.visibleItemsInfo.firstOrNull()?.index ?: 0).toFloat() / (total - 1)
+                    } else 0f
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val viewportPx = with(density) { 300.dp.toPx() }
+                    val maxScrollPx = if (visible > 0) {
+                        (viewportPx * (total - visible).coerceAtLeast(0) / visible).toInt()
+                    } else 0
+                    VerticalScrollIndicator(
+                        progress = progress,
+                        viewportPx = viewportPx,
+                        maxScrollPx = maxScrollPx,
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                     )
                 }
             }

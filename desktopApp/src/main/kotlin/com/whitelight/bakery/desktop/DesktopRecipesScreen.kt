@@ -62,7 +62,12 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
     val finishedGoods = state.items.filter { it.isActive && it.kind == "finished_product" }
     val rawMaterials = state.items.filter { it.isActive && it.isTransferableRawMaterial() }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -161,8 +166,9 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
         Spacer(Modifier.height(12.dp))
         DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visibleRecipes, key = { it.id }) { recipe ->
+            }
+        }
+        items(visibleRecipes, key = { it.id }) { recipe ->
                 val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -206,7 +212,6 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                 }
             }
         }
-    }
 }
 
 private fun desktopRecipeCode(outputCode: String?): String {

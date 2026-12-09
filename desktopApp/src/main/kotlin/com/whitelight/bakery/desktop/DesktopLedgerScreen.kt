@@ -35,29 +35,37 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Stock ledger (last ${visibleEntries.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(8.dp))
-        Text("Append-only: corrections are posted as new adjustment movements.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
-        Spacer(Modifier.height(12.dp))
-        DesktopStockMovementEntryCard(state)
-        Spacer(Modifier.height(12.dp))
-        DesktopDatePickerField(
-            value = movementDateFilter,
-            onValueChange = { movementDateFilter = it },
-            label = "Movement date filter",
-            modifier = Modifier.fillMaxWidth(),
-            allowClear = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        if (visibleEntries.isEmpty()) {
-            DesktopEmptyState(
-                if (movementDateFilter.isBlank()) "No stock movements recorded yet."
-                else "No stock movements recorded on $movementDateFilter.",
-            )
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                Text("Stock ledger (last ${visibleEntries.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+                Spacer(Modifier.height(8.dp))
+                Text("Append-only: corrections are posted as new adjustment movements.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+                Spacer(Modifier.height(12.dp))
+                DesktopStockMovementEntryCard(state)
+                Spacer(Modifier.height(12.dp))
+                DesktopDatePickerField(
+                    value = movementDateFilter,
+                    onValueChange = { movementDateFilter = it },
+                    label = "Movement date filter",
+                    modifier = Modifier.fillMaxWidth(),
+                    allowClear = true,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
         }
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visibleEntries, key = { it.id }) { entry ->
+        if (visibleEntries.isEmpty()) {
+            item {
+                DesktopEmptyState(
+                    if (movementDateFilter.isBlank()) "No stock movements recorded yet."
+                    else "No stock movements recorded on $movementDateFilter.",
+                )
+            }
+        }
+        items(visibleEntries, key = { it.id }) { entry ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -82,7 +90,6 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

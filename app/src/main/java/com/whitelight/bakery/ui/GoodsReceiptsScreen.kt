@@ -56,7 +56,12 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
         it.purchaseOrderId == orderId && it.quantityReceived < it.quantityOrdered
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         if (state.canCreatePurchaseOrders) {
             Button(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide receipt form" else "Post goods receipt")
@@ -146,11 +151,12 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
 
         Spacer(Modifier.height(8.dp))
         Text("Goods receipts (${state.goodsReceipts.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (state.goodsReceipts.isEmpty()) {
-            EmptyState("No goods receipts posted yet.")
+            item { EmptyState("No goods receipts posted yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.goodsReceipts, key = { it.id }) { receipt ->
+            items(state.goodsReceipts, key = { it.id }) { receipt ->
                     val line = state.purchaseOrderItems.firstOrNull { it.id == receipt.purchaseOrderItemId }
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -171,7 +177,6 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

@@ -35,31 +35,39 @@ fun LedgerScreen(state: BakeryAppState) {
     fun warehouseLabel(warehouseId: String): String =
         state.warehouses.firstOrNull { it.id == warehouseId }?.code ?: warehouseId.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        BakeryDatePickerField(
-            value = movementDateFilter,
-            onValueChange = { movementDateFilter = it },
-            label = "Movement date filter",
-            modifier = Modifier.fillMaxWidth(),
-            allowClear = true,
-        )
-        Spacer(Modifier.height(8.dp))
-        StockMovementEntryCard(state)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Last ${visibleEntries.size} movements (append-only)",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                BakeryDatePickerField(
+                    value = movementDateFilter,
+                    onValueChange = { movementDateFilter = it },
+                    label = "Movement date filter",
+                    modifier = Modifier.fillMaxWidth(),
+                    allowClear = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                StockMovementEntryCard(state)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Last ${visibleEntries.size} movements (append-only)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+        }
         if (visibleEntries.isEmpty()) {
-            EmptyState(
-                if (movementDateFilter.isBlank()) "No stock movements recorded yet."
-                else "No stock movements recorded on $movementDateFilter.",
-            )
+            item {
+                EmptyState(
+                    if (movementDateFilter.isBlank()) "No stock movements recorded yet."
+                    else "No stock movements recorded on $movementDateFilter.",
+                )
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleEntries, key = { it.id }) { entry ->
+            items(visibleEntries, key = { it.id }) { entry ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -91,7 +99,6 @@ fun LedgerScreen(state: BakeryAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

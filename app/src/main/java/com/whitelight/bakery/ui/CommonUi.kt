@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -104,8 +103,8 @@ fun SurfaceCard(
 }
 
 /**
- * Form card whose contents scroll independently. Keeps bottom text fields and
- * submit buttons reachable when the soft keyboard shrinks the screen.
+ * Form card that flows into the single page scroll container. Keeping the form
+ * in the page scroll avoids a second nested scrollbar on phones and desktop.
  */
 @Composable
 fun BakeryFormCard(
@@ -117,19 +116,12 @@ fun BakeryFormCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SurfaceCard(
-        modifier = modifier.heightIn(max = 420.dp),
+        modifier = modifier,
         colors = colors,
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .imePadding(),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             content()
-            // Keep the final field/button reachable when the soft keyboard is open.
-            Spacer(Modifier.height(120.dp))
         }
     }
 }

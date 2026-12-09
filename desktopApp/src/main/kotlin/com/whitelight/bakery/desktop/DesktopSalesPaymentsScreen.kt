@@ -44,7 +44,12 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
     fun customerLabel(id: String): String =
         state.customers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Customer payments (${state.salesPayments.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -78,6 +83,13 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                     OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Bank transfer session ID, POS slip, or teller/receipt number " +
+                            "(leave blank for cash)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopMuted,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopDatePickerField(
@@ -88,6 +100,12 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Optional remarks about payment or delivery",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopMuted,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
                         val value = amount.toDoubleOrNull()
@@ -143,21 +161,21 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
             )
         }
 
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.salesPayments, key = { it.id }) { payment ->
-                DesktopSurfaceCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = DesktopWhite),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                            Text("Customer ${customerLabel(payment.customerId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
-                        }
-                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+        items(state.salesPayments, key = { it.id }) { payment ->
+            DesktopSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                        Text("Customer ${customerLabel(payment.customerId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                     }
+                    Text(money(payment.amount), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                 }
             }
         }

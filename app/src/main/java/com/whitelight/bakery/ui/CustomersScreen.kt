@@ -36,69 +36,76 @@ private val CUSTOMER_TYPES = listOf("retailer", "distributor", "wholesaler", "ot
 fun CustomersScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        if (state.canCreateCustomers) {
-            Button(onClick = { showForm = !showForm }) {
-                Text(if (showForm) "Hide customer form" else "New customer")
-            }
-            if (showForm) {
-                Spacer(Modifier.height(8.dp))
-                CustomerEntryForm(
-                    state = state,
-                    onCreated = { showForm = false },
-                    onCancel = { showForm = false },
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                if (state.canCreateCustomers) {
+                    Button(onClick = { showForm = !showForm }) {
+                        Text(if (showForm) "Hide customer form" else "New customer")
+                    }
+                    if (showForm) {
+                        Spacer(Modifier.height(8.dp))
+                        CustomerEntryForm(
+                            state = state,
+                            onCreated = { showForm = false },
+                            onCancel = { showForm = false },
+                        )
+                    }
+                }
+                Text(
+                    text = "${state.customers.size} customer(s) in view",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
         }
-        Text(
-            text = "${state.customers.size} customer(s) in view",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
         if (state.customers.isEmpty()) {
-            EmptyState(
-                if (state.canCreateCustomers) "No customers yet for this factory. Use New customer to add the first one."
-                else "No customers yet for this factory.",
-            )
+            item {
+                EmptyState(
+                    if (state.canCreateCustomers) "No customers yet for this factory. Use New customer to add the first one."
+                    else "No customers yet for this factory.",
+                )
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.customers, key = { it.id }) { customer ->
-                    val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp)) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${customer.code}  -  ${customer.name}" +
-                                        if (customer.isDistributor) "  [Distributor]" else "",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = customer.customerType +
-                                        (customer.phone?.let { "  |  $it" } ?: ""),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Text(
-                                    text = "Credit limit ${money(customer.creditLimit)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Column {
-                                Text("Outstanding", style = MaterialTheme.typography.labelSmall)
-                                Text(
-                                    text = money(balance?.outstanding ?: 0.0),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = "Delivered ${money(balance?.deliveredTotal ?: 0.0)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+            items(state.customers, key = { it.id }) { customer ->
+                val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Row(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${customer.code}  -  ${customer.name}" +
+                                    if (customer.isDistributor) "  [Distributor]" else "",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = customer.customerType +
+                                    (customer.phone?.let { "  |  $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                text = "Credit limit ${money(customer.creditLimit)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Column {
+                            Text("Outstanding", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                text = money(balance?.outstanding ?: 0.0),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = "Delivered ${money(balance?.deliveredTotal ?: 0.0)}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }
@@ -129,9 +136,7 @@ fun CustomerEntryForm(
     var customerType by remember { mutableStateOf(CUSTOMER_TYPES.first()) }
     var isDistributor by remember { mutableStateOf(false) }
     var creditLimit by remember { mutableStateOf("0") }
-    var contactPerson by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -175,27 +180,18 @@ fun CustomerEntryForm(
                 label = "Credit limit",
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = contactPerson,
-                onValueChange = { contactPerson = it },
-                label = { Text("Contact person (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                text = "Maximum unpaid balance (₦) this customer can carry on credit " +
+                    "before new credit orders are blocked; set 0 for cash-only.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = phone,
                 onValueChange = { phone = it },
                 label = { Text("Phone (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Email (optional)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -222,9 +218,9 @@ fun CustomerEntryForm(
                             customerType = customerType,
                             isDistributor = isDistributor,
                             creditLimit = limit,
-                            contactPerson = contactPerson.takeIf { it.isNotBlank() },
+                            contactPerson = null,
                             phone = phone.takeIf { it.isNotBlank() },
-                            email = email.takeIf { it.isNotBlank() },
+                            email = null,
                             address = address.takeIf { it.isNotBlank() },
                         ) { error, createdId ->
                             formError = error

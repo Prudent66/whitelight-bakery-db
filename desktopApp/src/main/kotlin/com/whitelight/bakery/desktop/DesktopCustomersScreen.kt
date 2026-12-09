@@ -35,31 +35,36 @@ private val DESKTOP_CUSTOMER_TYPES = listOf("retailer", "distributor", "wholesal
 fun DesktopCustomersScreen(state: DesktopAppState) {
     var showForm by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Customers (${state.customers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Distributors are flagged; outstanding is delivered value minus recorded payments.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = DesktopPrimary,
-        )
-        Spacer(Modifier.height(12.dp))
-        if (state.canCreateCustomers) {
-            Button(onClick = { showForm = !showForm }) {
-                Text(if (showForm) "Hide customer form" else "New customer")
-            }
-            if (showForm) {
-                Spacer(Modifier.height(10.dp))
-                DesktopCustomerEntryForm(
-                    state = state,
-                    onCreated = { showForm = false },
-                    onCancel = { showForm = false },
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                Text("Customers (${state.customers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Distributors are flagged; outstanding is delivered value minus recorded payments.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopPrimary,
                 )
+                Spacer(Modifier.height(12.dp))
+                if (state.canCreateCustomers) {
+                    Button(onClick = { showForm = !showForm }) {
+                        Text(if (showForm) "Hide customer form" else "New customer")
+                    }
+                    if (showForm) {
+                        Spacer(Modifier.height(10.dp))
+                        DesktopCustomerEntryForm(
+                            state = state,
+                            onCreated = { showForm = false },
+                            onCancel = { showForm = false },
+                        )
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.customers, key = { it.id }) { customer ->
+        items(state.customers, key = { it.id }) { customer ->
                 val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -88,8 +93,6 @@ fun DesktopCustomersScreen(state: DesktopAppState) {
             }
         }
     }
-}
-
 /** Shared customer form used by Customers, Sales Orders and Sales Payments. */
 @Composable
 fun DesktopCustomerEntryForm(
@@ -106,9 +109,7 @@ fun DesktopCustomerEntryForm(
     var customerType by remember { mutableStateOf(DESKTOP_CUSTOMER_TYPES.first()) }
     var isDistributor by remember { mutableStateOf(false) }
     var creditLimit by remember { mutableStateOf("0") }
-    var contactPerson by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -151,27 +152,18 @@ fun DesktopCustomerEntryForm(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = contactPerson,
-                    onValueChange = { contactPerson = it },
-                    label = { Text("Contact person (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    text = "Maximum unpaid balance (₦) this customer can carry on credit " +
+                        "before new credit orders are blocked; set 0 for cash-only.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopMuted,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Phone (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -199,9 +191,9 @@ fun DesktopCustomerEntryForm(
                                 customerType = customerType,
                                 isDistributor = isDistributor,
                                 creditLimit = limit,
-                                contactPerson = contactPerson.takeIf { it.isNotBlank() },
+                                contactPerson = null,
                                 phone = phone.takeIf { it.isNotBlank() },
-                                email = email.takeIf { it.isNotBlank() },
+                                email = null,
                                 address = address.takeIf { it.isNotBlank() },
                             ) { error, createdId ->
                                 formError = error

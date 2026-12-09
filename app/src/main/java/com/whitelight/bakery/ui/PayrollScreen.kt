@@ -36,7 +36,12 @@ fun PayrollScreen(
     var formError by remember { mutableStateOf<String?>(null) }
     val monthLabel = state.payrollMonth.take(7)
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         BakeryMonthPickerField(
             value = monthLabel,
             onValueChange = { value ->
@@ -123,19 +128,22 @@ fun PayrollScreen(
             Spacer(Modifier.height(8.dp))
         }
 
+            }
+        }
         if (state.payrollRuns.isEmpty()) {
-            EmptyState("No payroll runs for $monthLabel. Runs are created with status draft; nothing is marked paid automatically.")
-            Column {
-                if (state.canCreatePayrollRun) {
-                    TextButton(onClick = { showCreateForm = true }) { Text("Create payroll run") }
-                }
-                if (state.employees.none { it.status == "active" } && onNavigate != null) {
-                    TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+            item {
+                Column {
+                    EmptyState("No payroll runs for $monthLabel. Runs are created with status draft; nothing is marked paid automatically.")
+                    if (state.canCreatePayrollRun) {
+                        TextButton(onClick = { showCreateForm = true }) { Text("Create payroll run") }
+                    }
+                    if (state.employees.none { it.status == "active" } && onNavigate != null) {
+                        TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                    }
                 }
             }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.payrollRuns.distinctBy { it.id }, key = { it.id }) { run ->
+            items(state.payrollRuns.distinctBy { it.id }, key = { it.id }) { run ->
                     val items = state.payrollItems.filter { it.payrollRunId == run.id }
                     val netTotal = items.sumOf { it.netPay }
                     SurfaceCard(
@@ -177,7 +185,6 @@ fun PayrollScreen(
                         }
                     }
                 }
-            }
         }
     }
 }

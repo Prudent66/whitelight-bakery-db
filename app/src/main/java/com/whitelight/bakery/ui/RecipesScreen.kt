@@ -76,7 +76,12 @@ fun RecipesScreen(state: BakeryAppState) {
     val finishedGoods = state.items.filter { it.isActive && it.kind == "finished_product" }
     val rawMaterials = state.items.filter { it.isActive && it.isTransferableRawMaterial() }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         if (state.canManageProduction) {
             Button(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide recipe form" else "New recipe")
@@ -205,11 +210,12 @@ fun RecipesScreen(state: BakeryAppState) {
         SuccessBanner(actionSuccess, onDismiss = { actionSuccess = null })
         ErrorBanner(actionError, onDismiss = { actionError = null })
         Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (visibleRecipes.isEmpty()) {
-            EmptyState("No recipes yet for this factory.")
+            item { EmptyState("No recipes yet for this factory.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleRecipes, key = { it.id }) { recipe ->
+            items(visibleRecipes, key = { it.id }) { recipe ->
                     val ingredients = state.recipeIngredients.filter { it.recipeId == recipe.id }
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -252,7 +258,6 @@ fun RecipesScreen(state: BakeryAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

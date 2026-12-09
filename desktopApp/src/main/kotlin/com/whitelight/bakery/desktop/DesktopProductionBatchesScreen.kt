@@ -62,7 +62,12 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
         batchDateFilter.isBlank() || batch.plannedDate == batchDateFilter
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Production batches (${visibleBatches.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -131,14 +136,17 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
             allowClear = true,
         )
         Spacer(Modifier.height(12.dp))
-        if (visibleBatches.isEmpty()) {
-            DesktopEmptyState(
-                if (batchDateFilter.isBlank()) "No production batches yet."
-                else "No production batches planned for $batchDateFilter.",
-            )
+            }
         }
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visibleBatches, key = { it.id }) { batch ->
+        if (visibleBatches.isEmpty()) {
+            item {
+                DesktopEmptyState(
+                    if (batchDateFilter.isBlank()) "No production batches yet."
+                    else "No production batches planned for $batchDateFilter.",
+                )
+            }
+        }
+        items(visibleBatches, key = { it.id }) { batch ->
                 val summary = state.batchSummaries.firstOrNull { it.batchId == batch.id }
                 val recipe = state.recipes.firstOrNull { it.id == batch.recipeId }
                 val outputItemId = state.productionOutputs.firstOrNull { it.batchId == batch.id }?.itemId
@@ -153,7 +161,6 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
                 ) { error -> actionError = error }
             }
         }
-    }
 }
 
 @Composable

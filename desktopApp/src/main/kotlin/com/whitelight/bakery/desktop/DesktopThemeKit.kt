@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -516,7 +515,7 @@ fun BakeryScrollableColumn(
     }
 }
 
-/** Form card that scrolls internally when tall, with a visible scrollbar and bottom clearance. */
+/** Form card that flows into the single page scroll container. */
 @Composable
 fun DesktopFormCard(
     modifier: Modifier = Modifier,
@@ -532,27 +531,8 @@ fun DesktopFormCard(
         colors = colors,
         elevation = elevation,
     ) {
-        val scrollState = rememberScrollState()
-        Box(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState),
-            ) {
-                content()
-                Spacer(Modifier.height(96.dp))
-            }
-            Box(modifier = Modifier.matchParentSize()) {
-                VerticalScrollbar(
-                    adapter = rememberScrollbarAdapter(scrollState),
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .padding(end = 2.dp)
-                        .width(10.dp),
-                    style = DesktopBlueScrollbarStyle,
-                )
-            }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            content()
         }
     }
 }

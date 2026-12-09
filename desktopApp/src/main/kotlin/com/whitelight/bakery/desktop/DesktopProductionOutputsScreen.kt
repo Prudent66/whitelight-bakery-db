@@ -33,13 +33,19 @@ fun DesktopProductionOutputsScreen(state: DesktopAppState) {
     val outputs = state.productionOutputs.filter { it.batchId in visibleBatchIds }
     val totalProduced = outputs.filter { it.status == "posted" }.sumOf { it.producedQuantity }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Finished output (${outputs.size}) - $totalProduced produced", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(12.dp))
-        DesktopProductionEntryCard(state, "output")
-        Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(outputs, key = { it.id }) { output ->
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                Text("Finished output (${outputs.size}) - $totalProduced produced", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+                Spacer(Modifier.height(12.dp))
+                DesktopProductionEntryCard(state, "output")
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        items(outputs, key = { it.id }) { output ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -58,7 +64,6 @@ fun DesktopProductionOutputsScreen(state: DesktopAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

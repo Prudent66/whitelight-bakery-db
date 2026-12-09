@@ -82,7 +82,12 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     fun itemLabel(id: String): String =
         state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Purchase orders (${visibleOrders.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -288,14 +293,17 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
             allowClear = true,
         )
         Spacer(Modifier.height(12.dp))
-        if (visibleOrders.isEmpty()) {
-            DesktopEmptyState(
-                if (orderDateFilter.isBlank()) "No purchase orders yet."
-                else "No purchase orders recorded on $orderDateFilter.",
-            )
+            }
         }
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visibleOrders, key = { it.id }) { order ->
+        if (visibleOrders.isEmpty()) {
+            item {
+                DesktopEmptyState(
+                    if (orderDateFilter.isBlank()) "No purchase orders yet."
+                    else "No purchase orders recorded on $orderDateFilter.",
+                )
+            }
+        }
+        items(visibleOrders, key = { it.id }) { order ->
                 val lines = state.purchaseOrderItems.filter { it.purchaseOrderId == order.id }
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -339,5 +347,4 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                 }
             }
         }
-    }
 }

@@ -65,7 +65,12 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
     var amount by remember { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Deadline & deduction rules", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -130,13 +135,13 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Configured rules (${state.penaltyRules.size})", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+            }
+        }
         if (state.penaltyRules.isEmpty()) {
-            Text("No deadline rules configured yet.", color = DesktopMuted)
+            item { Text("No deadline rules configured yet.", color = DesktopMuted) }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
-                    DesktopRuleRow(state, rule)
-                }
+            items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
+                DesktopRuleRow(state, rule)
             }
         }
     }
@@ -190,7 +195,12 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
     var notes by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Penalty review", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         if (state.employees.isEmpty()) {
@@ -243,13 +253,13 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Recorded penalties (${state.penalties.size})", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+            }
+        }
         if (state.penalties.isEmpty()) {
-            Text("No penalties recorded yet.", color = DesktopMuted)
+            item { Text("No penalties recorded yet.", color = DesktopMuted) }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
-                    DesktopPenaltyRow(state, penalty)
-                }
+            items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
+                DesktopPenaltyRow(state, penalty)
             }
         }
     }

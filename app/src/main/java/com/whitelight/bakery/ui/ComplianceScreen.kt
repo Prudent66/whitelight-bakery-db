@@ -69,7 +69,12 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
     var amount by rememberSaveable { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         BakeryFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -128,13 +133,13 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Configured rules (${state.penaltyRules.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (state.penaltyRules.isEmpty()) {
-            EmptyState("No deadline rules configured yet.")
+            item { EmptyState("No deadline rules configured yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
-                    RuleRow(state, rule)
-                }
+            items(state.penaltyRules.distinctBy { it.id }, key = { it.id }) { rule ->
+                RuleRow(state, rule)
             }
         }
     }
@@ -192,7 +197,12 @@ private fun PenaltiesScreen(state: BakeryAppState) {
     var notes by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         if (state.employees.isEmpty()) {
             EmptyState("No employees are available for penalty review.")
         } else {
@@ -240,13 +250,13 @@ private fun PenaltiesScreen(state: BakeryAppState) {
 
         Spacer(Modifier.height(12.dp))
         Text("Penalties (${state.penalties.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (state.penalties.isEmpty()) {
-            EmptyState("No penalties recorded yet.")
+            item { EmptyState("No penalties recorded yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
-                    PenaltyRow(state, penalty)
-                }
+            items(state.penalties.distinctBy { it.id }, key = { it.id }) { penalty ->
+                PenaltyRow(state, penalty)
             }
         }
     }

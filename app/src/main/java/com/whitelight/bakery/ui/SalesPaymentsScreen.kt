@@ -47,13 +47,17 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
     fun customerLabel(id: String?): String =
         state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (state.canRecordSalesPayments) {
-            BakeryFormCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            item {
+                BakeryFormCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                     Text("Record customer payment", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
@@ -96,8 +100,21 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Bank transfer session ID, POS slip, or teller/receipt number " +
+                            "(leave blank for cash)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Optional remarks about payment or delivery",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
@@ -137,28 +154,28 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            }
         }
 
-        Text("Customer payments (${state.salesPayments.size})", style = MaterialTheme.typography.titleMedium)
+        item {
+            Text("Customer payments (${state.salesPayments.size})", style = MaterialTheme.typography.titleMedium)
+        }
         if (state.salesPayments.isEmpty()) {
-            EmptyState("No customer payments recorded yet.")
+            item { EmptyState("No customer payments recorded yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.salesPayments, key = { it.id }) { payment ->
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp)) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
-                                Text(customerLabel(payment.customerId), style = MaterialTheme.typography.bodyMedium)
-                                Text(payment.method + (payment.reference?.let { "  |  $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
+            items(state.salesPayments, key = { it.id }) { payment ->
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Row(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
+                            Text(customerLabel(payment.customerId), style = MaterialTheme.typography.bodyMedium)
+                            Text(payment.method + (payment.reference?.let { "  |  $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                         }
+                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }

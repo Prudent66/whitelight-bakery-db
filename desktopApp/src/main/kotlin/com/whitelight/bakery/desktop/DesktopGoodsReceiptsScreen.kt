@@ -51,7 +51,12 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
         it.purchaseOrderId == orderId && it.quantityReceived < it.quantityOrdered
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Goods receipts (${state.goodsReceipts.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -117,8 +122,9 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
         }
 
         Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.goodsReceipts, key = { it.id }) { receipt ->
+            }
+        }
+        items(state.goodsReceipts, key = { it.id }) { receipt ->
                 val line = state.purchaseOrderItems.firstOrNull { it.id == receipt.purchaseOrderItemId }
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -136,5 +142,4 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                 }
             }
         }
-    }
 }

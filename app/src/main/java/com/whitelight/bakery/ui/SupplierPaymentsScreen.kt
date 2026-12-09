@@ -45,13 +45,17 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
     fun supplierLabel(id: String?): String =
         state.suppliers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select supplier"
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (state.canRecordSupplierPayments) {
-            BakeryFormCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            item {
+                BakeryFormCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                     Text("Record supplier payment", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
@@ -135,31 +139,31 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            }
         }
 
-        Text("Payments (${state.supplierPayments.size})", style = MaterialTheme.typography.titleMedium)
+        item {
+            Text("Payments (${state.supplierPayments.size})", style = MaterialTheme.typography.titleMedium)
+        }
         if (state.supplierPayments.isEmpty()) {
-            EmptyState("No supplier payments recorded yet.")
+            item { EmptyState("No supplier payments recorded yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.supplierPayments, key = { it.id }) { payment ->
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp)) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
-                                Text(supplierLabel(payment.supplierId), style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    text = payment.method + (payment.reference?.let { "  |  $it" } ?: ""),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
+            items(state.supplierPayments, key = { it.id }) { payment ->
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Row(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
+                            Text(supplierLabel(payment.supplierId), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = payment.method + (payment.reference?.let { "  |  $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
+                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }

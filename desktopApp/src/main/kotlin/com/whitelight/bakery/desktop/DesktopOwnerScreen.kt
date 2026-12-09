@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -189,40 +188,68 @@ private fun DesktopOwnerTopBar(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 900.dp
             val veryCompact = maxWidth < 620.dp
-            val brandMaxWidth = when {
-                maxWidth < 430.dp -> 104.dp
-                compact -> 156.dp
-                else -> 250.dp
-            }
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 68.dp else 78.dp)
-                    .padding(horizontal = if (compact) 12.dp else 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .height(if (compact) 92.dp else 112.dp)
+                    .padding(horizontal = if (compact) 12.dp else 24.dp),
             ) {
-                // Prominent brand block: the emblem and upright company name stay
-                // legible even when the window is narrowed or the sidebar is open.
-                WhitelightLogo(size = if (compact) 42.dp else 54.dp)
-                Spacer(Modifier.width(if (compact) 9.dp else 14.dp))
-                Column(modifier = Modifier.widthIn(max = brandMaxWidth)) {
-                    Text(
-                        "Whitelight Bakery",
-                        style = if (compact) {
-                            MaterialTheme.typography.titleMedium
+                // Back navigation sits at the start so the centred brand owns the header.
+                Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                    if (selectedTitle != "Overview") {
+                        if (veryCompact) {
+                            IconButton(onClick = onHome) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowBack,
+                                    contentDescription = "Back to Overview",
+                                    tint = DesktopPrimary,
+                                )
+                            }
                         } else {
-                            MaterialTheme.typography.titleLarge
-                        },
-                        color = DesktopPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                            TextButton(onClick = onHome) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowBack,
+                                    contentDescription = "Back to Overview",
+                                    tint = DesktopPrimary,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Back / Home (Overview)",
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Prominent, centred brand block at the top of the app shell.
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WhitelightLogo(size = if (compact) 46.dp else 60.dp)
+                        Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
+                        Text(
+                            "Whitelight Bakery",
+                            style = if (compact) {
+                                MaterialTheme.typography.headlineSmall
+                            } else {
+                                MaterialTheme.typography.headlineMedium
+                            },
+                            color = DesktopPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (!veryCompact) {
                         Text(
-                            "EST. 2019 · Owner dashboard",
-                            style = MaterialTheme.typography.labelSmall,
+                            "EST. 2019 · Owner dashboard · $selectedTitle",
+                            style = MaterialTheme.typography.labelMedium,
                             color = DesktopMuted,
                             maxLines = 1,
                             softWrap = false,
@@ -230,51 +257,11 @@ private fun DesktopOwnerTopBar(
                         )
                     }
                 }
-                Spacer(Modifier.width(if (compact) 6.dp else 12.dp))
-                if (selectedTitle != "Overview") {
-                    if (veryCompact) {
-                        IconButton(onClick = onHome) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back to Overview",
-                                tint = DesktopPrimary,
-                            )
-                        }
-                    } else {
-                        TextButton(onClick = onHome) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back to Overview",
-                                tint = DesktopPrimary,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Back / Home (Overview)",
-                                color = DesktopPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(if (compact) 4.dp else 10.dp))
-                }
-                Text(
-                    selectedTitle,
-                    modifier = Modifier.weight(1f),
-                    style = if (compact) {
-                        MaterialTheme.typography.titleMedium
-                    } else {
-                        MaterialTheme.typography.titleLarge
-                    },
-                    color = DesktopPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+
                 if (!compact) {
-                    Spacer(Modifier.width(12.dp))
-                    DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
+                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                        DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
+                    }
                 }
             }
         }

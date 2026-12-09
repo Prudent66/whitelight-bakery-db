@@ -32,17 +32,23 @@ fun ProductionOutputsScreen(state: BakeryAppState) {
     val outputs = state.productionOutputs.filter { it.batchId in visibleBatchIds }
     val totalProduced = outputs.filter { it.status == "posted" }.sumOf { it.producedQuantity }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            text = "Finished output: ${outputs.size} line(s), $totalProduced produced",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        ProductionEntryCard(state, "output")
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                Text(
+                    text = "Finished output: ${outputs.size} line(s), $totalProduced produced",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                ProductionEntryCard(state, "output")
+            }
+        }
         if (outputs.isEmpty()) {
-            EmptyState("No finished output recorded yet. Complete a production batch first.")
+            item { EmptyState("No finished output recorded yet. Complete a production batch first.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(outputs, key = { it.id }) { output ->
+            items(outputs, key = { it.id }) { output ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -62,7 +68,6 @@ fun ProductionOutputsScreen(state: BakeryAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

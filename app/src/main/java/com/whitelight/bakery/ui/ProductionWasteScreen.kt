@@ -32,17 +32,23 @@ fun ProductionWasteScreen(state: BakeryAppState) {
     val waste = state.productionWaste.filter { it.batchId in visibleBatchIds }
     val totalWaste = waste.filter { it.status == "posted" }.sumOf { it.quantity }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            text = "Production waste: ${waste.size} line(s), $totalWaste units",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        ProductionEntryCard(state, "waste")
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                Text(
+                    text = "Production waste: ${waste.size} line(s), $totalWaste units",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                ProductionEntryCard(state, "waste")
+            }
+        }
         if (waste.isEmpty()) {
-            EmptyState("No waste recorded yet. Waste is entered when a batch is completed.")
+            item { EmptyState("No waste recorded yet. Waste is entered when a batch is completed.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(waste, key = { it.id }) { row ->
+            items(waste, key = { it.id }) { row ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -62,7 +68,6 @@ fun ProductionWasteScreen(state: BakeryAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

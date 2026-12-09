@@ -33,13 +33,19 @@ fun DesktopProductionWasteScreen(state: DesktopAppState) {
     val waste = state.productionWaste.filter { it.batchId in visibleBatchIds }
     val totalWaste = waste.filter { it.status == "posted" }.sumOf { it.quantity }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Production waste (${waste.size}) - $totalWaste units", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(12.dp))
-        DesktopProductionEntryCard(state, "waste")
-        Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(waste, key = { it.id }) { row ->
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                Text("Production waste (${waste.size}) - $totalWaste units", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+                Spacer(Modifier.height(12.dp))
+                DesktopProductionEntryCard(state, "waste")
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        items(waste, key = { it.id }) { row ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -58,7 +64,6 @@ fun DesktopProductionWasteScreen(state: DesktopAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

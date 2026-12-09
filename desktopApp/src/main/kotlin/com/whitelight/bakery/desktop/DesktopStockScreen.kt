@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +38,11 @@ fun DesktopStockScreen(
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Row(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
+    BakeryScrollableColumn(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
         Column(modifier = Modifier.weight(1f)) {
             DesktopStockMovementEntryCard(state)
             if (onNavigate != null) {
@@ -56,8 +56,8 @@ fun DesktopStockScreen(
             Spacer(Modifier.height(12.dp))
             Text("Items (${state.items.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
             Spacer(Modifier.height(8.dp))
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.items, key = { "item-${it.id}" }) { item ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.items.forEach { item ->
                     DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -95,8 +95,8 @@ fun DesktopStockScreen(
                     else "No stock balances were updated on $balanceDateFilter.",
                 )
             }
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleBalances, key = { "balance-${it.id}" }) { balance ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                visibleBalances.forEach { balance ->
                     DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -120,4 +120,5 @@ fun DesktopStockScreen(
             }
         }
     }
+}
 }

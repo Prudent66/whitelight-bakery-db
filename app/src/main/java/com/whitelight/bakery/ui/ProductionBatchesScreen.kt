@@ -67,7 +67,12 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
         batchDateFilter.isBlank() || batch.plannedDate == batchDateFilter
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         if (state.canManageProduction) {
             Button(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide batch form" else "New production batch")
@@ -154,21 +159,23 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
         )
         Spacer(Modifier.height(8.dp))
         Text("Production batches (${visibleBatches.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (visibleBatches.isEmpty()) {
-            EmptyState(
-                if (batchDateFilter.isBlank()) "No production batches yet."
-                else "No production batches planned for $batchDateFilter.",
-            )
+            item {
+                EmptyState(
+                    if (batchDateFilter.isBlank()) "No production batches yet."
+                    else "No production batches planned for $batchDateFilter.",
+                )
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleBatches, key = { it.id }) { batch ->
+            items(visibleBatches, key = { it.id }) { batch ->
                     val summary = state.batchSummaries.firstOrNull { it.batchId == batch.id }
                     val outputItemId = state.productionOutputs.firstOrNull { it.batchId == batch.id }?.itemId
                     BatchRow(state, batch, recipeLabel(batch.recipeId), warehouseLabel(batch.inputWarehouseId), warehouseLabel(batch.outputWarehouseId), summary?.yieldPct, summary?.consumedCost, outputItemId) { error ->
                         actionError = error
                     }
                 }
-            }
         }
     }
 }

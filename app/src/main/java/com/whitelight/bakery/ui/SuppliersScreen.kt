@@ -29,74 +29,81 @@ import com.whitelight.bakery.state.BakeryAppState
 @Composable
 fun SuppliersScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(state.suppliers.isEmpty()) }
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        if (state.canCreatePurchaseOrders) {
-            Button(onClick = { showForm = !showForm }) {
-                Text(if (showForm) "Hide supplier form" else "New supplier")
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
+                if (state.canCreatePurchaseOrders) {
+                    Button(onClick = { showForm = !showForm }) {
+                        Text(if (showForm) "Hide supplier form" else "New supplier")
+                    }
+                }
+                if (showForm && state.canCreatePurchaseOrders) {
+                    Spacer(Modifier.height(8.dp))
+                    SupplierEntryForm(
+                        state = state,
+                        onCreated = { showForm = false },
+                        onCancel = { showForm = false },
+                        embedded = false,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "${state.suppliers.size} supplier(s) in view",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             }
         }
-        if (showForm && state.canCreatePurchaseOrders) {
-            Spacer(Modifier.height(8.dp))
-            SupplierEntryForm(
-                state = state,
-                onCreated = { showForm = false },
-                onCancel = { showForm = false },
-                embedded = false,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "${state.suppliers.size} supplier(s) in view",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
         if (state.suppliers.isEmpty()) {
-            EmptyState("No suppliers yet for this factory. Use \"New supplier\" above to add one.")
+            item {
+                EmptyState("No suppliers yet for this factory. Use \"New supplier\" above to add one.")
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.suppliers, key = { it.id }) { supplier ->
-                    val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp)) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${supplier.code}  -  ${supplier.name}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = listOfNotNull(
-                                        supplier.contactPerson,
-                                        supplier.phone,
-                                        supplier.email,
-                                    ).joinToString("  |  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Text(
-                                    text = "Terms: ${supplier.paymentTermsDays} days" +
-                                        if (supplier.isActive) "" else "  |  Inactive",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Outstanding",
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                                Text(
-                                    text = money(balance?.outstanding ?: 0.0),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = "Received ${money(balance?.receivedTotal ?: 0.0)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+            items(state.suppliers, key = { it.id }) { supplier ->
+                val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Row(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${supplier.code}  -  ${supplier.name}",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = listOfNotNull(
+                                    supplier.contactPerson,
+                                    supplier.phone,
+                                    supplier.email,
+                                ).joinToString("  |  "),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                text = "Terms: ${supplier.paymentTermsDays} days" +
+                                    if (supplier.isActive) "" else "  |  Inactive",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Outstanding",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Text(
+                                text = money(balance?.outstanding ?: 0.0),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = "Received ${money(balance?.receivedTotal ?: 0.0)}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }

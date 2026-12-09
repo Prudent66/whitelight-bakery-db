@@ -72,7 +72,12 @@ fun DesktopTransferScreen(
     fun factoryLabel(id: String): String =
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Inter-factory transfers (${visibleTransfers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -228,15 +233,18 @@ fun DesktopTransferScreen(
         DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
         Spacer(Modifier.height(8.dp))
+            }
+        }
 
         if (visibleTransfers.isEmpty()) {
-            DesktopEmptyState(
-                if (requestDateFilter.isBlank()) "No inter-factory transfers yet."
-                else "No inter-factory transfers match this request date.",
-            )
+            item {
+                DesktopEmptyState(
+                    if (requestDateFilter.isBlank()) "No inter-factory transfers yet."
+                    else "No inter-factory transfers match this request date.",
+                )
+            }
         }
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visibleTransfers, key = { it.id }) { transfer ->
+        items(visibleTransfers, key = { it.id }) { transfer ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -300,7 +308,6 @@ fun DesktopTransferScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

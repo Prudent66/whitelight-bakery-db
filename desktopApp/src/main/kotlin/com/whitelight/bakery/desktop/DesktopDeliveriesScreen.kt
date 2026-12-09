@@ -51,7 +51,12 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
         it.salesOrderId == orderId && it.quantityDelivered < it.quantityOrdered
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Deliveries (${state.deliveries.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -118,10 +123,10 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
 
         Spacer(Modifier.height(12.dp))
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.deliveries, key = { it.id }) { delivery ->
-                DeliveryRow(state, delivery, ::itemLabel, ::warehouseLabel) { error -> actionError = error }
             }
+        }
+        items(state.deliveries, key = { it.id }) { delivery ->
+            DeliveryRow(state, delivery, ::itemLabel, ::warehouseLabel) { error -> actionError = error }
         }
     }
 }

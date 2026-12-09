@@ -31,7 +31,12 @@ import java.util.Locale
 @Composable
 fun DesktopSuppliersScreen(state: DesktopAppState) {
     var showForm by remember { mutableStateOf(state.suppliers.isEmpty()) }
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Suppliers (${state.suppliers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
             Spacer(Modifier.weight(1f))
@@ -52,11 +57,14 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
             )
         }
         Spacer(Modifier.height(12.dp))
+            }
+        }
         if (state.suppliers.isEmpty()) {
-            DesktopEmptyState("No suppliers yet for this factory. Use \"New supplier\" above to add one.")
+            item {
+                DesktopEmptyState("No suppliers yet for this factory. Use \"New supplier\" above to add one.")
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.suppliers, key = { it.id }) { supplier ->
+            items(state.suppliers, key = { it.id }) { supplier ->
                     val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
                     DesktopSurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -85,7 +93,6 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

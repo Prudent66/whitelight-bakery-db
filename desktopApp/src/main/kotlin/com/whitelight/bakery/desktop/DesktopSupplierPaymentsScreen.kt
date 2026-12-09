@@ -42,7 +42,12 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
     fun supplierLabel(id: String): String =
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         Text("Supplier payments (${state.supplierPayments.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
@@ -125,9 +130,10 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
             )
         }
 
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.supplierPayments, key = { it.id }) { payment ->
+        items(state.supplierPayments, key = { it.id }) { payment ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -143,5 +149,4 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 }
             }
         }
-    }
 }

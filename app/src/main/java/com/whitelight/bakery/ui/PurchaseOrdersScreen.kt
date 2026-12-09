@@ -86,7 +86,12 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         if (state.canCreatePurchaseOrders) {
             Button(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide order form" else "New purchase order")
@@ -303,14 +308,17 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
         )
         Spacer(Modifier.height(8.dp))
         Text("Purchase orders (${visibleOrders.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (visibleOrders.isEmpty()) {
-            EmptyState(
-                if (orderDateFilter.isBlank()) "No purchase orders yet."
-                else "No purchase orders recorded on $orderDateFilter.",
-            )
+            item {
+                EmptyState(
+                    if (orderDateFilter.isBlank()) "No purchase orders yet."
+                    else "No purchase orders recorded on $orderDateFilter.",
+                )
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleOrders, key = { it.id }) { order ->
+            items(visibleOrders, key = { it.id }) { order ->
                     val lines = state.purchaseOrderItems.filter { it.purchaseOrderId == order.id }
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -353,7 +361,6 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         }
                     }
                 }
-            }
         }
     }
 }

@@ -56,7 +56,12 @@ fun DeliveriesScreen(state: BakeryAppState) {
         it.salesOrderId == orderId && it.quantityDelivered < it.quantityOrdered
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Column {
         if (state.canCreateSalesOrders) {
             Button(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide delivery form" else "Schedule delivery")
@@ -135,14 +140,14 @@ fun DeliveriesScreen(state: BakeryAppState) {
         Spacer(Modifier.height(8.dp))
         ErrorBanner(actionError, onDismiss = { actionError = null })
         Text("Deliveries (${state.deliveries.size})", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (state.deliveries.isEmpty()) {
-            EmptyState("No deliveries scheduled yet.")
+            item { EmptyState("No deliveries scheduled yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.deliveries, key = { it.id }) { delivery ->
-                    DeliveryRow(state, delivery, itemLabel(null), orderLabel(delivery.salesOrderId), warehouseLabel(delivery.warehouseId)) { error ->
-                        actionError = error
-                    }
+            items(state.deliveries, key = { it.id }) { delivery ->
+                DeliveryRow(state, delivery, itemLabel(null), orderLabel(delivery.salesOrderId), warehouseLabel(delivery.warehouseId)) { error ->
+                    actionError = error
                 }
             }
         }
