@@ -658,7 +658,7 @@ class AuthSession {
     }
 }
 
-class BakeryException(message: String) : Exception(message)
+open class BakeryException(message: String) : Exception(message)
 
 /** A 401 from PostgREST/GoTrue; the repository attempts one token refresh and retry. */
 class BakeryAuthException(message: String) : BakeryException(message)
