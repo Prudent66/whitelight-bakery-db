@@ -160,26 +160,25 @@ fun withPackagingNote(userNotes: String?, packaging: String): String =
 fun availableStockText(item: Item, availableBaseQuantity: Double): String {
     val spec = packagingSpecFor(item)
     val quantity = formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))
-    return if (spec.kind == PackagingKind.GENERIC) {
-        "Available: $quantity ${spec.baseUnit}"
-    } else {
-        val packs = if (spec.unitsPerPack > 0.0) {
-            formatQuantity(availableBaseQuantity.coerceAtLeast(0.0) / spec.unitsPerPack)
-        } else {
-            "0"
-        }
-        "Available: $quantity ${spec.baseUnit} ($packs x ${spec.packSizeLabel})"
+    // Determine the human‑readable unit label from the packaging kind.
+    val unitLabel = when (spec.kind) {
+        PackagingKind.FLOUR_SUGAR -> "bags"
+        PackagingKind.OIL -> "Gallons"
+        PackagingKind.CRATE -> "Crate"
+        PackagingKind.SALT -> "Bags"
+        PackagingKind.PIECE -> "pcs"
+        PackagingKind.GENERIC -> spec.baseUnit
     }
+    return "Available: $quantity $unitLabel"
 }
 
-/** Picker label: `RAW-FLOUR - Flour — Available: 150 kg (3 x 50kg bag)`. */
+/** Picker label: `RAW-FLOUR - Flour — Available: 0 bags`. */
 fun itemPickerLabel(item: Item, availableBaseQuantity: Double): String =
-    "${item.code} - ${item.name} (${item.unit}) — ${availableStockText(item, availableBaseQuantity)}"
+    "${item.code} - ${item.name} - Available: ${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} bags"
 
 /** Picker label for finished goods, which do not use packaging conversions. */
 fun finishedGoodPickerLabel(item: Item, availableBaseQuantity: Double): String =
-    "${item.code} - ${item.name} (${item.unit}) — Available: " +
-        "${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${item.unit}"
+    "${item.code} - ${item.name} - Available: ${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${item.unit}"
 
 fun formatPackSize(value: Double): String = formatQuantity(value)
 
