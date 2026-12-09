@@ -55,6 +55,7 @@ private fun isJwt(value: String?): Boolean {
 
 private const val MAX_TRANSIENT_RETRIES = 3
 private const val INITIAL_BACKOFF_MS = 400L
+private const val TOKEN_REFRESH_MARGIN_MS = 50L * 60L * 1000L
 
 private fun isTransientNetworkFailure(e: Throwable): Boolean = when (e) {
     is UnknownHostException, is SocketTimeoutException, is ConnectException -> true
@@ -173,10 +174,57 @@ class BakeryRepository(
         } catch (_: Exception) {
             ""
         }
+        if (status.value == 401) {
+            throw BakeryAuthException(postgrestError(text, status.value))
+        }
         if (status.value !in 200..299) {
             throw BakeryException(postgrestError(text, status.value))
         }
         return text
+    }
+
+    /**
+     * Supabase access tokens expire after about an hour. Refresh proactively
+     * when the current token is older than the safety margin, then retry once
+     * on a 401. The refresh call never recurses into this helper.
+     */
+    private suspend fun ensureFreshSession() {
+        if (session.refreshToken.isNullOrBlank()) return
+        if (session.accessToken == null) return
+        val issuedAt = session.accessTokenIssuedAtMs
+        if (issuedAt <= 0L) return
+        if (System.currentTimeMillis() - issuedAt < TOKEN_REFRESH_MARGIN_MS) return
+        refreshAccessToken()
+    }
+
+    private suspend fun refreshAccessToken(): Boolean {
+        val refresh = session.refreshToken?.takeIf { it.isNotBlank() } ?: return false
+        return try {
+            val text = client.post("$baseUrl/auth/v1/token?grant_type=refresh_token") {
+                header("apikey", anonKey)
+                contentType(ContentType.Application.Json)
+                setBody(RefreshTokenRequest(refresh))
+            }.requireSuccessBody()
+            val token: TokenResponse = BakeryJson.decodeFromString(text)
+            val jwt = token.accessToken?.takeIf(::isJwt) ?: return false
+            session.accessToken = jwt
+            session.refreshToken = token.refreshToken ?: refresh
+            session.accessTokenIssuedAtMs = System.currentTimeMillis()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Refresh an expired JWT before an RPC and retry the request exactly once. */
+    private suspend fun executeWithAuthRefresh(request: suspend () -> HttpResponse): String {
+        ensureFreshSession()
+        return try {
+            request().requireSuccessBody()
+        } catch (e: BakeryAuthException) {
+            if (!refreshAccessToken()) throw e
+            request().requireSuccessBody()
+        }
     }
 
     private suspend inline fun <reified T> HttpResponse.decodeSuccess(): T {
@@ -218,12 +266,15 @@ class BakeryRepository(
         table: String,
         vararg filters: Pair<String, String>,
     ): List<T> = try {
-        retryTransientNetwork {
-            client.get("$baseUrl/rest/v1/$table") {
-                supabaseHeaders()
-                filters.forEach { (key, value) -> parameter(key, value) }
-            }.decodeSuccess<List<T>>()
+        val text = executeWithAuthRefresh {
+            retryTransientNetwork {
+                client.get("$baseUrl/rest/v1/$table") {
+                    supabaseHeaders()
+                    filters.forEach { (key, value) -> parameter(key, value) }
+                }
+            }
         }
+        BakeryJson.decodeFromString<List<T>>(text)
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -231,11 +282,13 @@ class BakeryRepository(
     /** Call a void-returning Postgres RPC with a typed, serializable request. */
     private suspend inline fun <reified T : Any> rpc(function: String, body: T) {
         try {
-            client.post("$baseUrl/rest/v1/rpc/$function") {
-                supabaseHeaders()
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }.requireSuccessBody()
+            executeWithAuthRefresh {
+                client.post("$baseUrl/rest/v1/rpc/$function") {
+                    supabaseHeaders()
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            }
         } catch (e: Exception) {
             throw mapFailure(e)
         }
@@ -246,11 +299,14 @@ class BakeryRepository(
         function: String,
         body: T,
     ): R = try {
-        client.post("$baseUrl/rest/v1/rpc/$function") {
-            supabaseHeaders()
-            contentType(ContentType.Application.Json)
-            setBody(body)
-        }.decodeSuccess()
+        val text = executeWithAuthRefresh {
+            client.post("$baseUrl/rest/v1/rpc/$function") {
+                supabaseHeaders()
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+        BakeryJson.decodeFromString<R>(text)
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -264,13 +320,16 @@ class BakeryRepository(
         function: String,
         body: T,
     ): List<R> = try {
-        retryTransientNetwork {
-            client.post("$baseUrl/rest/v1/rpc/$function") {
-                supabaseHeaders()
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }.decodeSuccess<List<R>>()
+        val text = executeWithAuthRefresh {
+            retryTransientNetwork {
+                client.post("$baseUrl/rest/v1/rpc/$function") {
+                    supabaseHeaders()
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            }
         }
+        BakeryJson.decodeFromString<List<R>>(text)
     } catch (e: Exception) {
         throw mapFailure(e)
     }
@@ -303,6 +362,8 @@ class BakeryRepository(
             // Store the JWT *before* any profile/RPC read so RLS sees the signed-in user
             // and no request ever falls back to an empty Authorization header.
             session.accessToken = jwt
+            session.refreshToken = token.refreshToken
+            session.accessTokenIssuedAtMs = System.currentTimeMillis()
 
             val userId = token.user?.id
                 ?: throw BakeryException("Supabase did not return a user id for this account.")
@@ -821,9 +882,10 @@ class BakeryRepository(
         orderDate: String,
         notes: String? = null,
         items: List<SalesOrderItemInput>,
+        factoryId: String? = null,
     ): String = rpcReturning(
         "create_sales_order",
-        CreateSalesOrderRequest(customerId, orderDate, notes, items),
+        CreateSalesOrderRequest(customerId, orderDate, notes, items, factoryId),
     )
 
     suspend fun confirmSalesOrder(salesOrderId: String) =
@@ -1068,6 +1130,11 @@ class BakeryRepository(
     private data class TokenRequest(val email: String, val password: String)
 
     @Serializable
+    private data class RefreshTokenRequest(
+        @SerialName("refresh_token") val refreshToken: String,
+    )
+
+    @Serializable
     private data class SignUpRequest(
         val email: String,
         val password: String,
@@ -1112,6 +1179,7 @@ class BakeryRepository(
     @Serializable
     private data class TokenResponse(
         @SerialName("access_token") val accessToken: String? = null,
+        @SerialName("refresh_token") val refreshToken: String? = null,
         @SerialName("token_type") val tokenType: String? = null,
         val user: AuthUser? = null,
         val error: String? = null,
@@ -1272,6 +1340,7 @@ class BakeryRepository(
         @SerialName("p_order_date") val orderDate: String,
         @SerialName("p_notes") val notes: String? = null,
         @SerialName("p_items") val items: List<SalesOrderItemInput>,
+        @SerialName("p_factory_id") val factoryId: String? = null,
     )
 
     @Serializable

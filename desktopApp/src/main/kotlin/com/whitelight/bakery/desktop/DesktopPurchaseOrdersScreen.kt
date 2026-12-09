@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,7 +25,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.PackagingSpec
 import com.whitelight.bakery.shared.PoItemInput
+import com.whitelight.bakery.shared.finishedGoodPickerLabel
+import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.isTransferableRawMaterial
+import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingBaseUnitCost
+import com.whitelight.bakery.shared.packagingNote
+import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.packagingTotal
+import com.whitelight.bakery.shared.withPackagingNote
+
+private val DESKTOP_PO_BAG_SIZE_OPTIONS = listOf(50.0, 100.0)
+private val DESKTOP_PO_GALLON_SIZE_OPTIONS = listOf(20.0, 25.0)
 
 /** Purchase orders: create, approve/cancel, then receive partially. */
 @Composable
@@ -39,12 +53,28 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     var orderDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var expectedDate by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var bagSizeKg by remember { mutableStateOf(50.0) }
+    var litresPerGallon by remember { mutableStateOf(20.0) }
+    var customGallonText by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var formSuccess by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     var orderDateFilter by remember { mutableStateOf("") }
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
     }
+
+    val selectedSupplier = state.suppliers.firstOrNull { it.id == supplierId }
+    val stockFactoryId = selectedSupplier?.factoryId ?: state.selectedFactoryId
+    val selectedItem = state.items.firstOrNull { it.id == itemId }
+    val isRawMaterial = selectedItem?.isTransferableRawMaterial() == true
+    val spec: PackagingSpec? = selectedItem
+        ?.takeIf { isRawMaterial }
+        ?.let { packagingSpecFor(it, bagSizeKg, litresPerGallon) }
+    val count = quantityText.toDoubleOrNull()
+    val unitPrice = costText.toDoubleOrNull() ?: 0.0
+    val total = if (count != null) packagingTotal(count, unitPrice) else null
 
     fun supplierLabel(id: String): String =
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -78,14 +108,92 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    DesktopPickerMenu("Item", state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name} (${it.unit})" }, itemId) { itemId = it }
+                    DesktopPickerMenu(
+                        "Item",
+                        state.items.filter { it.isActive }.map { item ->
+                            item.id to itemPickerLabel(item, state.availableStock(item.id, stockFactoryId))
+                        },
+                        itemId,
+                    ) { itemId = it }
+                    if (selectedItem != null) {
+                        Text(
+                            text = if (isRawMaterial) {
+                                "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock and costing."
+                            } else {
+                                "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    }
+                    if (spec?.supportsBagSize == true) {
+                        Spacer(Modifier.height(8.dp))
+                        DesktopPickerMenu(
+                            "Bag size",
+                            DESKTOP_PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg bag" },
+                            bagSizeKg.toString(),
+                        ) { bagSizeKg = it.toDoubleOrNull() ?: 50.0 }
+                    }
+                    if (spec?.supportsGallonSize == true) {
+                        Spacer(Modifier.height(8.dp))
+                        DesktopPickerMenu(
+                            "Litres per gallon",
+                            DESKTOP_PO_GALLON_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}L gallon" } +
+                                ("custom" to "Custom litres per gallon"),
+                            DESKTOP_PO_GALLON_SIZE_OPTIONS.firstOrNull { it == litresPerGallon }?.toString() ?: "custom",
+                        ) { value ->
+                            if (value == "custom") {
+                                customGallonText = litresPerGallon.toString()
+                            } else {
+                                litresPerGallon = value.toDoubleOrNull() ?: 20.0
+                            }
+                        }
+                        if (customGallonText.isNotBlank() ||
+                            DESKTOP_PO_GALLON_SIZE_OPTIONS.none { it == litresPerGallon }
+                        ) {
+                            OutlinedTextField(
+                                value = customGallonText,
+                                onValueChange = {
+                                    customGallonText = it
+                                    it.toDoubleOrNull()?.takeIf { value -> value > 0.0 }?.let { value ->
+                                        litresPerGallon = value
+                                    }
+                                },
+                                label = { Text("Custom litres per gallon") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = quantityText,
+                        onValueChange = { quantityText = it },
+                        label = { Text(spec?.quantityHeader ?: "Quantity") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = costText, onValueChange = { costText = it }, label = { Text("Unit cost") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                }
-                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = costText,
+                        onValueChange = { costText = it },
+                        label = { Text(spec?.unitPriceLabel ?: "Unit cost") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (total != null && total > 0.0) {
+                        Text(
+                            text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
+                                formatMoney(total) +
+                                (spec?.let {
+                                    " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})"
+                                } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DesktopPrimary,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     DesktopDatePickerField(
                         value = orderDate,
                         onValueChange = { orderDate = it },
@@ -100,55 +208,78 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         modifier = Modifier.fillMaxWidth(),
                         allowClear = true,
                     )
-                    Spacer(Modifier.height(8.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = {
-                        val quantity = quantityText.toDoubleOrNull()
-                        val cost = costText.toDoubleOrNull()
-                        if (supplierId == null || itemId == null || quantity == null || quantity <= 0 || cost == null || cost < 0) {
-                            formError = "Choose supplier and item, then enter a positive quantity and non-negative cost."
-                        } else {
-                            state.createPurchaseOrder(
-                                supplierId!!,
-                                orderDate,
-                                expectedDate.takeIf { it.length == 10 },
-                                notes.takeIf { it.isNotBlank() },
-                                listOf(PoItemInput(itemId!!, quantity, cost)),
-                            ) { error ->
-                                formError = error
-                                if (error == null) {
-                                    quantityText = ""
-                                    costText = ""
-                                    orderDate = desktopTodayIsoDate()
-                                    expectedDate = ""
-                                    notes = ""
+                    DesktopSuccessCard(formSuccess, onDismiss = { formSuccess = null })
+                    DesktopErrorCard(formError, onDismiss = { formError = null })
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val quantity = quantityText.toDoubleOrNull()
+                            val cost = costText.toDoubleOrNull()
+                            if (supplierId == null || selectedItem == null || quantity == null ||
+                                quantity <= 0 || cost == null || cost < 0
+                            ) {
+                                formError = "Choose supplier and item, then enter a positive quantity and non-negative cost."
+                            } else {
+                                val packaging = spec
+                                val baseQuantity = packaging
+                                    ?.let { packagingBaseQuantity(it, quantity) }
+                                    ?: quantity
+                                val baseUnitCost = packaging
+                                    ?.let { packagingBaseUnitCost(it, cost) }
+                                    ?: cost
+                                val finalNotes = packaging
+                                    ?.let {
+                                        withPackagingNote(
+                                            notes,
+                                            packagingNote(it, quantity, cost, includeBaseQuantity = false),
+                                        )
+                                    }
+                                    ?: notes.takeIf { it.isNotBlank() }
+                                state.createPurchaseOrder(
+                                    supplierId = supplierId!!,
+                                    orderDate = orderDate,
+                                    expectedDate = expectedDate.takeIf { it.length == 10 },
+                                    notes = finalNotes,
+                                    items = listOf(PoItemInput(selectedItem.id, baseQuantity, baseUnitCost)),
+                                ) { error ->
+                                    formError = error
+                                    if (error == null) {
+                                        formSuccess = "Purchase order created: " +
+                                            "${formatQuantity(quantity)} x " +
+                                            "${packaging?.packSizeLabel ?: selectedItem.unit}" +
+                                            " for ${formatMoney(packagingTotal(quantity, cost))}."
+                                        quantityText = ""
+                                        costText = ""
+                                        orderDate = desktopTodayIsoDate()
+                                        expectedDate = ""
+                                        notes = ""
+                                    }
                                 }
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DesktopPrimary,
-                        contentColor = DesktopWhite,
-                    ),
-                ) {
-                    Text("Create order", maxLines = 1, softWrap = false)
-                }
-                Spacer(Modifier.height(12.dp))
+                        },
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DesktopPrimary,
+                            contentColor = DesktopWhite,
+                        ),
+                    ) {
+                        Text(if (state.isSaving) "Saving..." else "Create order", maxLines = 1, softWrap = false)
+                    }
                 }
             }
-            DesktopErrorCard(
-                formError,
-                onDismiss = { formError = null },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
         }
 
         Spacer(Modifier.height(12.dp))
+        DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
+        Spacer(Modifier.height(12.dp))
         DesktopDatePickerField(
             value = orderDateFilter,
             onValueChange = { orderDateFilter = it },
@@ -178,12 +309,31 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                             lines.forEach { line ->
                                 Text("${itemLabel(line.itemId)}: ${line.quantityReceived}/${line.quantityOrdered} @ ${money(line.unitCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             }
+                            order.notes?.takeIf { it.isNotBlank() }?.let { packagingNotes ->
+                                Text(packagingNotes, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                            }
                         }
                         if (order.status == "draft") {
-                            Button(onClick = { state.approvePurchaseOrder(order.id) { actionError = it } }) { Text("Approve") }
+                            Button(
+                                onClick = {
+                                    state.approvePurchaseOrder(order.id) { error ->
+                                        actionError = error
+                                        if (error == null) actionSuccess = "Order ${order.poNumber} approved."
+                                    }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text("Approve") }
                         }
                         if (order.status in setOf("draft", "approved")) {
-                            TextButton(onClick = { state.cancelPurchaseOrder(order.id) { actionError = it } }) { Text("Cancel") }
+                            TextButton(
+                                onClick = {
+                                    state.cancelPurchaseOrder(order.id) { error ->
+                                        actionError = error
+                                        if (error == null) actionSuccess = "Order ${order.poNumber} cancelled."
+                                    }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text("Cancel") }
                         }
                     }
                 }

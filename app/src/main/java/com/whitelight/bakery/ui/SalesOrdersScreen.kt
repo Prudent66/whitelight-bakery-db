@@ -24,6 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
+import com.whitelight.bakery.shared.finishedGoodPickerLabel
+import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.isSellableFinishedProduct
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Order creation validates stock; confirmation validates the credit limit. */
@@ -42,10 +46,23 @@ fun SalesOrdersScreen(
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     var orderDateFilter by remember { mutableStateOf("") }
     val visibleOrders = state.salesOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
     }
+    val visibleCustomers = state.customers.filter { customer ->
+        customer.isActive && (state.selectedFactoryId == null || customer.factoryId == state.selectedFactoryId)
+    }
+    val sellableItems = state.items.filter { it.isActive && it.isSellableFinishedProduct() }
+    val selectedItem = state.items.firstOrNull { it.id == itemId }
+    // Stock shown beside the picker follows the chosen customer's factory; when
+    // the owner has not chosen a customer yet, fall back to the selected factory.
+    val stockFactoryId = state.customers.firstOrNull { it.id == customerId }?.factoryId
+        ?: state.selectedFactoryId
+    val quantity = quantityText.toDoubleOrNull()
+    val price = priceText.toDoubleOrNull() ?: 0.0
+    val total = if (quantity != null) quantity * price else null
 
     fun customerLabel(id: String?): String =
         state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
@@ -68,7 +85,7 @@ fun SalesOrdersScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     PickerMenu(
                         label = "Customer",
-                        options = state.customers.filter { it.isActive }.map { it.id to "${it.code} - ${it.name}" },
+                        options = visibleCustomers.map { it.id to "${it.code} - ${it.name}" },
                         selectedId = customerId,
                         onSelect = { customerId = it },
                     )
@@ -91,7 +108,9 @@ fun SalesOrdersScreen(
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Item",
-                        options = state.items.filter { it.isActive && it.kind == "finished_product" }.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                        options = sellableItems.map { item ->
+                            item.id to finishedGoodPickerLabel(item, state.availableStock(item.id, stockFactoryId))
+                        },
                         selectedId = itemId,
                         onSelect = { itemId = it },
                     )
@@ -100,6 +119,13 @@ fun SalesOrdersScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (selectedItem != null) {
+                        Text(
+                            text = "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (onNavigate != null) {
                         Row {
                             TextButton(onClick = { onNavigate("Stock", null) }) { Text("Open Stock Entry") }
@@ -110,6 +136,13 @@ fun SalesOrdersScreen(
                     DecimalTextField(value = quantityText, onValueChange = { quantityText = it }, label = "Quantity", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = priceText, onValueChange = { priceText = it }, label = "Unit price", modifier = Modifier.fillMaxWidth())
+                    if (total != null && total > 0.0) {
+                        Text(
+                            text = "Total = ${formatQuantity(quantity ?: 0.0)} x ${formatMoney(price)} = ${formatMoney(total)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     BakeryDatePickerField(
                         value = orderDate,
@@ -133,6 +166,7 @@ fun SalesOrdersScreen(
                                     orderDate = orderDate,
                                     notes = notes.takeIf { it.isNotBlank() },
                                     items = listOf(SalesOrderItemInput(itemId!!, quantity, price)),
+                                    factoryId = stockFactoryId,
                                 ) { error ->
                                     formError = error
                                     if (error == null) {
@@ -141,17 +175,20 @@ fun SalesOrdersScreen(
                                         priceText = ""
                                         orderDate = todayIsoDate()
                                         notes = ""
+                                        actionSuccess = "Sales order created successfully."
                                     }
                                 }
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Create order") }
+                        enabled = !state.isSaving,
+                    ) { Text(if (state.isSaving) "Saving..." else "Create order") }
                 }
             }
         }
 
         Spacer(Modifier.height(8.dp))
+        SuccessBanner(actionSuccess, onDismiss = { actionSuccess = null })
         ErrorBanner(actionError, onDismiss = { actionError = null })
         BakeryDatePickerField(
             value = orderDateFilter,
@@ -187,10 +224,26 @@ fun SalesOrdersScreen(
                             }
                             Row {
                                 if (state.canConfirmSalesOrders && order.status == "draft") {
-                                    Button(onClick = { state.confirmSalesOrder(order.id) { actionError = it } }) { Text("Confirm") }
+                                    Button(
+                                        onClick = {
+                                            state.confirmSalesOrder(order.id) { error ->
+                                                actionError = error
+                                                if (error == null) actionSuccess = "Order ${order.soNumber} confirmed."
+                                            }
+                                        },
+                                        enabled = !state.isSaving,
+                                    ) { Text("Confirm") }
                                 }
                                 if (state.canConfirmSalesOrders && order.status in setOf("draft", "confirmed")) {
-                                    TextButton(onClick = { state.cancelSalesOrder(order.id) { actionError = it } }) { Text("Cancel") }
+                                    TextButton(
+                                        onClick = {
+                                            state.cancelSalesOrder(order.id) { error ->
+                                                actionError = error
+                                                if (error == null) actionSuccess = "Order ${order.soNumber} cancelled."
+                                            }
+                                        },
+                                        enabled = !state.isSaving,
+                                    ) { Text("Cancel") }
                                 }
                             }
                         }

@@ -621,6 +621,17 @@ data class AuditLogEntry(
 
 class AuthSession {
     var accessToken: String? = null
+
+    /**
+     * GoTrue refresh token. Kept only in memory, exactly like the access token.
+     * It lets the repository refresh an expired JWT before an RPC instead of
+     * surfacing a raw 401 to the operator.
+     */
+    var refreshToken: String? = null
+
+    /** Epoch millis when [accessToken] was issued/received; used for proactive refresh. */
+    var accessTokenIssuedAtMs: Long = 0L
+
     var userId: String? = null
     var role: BakeryRole? = null
     var factoryId: String? = null
@@ -634,6 +645,8 @@ class AuthSession {
 
     fun clear() {
         accessToken = null
+        refreshToken = null
+        accessTokenIssuedAtMs = 0L
         userId = null
         role = null
         factoryId = null
@@ -646,6 +659,9 @@ class AuthSession {
 }
 
 class BakeryException(message: String) : Exception(message)
+
+/** A 401 from PostgREST/GoTrue; the repository attempts one token refresh and retry. */
+class BakeryAuthException(message: String) : BakeryException(message)
 
 /** The three roles allowed to use Staff / Attendance / Payroll tools on Android. */
 fun canUseWorkforceTools(role: BakeryRole?): Boolean =

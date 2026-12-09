@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.RecipeIngredientInput
+import com.whitelight.bakery.shared.isTransferableRawMaterial
+import com.whitelight.bakery.shared.itemPickerLabel
 
 private data class DesktopIngredientDraft(
     val itemId: String? = null,
@@ -43,6 +45,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
     val drafts = remember { mutableStateListOf(DesktopIngredientDraft()) }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.name ?: "Select item"
@@ -57,7 +60,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
         state.recipes.filter { it.factoryId == state.selectedFactoryId }
     }
     val finishedGoods = state.items.filter { it.isActive && it.kind == "finished_product" }
-    val rawMaterials = state.items.filter { it.isActive && it.kind == "raw_material" }
+    val rawMaterials = state.items.filter { it.isActive && it.isTransferableRawMaterial() }
 
     Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
         Text("Recipes (${visibleRecipes.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
@@ -90,12 +93,19 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Ingredients", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                Text(
+                    "Live available stock is shown beside each raw material.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopMuted,
+                )
                 drafts.forEachIndexed { index, draft ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             DesktopPickerMenu(
                                 "Ingredient ${index + 1}",
-                                rawMaterials.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                                rawMaterials.map { item ->
+                                    item.id to itemPickerLabel(item, state.availableStock(item.id, targetFactoryId))
+                                },
                                 draft.itemId,
                             ) { drafts[index] = draft.copy(itemId = it) }
                         }
@@ -140,14 +150,16 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                             if (error == null) {
                                 description = ""; outputQuantity = ""
                                 drafts.clear(); drafts.add(DesktopIngredientDraft())
+                                actionSuccess = "Recipe saved successfully."
                             }
                         }
                     }
-                }) { Text("Save recipe") }
+                }, enabled = !state.isSaving) { Text(if (state.isSaving) "Saving..." else "Save recipe") }
             }
         }
 
         Spacer(Modifier.height(12.dp))
+        DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
         BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleRecipes, key = { it.id }) { recipe ->
@@ -178,9 +190,18 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                                 color = DesktopPrimary,
                             )
                         }
-                        TextButton(onClick = {
-                            state.setRecipeActive(recipe.id, !recipe.isActive) { actionError = it }
-                        }) { Text(if (recipe.isActive) "Deactivate" else "Activate") }
+                        TextButton(
+                            onClick = {
+                                state.setRecipeActive(recipe.id, !recipe.isActive) { error ->
+                                    actionError = error
+                                    if (error == null) {
+                                        actionSuccess = "Recipe ${recipe.code} " +
+                                            (if (recipe.isActive) "deactivated." else "activated.")
+                                    }
+                                }
+                            },
+                            enabled = !state.isSaving,
+                        ) { Text(if (recipe.isActive) "Deactivate" else "Activate") }
                     }
                 }
             }

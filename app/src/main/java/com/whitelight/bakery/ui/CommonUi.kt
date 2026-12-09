@@ -74,6 +74,8 @@ import com.whitelight.bakery.theme.GoldenDark
 import com.whitelight.bakery.theme.White
 import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.LightBlue
+import com.whitelight.bakery.theme.Success
+import com.whitelight.bakery.theme.SuccessContainer
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -283,6 +285,35 @@ fun ErrorBanner(message: String?, onDismiss: (() -> Unit)? = null) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatusPill("Error", StatusTone.DANGER)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (onDismiss != null) {
+                TextButton(onClick = onDismiss) { Text("Dismiss") }
+            }
+        }
+    }
+}
+
+/** Inline success card shown immediately after a create/save RPC succeeds. */
+@Composable
+fun SuccessBanner(message: String?, onDismiss: (() -> Unit)? = null) {
+    if (message == null) return
+    SurfaceCard(
+        colors = CardDefaults.cardColors(
+            containerColor = SuccessContainer,
+            contentColor = Success,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusPill("Success", StatusTone.POSITIVE)
             Spacer(Modifier.width(10.dp))
             Text(
                 text = message,

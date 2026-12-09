@@ -1,0 +1,202 @@
+package com.whitelight.bakery.shared
+
+import kotlin.math.round
+
+/**
+ * Raw materials are counted in physical packaging units in the bakery, not
+ * weighed on the app. This file is the single source of truth for the dynamic
+ * quantity headers, unit-price helper labels, pack sizes and totals shared by
+ * the Android and Windows desktop clients.
+ */
+enum class PackagingKind {
+    FLOUR_SUGAR,
+    SALT,
+    OIL,
+    PIECE,
+    CRATE,
+    GENERIC,
+}
+
+/**
+ * Describes how one physical pack of an item maps to the item's base unit.
+ *
+ * Example: a 50 kg bag of flour has [unitsPerPack] = 50 and [baseUnit] = "kg".
+ * A 20 L gallon of oil has [unitsPerPack] = 20 and [baseUnit] = "litre".
+ */
+data class PackagingSpec(
+    val kind: PackagingKind,
+    val itemCode: String,
+    val quantityHeader: String,
+    val unitPriceLabel: String,
+    val packSizeLabel: String,
+    val baseUnit: String,
+    val unitsPerPack: Double,
+    val supportsBagSize: Boolean = false,
+    val supportsGallonSize: Boolean = false,
+)
+
+/** Eggs are counted by crate; a standard crate holds 30 eggs. */
+const val EGGS_PER_CRATE = 30.0
+
+/** Salt is bought in 25 kg bags unless a site uses a different supplier pack. */
+const val SALT_KG_PER_BAG = 25.0
+
+fun packagingSpecFor(
+    item: Item,
+    bagSizeKg: Double = 50.0,
+    litresPerGallon: Double = 20.0,
+): PackagingSpec {
+    val code = item.code.trim().uppercase()
+    val name = item.name.trim().lowercase()
+    val baseUnit = item.unit.trim().ifBlank { "unit" }
+    return when {
+        code == "RAW-FLOUR" || code == "RAW-SUGAR" ||
+            name.contains("flour") || name.contains("sugar") -> {
+            val size = bagSizeKg.takeIf { it > 0.0 } ?: 50.0
+            PackagingSpec(
+                kind = PackagingKind.FLOUR_SUGAR,
+                itemCode = item.code,
+                quantityHeader = "How many ${formatPackSize(size)}kg bags",
+                unitPriceLabel = "Unit price (per bag)",
+                packSizeLabel = "${formatPackSize(size)}kg bag",
+                baseUnit = baseUnit.ifBlank { "kg" },
+                unitsPerPack = size,
+                supportsBagSize = true,
+            )
+        }
+
+        code == "RAW-SALT" || name.contains("salt") -> PackagingSpec(
+            kind = PackagingKind.SALT,
+            itemCode = item.code,
+            quantityHeader = "How many bags",
+            unitPriceLabel = "Unit price (per bag)",
+            packSizeLabel = "bag",
+            baseUnit = baseUnit.ifBlank { "kg" },
+            unitsPerPack = SALT_KG_PER_BAG,
+        )
+
+        code == "RAW-OIL" || name.contains("oil") -> {
+            val size = litresPerGallon.takeIf { it > 0.0 } ?: 20.0
+            PackagingSpec(
+                kind = PackagingKind.OIL,
+                itemCode = item.code,
+                quantityHeader = "How many gallons",
+                unitPriceLabel = "Unit price (per gallon)",
+                packSizeLabel = "${formatPackSize(size)}L gallon",
+                baseUnit = baseUnit.ifBlank { "litre" },
+                unitsPerPack = size,
+                supportsGallonSize = true,
+            )
+        }
+
+        code == "RAW-YEAST" || code == "RAW-BUTTER" ||
+            name.contains("yeast") || name.contains("butter") -> PackagingSpec(
+            kind = PackagingKind.PIECE,
+            itemCode = item.code,
+            quantityHeader = "How many pcs",
+            unitPriceLabel = "Unit price (per pc)",
+            packSizeLabel = "pc",
+            baseUnit = baseUnit.ifBlank { "kg" },
+            unitsPerPack = 1.0,
+        )
+
+        code == "RAW-EGGS" || name.contains("egg") -> PackagingSpec(
+            kind = PackagingKind.CRATE,
+            itemCode = item.code,
+            quantityHeader = "How many crates",
+            unitPriceLabel = "Unit price (per crate)",
+            packSizeLabel = "crate",
+            baseUnit = baseUnit.ifBlank { "pcs" },
+            unitsPerPack = EGGS_PER_CRATE,
+        )
+
+        else -> PackagingSpec(
+            kind = PackagingKind.GENERIC,
+            itemCode = item.code,
+            quantityHeader = "How many $baseUnit",
+            unitPriceLabel = "Unit price (per $baseUnit)",
+            packSizeLabel = baseUnit,
+            baseUnit = baseUnit,
+            unitsPerPack = 1.0,
+        )
+    }
+}
+
+/** Count x unit price. The UI displays this immediately under the fields. */
+fun packagingTotal(count: Double, unitPrice: Double): Double = count * unitPrice
+
+/** Convert a physical packaging count into the item's base stock unit. */
+fun packagingBaseQuantity(spec: PackagingSpec, count: Double): Double =
+    count * spec.unitsPerPack
+
+/** Convert a price per pack into a price per base stock unit. */
+fun packagingBaseUnitCost(spec: PackagingSpec, unitPricePerPack: Double): Double =
+    if (spec.unitsPerPack > 0.0) unitPricePerPack / spec.unitsPerPack else unitPricePerPack
+
+/** Human-readable packaging metadata stored in notes / ledger metadata. */
+fun packagingNote(
+    spec: PackagingSpec,
+    count: Double,
+    unitPricePerPack: Double,
+    includeBaseQuantity: Boolean = true,
+): String {
+    val total = packagingTotal(count, unitPricePerPack)
+    val baseQty = packagingBaseQuantity(spec, count)
+    val prefix = "Packaging: ${formatQuantity(count)} x ${spec.packSizeLabel} " +
+        "@ ${formatMoney(unitPricePerPack)}/pack = ${formatMoney(total)}"
+    return if (includeBaseQuantity) {
+        "$prefix; stock quantity ${formatQuantity(baseQty)} ${spec.baseUnit}"
+    } else {
+        prefix
+    }
+}
+
+/** Join the user's notes with the generated packaging metadata. */
+fun withPackagingNote(userNotes: String?, packaging: String): String =
+    listOfNotNull(userNotes?.trim()?.takeIf { it.isNotBlank() }, packaging)
+        .joinToString(" | ")
+
+/** Live available-stock text used beside raw-material picker entries. */
+fun availableStockText(item: Item, availableBaseQuantity: Double): String {
+    val spec = packagingSpecFor(item)
+    val quantity = formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))
+    return if (spec.kind == PackagingKind.GENERIC) {
+        "Available: $quantity ${spec.baseUnit}"
+    } else {
+        val packs = if (spec.unitsPerPack > 0.0) {
+            formatQuantity(availableBaseQuantity.coerceAtLeast(0.0) / spec.unitsPerPack)
+        } else {
+            "0"
+        }
+        "Available: $quantity ${spec.baseUnit} ($packs x ${spec.packSizeLabel})"
+    }
+}
+
+/** Picker label: `RAW-FLOUR - Flour — Available: 150 kg (3 x 50kg bag)`. */
+fun itemPickerLabel(item: Item, availableBaseQuantity: Double): String =
+    "${item.code} - ${item.name} (${item.unit}) — ${availableStockText(item, availableBaseQuantity)}"
+
+/** Picker label for finished goods, which do not use packaging conversions. */
+fun finishedGoodPickerLabel(item: Item, availableBaseQuantity: Double): String =
+    "${item.code} - ${item.name} (${item.unit}) — Available: " +
+        "${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${item.unit}"
+
+fun formatPackSize(value: Double): String = formatQuantity(value)
+
+fun formatQuantity(value: Double): String {
+    val rounded = round(value * 1000.0) / 1000.0
+    return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+}
+
+fun formatMoney(value: Double): String {
+    val rounded = round(value * 100.0) / 100.0
+    return String.format(java.util.Locale.US, "%,.2f", rounded)
+}
+
+/** Strict sales-order filter: finished products only, never raw materials. */
+fun Item.isSellableFinishedProduct(): Boolean =
+    kind == "finished_product" || code.trim().uppercase().startsWith("FG-")
+
+/** Strict inter-factory-transfer filter: raw materials only, never finished goods. */
+fun Item.isTransferableRawMaterial(): Boolean =
+    kind == "raw_material" || code.trim().uppercase().startsWith("RAW-")

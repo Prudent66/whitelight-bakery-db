@@ -32,6 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.isTransferableRawMaterial
+import com.whitelight.bakery.shared.itemPickerLabel
 
 /** Owner view of inter-factory transfers with the approve/dispatch/receive workflow. */
 @Composable
@@ -47,9 +50,11 @@ fun DesktopTransferScreen(
     var requestDateFilter by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     val visibleTransfers = state.transfers.filter { transfer ->
         requestDateFilter.isBlank() || transfer.createdAt?.take(10) == requestDateFilter
     }
+    val transferableItems = state.items.filter { it.isActive && it.isTransferableRawMaterial() }
     val sourceOptions = state.warehouses.filter { warehouse ->
         state.selectedFactoryId == null || warehouse.factoryId == state.selectedFactoryId
     }
@@ -92,7 +97,31 @@ fun DesktopTransferScreen(
         ) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    SelectionMenu("Item", state.items.map { it.id to "${it.code} - ${it.name} (${it.unit})" }, itemId) { itemId = it }
+                    SelectionMenu(
+                        "Item",
+                        transferableItems.map { item ->
+                            item.id to itemPickerLabel(
+                                item,
+                                state.availableStock(item.id, sourceWarehouse?.factoryId ?: state.selectedFactoryId),
+                            )
+                        },
+                        itemId,
+                    ) { itemId = it }
+                    Text(
+                        "Only raw materials can be transferred between factory warehouses.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopMuted,
+                    )
+                    itemId?.let { selected ->
+                        state.items.firstOrNull { it.id == selected }?.let { item ->
+                            Text(
+                                "Available at source: " +
+                                    "${formatQuantity(state.availableStock(item.id, sourceWarehouse?.factoryId ?: state.selectedFactoryId))} ${item.unit}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopMuted,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     SelectionMenu(
                         "Source warehouse",
@@ -169,6 +198,7 @@ fun DesktopTransferScreen(
                                     if (error == null) {
                                         quantityText = ""
                                         notes = ""
+                                        actionSuccess = "Transfer request created successfully."
                                     }
                                 }
                             }
@@ -176,12 +206,13 @@ fun DesktopTransferScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 shape = RoundedCornerShape(12.dp),
+                enabled = !state.isSaving,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = DesktopPrimary,
                     contentColor = DesktopWhite,
                 ),
             ) {
-                Text("Create request", maxLines = 1, softWrap = false)
+                Text(if (state.isSaving) "Saving..." else "Create request", maxLines = 1, softWrap = false)
             }
             Spacer(Modifier.height(12.dp))
                 }
@@ -194,6 +225,7 @@ fun DesktopTransferScreen(
         }
 
         Spacer(Modifier.height(12.dp))
+        DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
         DesktopErrorCard(actionError, onDismiss = { actionError = null })
         Spacer(Modifier.height(8.dp))
 
@@ -225,12 +257,44 @@ fun DesktopTransferScreen(
                             }
                         }
                         when (transfer.status) {
-                            "pending" -> Button(onClick = { state.approveTransfer(transfer.id) { actionError = it } }) { Text("Approve") }
-                            "approved" -> Button(onClick = { state.dispatchTransfer(transfer.id) { actionError = it } }) { Text("Dispatch") }
-                            "dispatched" -> Button(onClick = { state.receiveTransfer(transfer.id) { actionError = it } }) { Text("Receive") }
+                            "pending" -> Button(
+                                onClick = {
+                                    state.approveTransfer(transfer.id) { error ->
+                                        actionError = error
+                                        if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} approved."
+                                    }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text("Approve") }
+                            "approved" -> Button(
+                                onClick = {
+                                    state.dispatchTransfer(transfer.id) { error ->
+                                        actionError = error
+                                        if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} dispatched."
+                                    }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text("Dispatch") }
+                            "dispatched" -> Button(
+                                onClick = {
+                                    state.receiveTransfer(transfer.id) { error ->
+                                        actionError = error
+                                        if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} received."
+                                    }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text("Receive") }
                         }
                         if (transfer.status in setOf("pending", "approved")) {
-                            TextButton(onClick = { state.cancelTransfer(transfer.id) { actionError = it } }) { Text("Cancel") }
+                            TextButton(
+                                onClick = {
+                                    state.cancelTransfer(transfer.id) { error ->
+                                        actionError = error
+                                        if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} cancelled."
+                                    }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text("Cancel") }
                         }
                     }
                 }

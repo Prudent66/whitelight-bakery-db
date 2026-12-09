@@ -230,6 +230,20 @@ class BakeryAppState(private val scope: CoroutineScope) {
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** True while a create/save RPC is in flight; submit buttons use this lock. */
+    var isSaving by mutableStateOf(false)
+        private set
+
+    /**
+     * Live available stock for an item in the selected factory. When
+     * [factoryId] is null the sum across every visible factory is returned, so
+     * "All Factories" pickers still show a useful balance.
+     */
+    fun availableStock(itemId: String, factoryId: String? = selectedFactoryId): Double {
+        val scoped = if (factoryId == null) balances else balances.filter { it.factoryId == factoryId }
+        return scoped.filter { it.itemId == itemId }.sumOf { it.quantity }
+    }
+
     fun signIn(email: String, password: String, onComplete: (String?) -> Unit) {
         scope.launch {
             isLoading = true
@@ -386,13 +400,14 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 payrollRuns = repository.listPayrollRuns(selectedFactoryId, payrollMonth)
                 payrollItems = repository.listPayrollItems(selectedFactoryId)
             }
-            // Sales roles also need the item/warehouse catalogues for order and delivery forms.
-            if (canUseStockTools || canUseSales) {
+            // Every operational role needs the item/warehouse catalogues and live
+            // balances for the pickers in stock, purchasing, sales and production.
+            if (canUseStockTools || canUsePurchasing || canUseSales || canUseProduction) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
+                balances = repository.listInventoryBalances(selectedFactoryId)
             }
             if (canUseStockTools && isModuleAllowed(AppModules.STOCK)) {
-                balances = repository.listInventoryBalances(selectedFactoryId)
                 ledger = repository.listStockLedger(selectedFactoryId)
                 transfers = repository.listTransfers()
             }
@@ -588,6 +603,11 @@ class BakeryAppState(private val scope: CoroutineScope) {
         notes: String?,
         onComplete: (String?) -> Unit,
     ) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
         scope.launch {
             try {
                 repository.postStockMovement(
@@ -597,6 +617,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -609,6 +631,11 @@ class BakeryAppState(private val scope: CoroutineScope) {
         notes: String?,
         onComplete: (String?) -> Unit,
     ) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
         scope.launch {
             try {
                 repository.createTransfer(
@@ -618,6 +645,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -635,6 +664,11 @@ class BakeryAppState(private val scope: CoroutineScope) {
         transferAction(onComplete) { repository.cancelTransfer(transferId) }
 
     private fun transferAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
         scope.launch {
             try {
                 action()
@@ -642,6 +676,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -687,6 +723,11 @@ class BakeryAppState(private val scope: CoroutineScope) {
     }
 
     private fun purchasingAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
         scope.launch {
             try {
                 action()
@@ -694,6 +735,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -703,9 +746,10 @@ class BakeryAppState(private val scope: CoroutineScope) {
         orderDate: String,
         notes: String?,
         items: List<SalesOrderItemInput>,
+        factoryId: String? = selectedFactoryId,
         onComplete: (String?) -> Unit,
     ) = salesAction(onComplete) {
-        repository.createSalesOrder(customerId, orderDate, notes, items)
+        repository.createSalesOrder(customerId, orderDate, notes, items, factoryId)
     }
 
     fun confirmSalesOrder(salesOrderId: String, onComplete: (String?) -> Unit) =
@@ -747,6 +791,11 @@ class BakeryAppState(private val scope: CoroutineScope) {
     }
 
     private fun salesAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
         scope.launch {
             try {
                 action()
@@ -754,6 +803,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -806,6 +857,11 @@ class BakeryAppState(private val scope: CoroutineScope) {
         productionAction(onComplete) { repository.cancelProductionBatch(batchId) }
 
     private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
         scope.launch {
             try {
                 action()
@@ -813,6 +869,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 onComplete(null)
             } catch (e: BakeryException) {
                 onComplete(e.message)
+            } finally {
+                isSaving = false
             }
         }
     }

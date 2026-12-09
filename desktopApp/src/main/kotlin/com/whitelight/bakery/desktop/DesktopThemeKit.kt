@@ -291,6 +291,31 @@ fun DesktopErrorCard(
     }
 }
 
+/** Immediate success feedback after a create/save RPC. */
+@Composable
+fun DesktopSuccessCard(
+    message: String?,
+    onDismiss: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    if (message == null) return
+    DesktopSurfaceCard(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = DesktopSuccessContainer,
+            contentColor = DesktopSuccess,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            DesktopStatusPill("Success", DesktopStatusTone.POSITIVE)
+            Spacer(Modifier.width(12.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (onDismiss != null) TextButton(onClick = onDismiss) { Text("Dismiss") }
+        }
+    }
+}
+
 @Composable
 fun DesktopEmptyState(text: String) {
     DesktopSurfaceCard(

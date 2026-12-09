@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,8 +27,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.PackagingSpec
 import com.whitelight.bakery.shared.PoItemInput
+import com.whitelight.bakery.shared.finishedGoodPickerLabel
+import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.isTransferableRawMaterial
+import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingBaseUnitCost
+import com.whitelight.bakery.shared.packagingNote
+import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.packagingTotal
+import com.whitelight.bakery.shared.withPackagingNote
 import com.whitelight.bakery.state.BakeryAppState
+
+private val PO_BAG_SIZE_OPTIONS = listOf(50.0, 100.0)
+private val PO_GALLON_SIZE_OPTIONS = listOf(20.0, 25.0)
 
 /** Purchase orders: raise with one line, approve/cancel, then receive partially. */
 @Composable
@@ -43,12 +57,28 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
     var orderDate by remember { mutableStateOf(todayIsoDate()) }
     var expectedDate by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var bagSizeKg by remember { mutableStateOf(50.0) }
+    var litresPerGallon by remember { mutableStateOf(20.0) }
+    var customGallonText by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var formSuccess by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     var orderDateFilter by remember { mutableStateOf("") }
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
     }
+
+    val selectedSupplier = state.suppliers.firstOrNull { it.id == supplierId }
+    val stockFactoryId = selectedSupplier?.factoryId ?: state.selectedFactoryId
+    val selectedItem = state.items.firstOrNull { it.id == itemId }
+    val isRawMaterial = selectedItem?.isTransferableRawMaterial() == true
+    val spec: PackagingSpec? = selectedItem
+        ?.takeIf { isRawMaterial }
+        ?.let { packagingSpecFor(it, bagSizeKg, litresPerGallon) }
+    val count = quantityText.toDoubleOrNull()
+    val unitPrice = costText.toDoubleOrNull() ?: 0.0
+    val total = if (count != null) packagingTotal(count, unitPrice) else null
 
     fun supplierLabel(id: String?): String =
         state.suppliers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select supplier"
@@ -94,24 +124,91 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Item",
-                        options = state.items.filter { it.isActive }.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                        options = state.items.filter { it.isActive }.map { item ->
+                            val available = state.availableStock(item.id, stockFactoryId)
+                            item.id to if (item.isTransferableRawMaterial()) {
+                                itemPickerLabel(item, available)
+                            } else {
+                                finishedGoodPickerLabel(item, available)
+                            }
+                        },
                         selectedId = itemId,
                         onSelect = { itemId = it },
                     )
+                    if (selectedItem != null) {
+                        Text(
+                            text = if (isRawMaterial) {
+                                "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock and costing."
+                            } else {
+                                "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (spec?.supportsBagSize == true) {
+                        Spacer(Modifier.height(8.dp))
+                        PickerMenu(
+                            label = "Bag size",
+                            options = PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg bag" },
+                            selectedId = bagSizeKg.toString(),
+                            onSelect = { bagSizeKg = it.toDoubleOrNull() ?: 50.0 },
+                        )
+                    }
+                    if (spec?.supportsGallonSize == true) {
+                        Spacer(Modifier.height(8.dp))
+                        PickerMenu(
+                            label = "Litres per gallon",
+                            options = PO_GALLON_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}L gallon" } +
+                                ("custom" to "Custom litres per gallon"),
+                            selectedId = PO_GALLON_SIZE_OPTIONS.firstOrNull { it == litresPerGallon }?.toString() ?: "custom",
+                            onSelect = { value ->
+                                if (value == "custom") {
+                                    customGallonText = litresPerGallon.toString()
+                                } else {
+                                    litresPerGallon = value.toDoubleOrNull() ?: 20.0
+                                }
+                            },
+                        )
+                        if (customGallonText.isNotBlank() || PO_GALLON_SIZE_OPTIONS.none { it == litresPerGallon }) {
+                            DecimalTextField(
+                                value = customGallonText,
+                                onValueChange = {
+                                    customGallonText = it
+                                    it.toDoubleOrNull()?.takeIf { value -> value > 0.0 }?.let { value ->
+                                        litresPerGallon = value
+                                    }
+                                },
+                                label = "Custom litres per gallon",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(
                         value = quantityText,
                         onValueChange = { quantityText = it },
-                        label = "Quantity",
+                        label = spec?.quantityHeader ?: "Quantity",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(
                         value = costText,
                         onValueChange = { costText = it },
-                        label = "Unit cost",
+                        label = spec?.unitPriceLabel ?: "Unit cost",
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (total != null && total > 0.0) {
+                        Text(
+                            text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
+                                formatMoney(total) +
+                                (spec?.let {
+                                    " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})"
+                                } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     BakeryDatePickerField(
                         value = orderDate,
@@ -135,25 +232,39 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
+                    SuccessBanner(formSuccess, onDismiss = { formSuccess = null })
                     ErrorBanner(formError, onDismiss = { formError = null })
                     Button(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             val cost = costText.toDoubleOrNull()
-                            if (supplierId == null || itemId == null || quantity == null ||
+                            if (supplierId == null || selectedItem == null || quantity == null ||
                                 quantity <= 0 || cost == null || cost < 0
                             ) {
                                 formError = "Choose supplier and item, then enter a positive quantity and non-negative cost."
                             } else {
+                                val packaging = spec
+                                val baseQuantity = packaging
+                                    ?.let { packagingBaseQuantity(it, quantity) }
+                                    ?: quantity
+                                val baseUnitCost = packaging
+                                    ?.let { packagingBaseUnitCost(it, cost) }
+                                    ?: cost
+                                val finalNotes = packaging
+                                    ?.let { withPackagingNote(notes, packagingNote(it, quantity, cost, includeBaseQuantity = false)) }
+                                    ?: notes.takeIf { it.isNotBlank() }
                                 state.createPurchaseOrder(
                                     supplierId = supplierId!!,
                                     orderDate = orderDate,
                                     expectedDate = expectedDate.takeIf { it.length == 10 },
-                                    notes = notes.takeIf { it.isNotBlank() },
-                                    items = listOf(PoItemInput(itemId!!, quantity, cost)),
+                                    notes = finalNotes,
+                                    items = listOf(PoItemInput(selectedItem.id, baseQuantity, baseUnitCost)),
                                 ) { error ->
                                     formError = error
                                     if (error == null) {
+                                        formSuccess = "Purchase order created: " +
+                                            "${formatQuantity(quantity)} x ${packaging?.packSizeLabel ?: selectedItem.unit}" +
+                                            " for ${formatMoney(packagingTotal(quantity, cost))}."
                                         showForm = false
                                         quantityText = ""
                                         costText = ""
@@ -164,6 +275,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 }
                             }
                         },
+                        enabled = !state.isSaving,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -172,7 +284,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                             contentColor = White,
                         ),
                     ) {
-                        Text("Create order", maxLines = 1, softWrap = false)
+                        Text(if (state.isSaving) "Saving..." else "Create order", maxLines = 1, softWrap = false)
                     }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -180,6 +292,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
         }
 
         Spacer(Modifier.height(8.dp))
+        SuccessBanner(actionSuccess, onDismiss = { actionSuccess = null })
         ErrorBanner(actionError, onDismiss = { actionError = null })
         BakeryDatePickerField(
             value = orderDateFilter,
@@ -216,16 +329,25 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
+                            order.notes?.takeIf { it.isNotBlank() }?.let { packagingNotes ->
+                                Text(
+                                    text = packagingNotes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Row {
                                 if (state.canApprovePurchaseOrders && order.status == "draft") {
-                                    Button(onClick = { state.approvePurchaseOrder(order.id) { actionError = it } }) {
-                                        Text("Approve")
-                                    }
+                                    Button(
+                                        onClick = { state.approvePurchaseOrder(order.id) { actionError = it } },
+                                        enabled = !state.isSaving,
+                                    ) { Text("Approve") }
                                 }
                                 if (state.canApprovePurchaseOrders && order.status in setOf("draft", "approved")) {
-                                    TextButton(onClick = { state.cancelPurchaseOrder(order.id) { actionError = it } }) {
-                                        Text("Cancel")
-                                    }
+                                    TextButton(
+                                        onClick = { state.cancelPurchaseOrder(order.id) { actionError = it } },
+                                        enabled = !state.isSaving,
+                                    ) { Text("Cancel") }
                                 }
                             }
                         }

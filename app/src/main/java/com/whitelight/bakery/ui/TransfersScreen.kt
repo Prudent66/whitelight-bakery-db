@@ -30,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.isTransferableRawMaterial
+import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.White
@@ -49,9 +52,11 @@ fun TransfersScreen(
     var requestDateFilter by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     val visibleTransfers = state.transfers.filter { transfer ->
         requestDateFilter.isBlank() || transfer.createdAt?.take(10) == requestDateFilter
     }
+    val transferableItems = state.items.filter { it.isActive && it.isTransferableRawMaterial() }
     val sourceOptions = state.warehouses.filter { warehouse ->
         state.isOwner && state.selectedFactoryId == null ||
             warehouse.factoryId == state.selectedFactoryId
@@ -90,10 +95,30 @@ fun TransfersScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         SelectionMenu(
                             label = "Item",
-                            options = state.items.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                            options = transferableItems.map { item ->
+                                item.id to itemPickerLabel(
+                                    item,
+                                    state.availableStock(item.id, sourceWarehouse?.factoryId ?: state.selectedFactoryId),
+                                )
+                            },
                             selectedId = itemId,
                             onSelect = { itemId = it },
                         )
+                        Text(
+                            text = "Only raw materials can be transferred between factory warehouses.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        itemId?.let { selected ->
+                            state.items.firstOrNull { it.id == selected }?.let { item ->
+                                Text(
+                                    text = "Available at source: " +
+                                        "${formatQuantity(state.availableStock(item.id, sourceWarehouse?.factoryId ?: state.selectedFactoryId))} ${item.unit}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         SelectionMenu(
                             label = "Source warehouse",
@@ -177,6 +202,7 @@ fun TransfersScreen(
                                             showForm = false
                                             quantityText = ""
                                             notes = ""
+                                            actionSuccess = "Transfer request created successfully."
                                         }
                                     }
                                 }
@@ -184,12 +210,13 @@ fun TransfersScreen(
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                             shape = RoundedCornerShape(12.dp),
+                            enabled = !state.isSaving,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = BrandPrimary,
                                 contentColor = White,
                             ),
                         ) {
-                            Text("Create request", maxLines = 1, softWrap = false)
+                            Text(if (state.isSaving) "Saving..." else "Create request", maxLines = 1, softWrap = false)
                         }
                         Spacer(Modifier.height(16.dp))
                     }
@@ -205,6 +232,9 @@ fun TransfersScreen(
                 modifier = Modifier.fillMaxWidth(),
                 allowClear = true,
             )
+        }
+        item {
+            SuccessBanner(actionSuccess, onDismiss = { actionSuccess = null })
         }
         item {
             ErrorBanner(actionError, onDismiss = { actionError = null })
@@ -248,22 +278,54 @@ fun TransfersScreen(
                         }
                         Row {
                             if (state.canApproveTransfers && transfer.status == "pending") {
-                                Button(onClick = { state.approveTransfer(transfer.id) { actionError = it } }) {
+                                Button(
+                                    onClick = {
+                                        state.approveTransfer(transfer.id) { error ->
+                                            actionError = error
+                                            if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} approved."
+                                        }
+                                    },
+                                    enabled = !state.isSaving,
+                                ) {
                                     Text("Approve")
                                 }
                             }
                             if (state.canApproveTransfers && transfer.status == "approved") {
-                                Button(onClick = { state.dispatchTransfer(transfer.id) { actionError = it } }) {
+                                Button(
+                                    onClick = {
+                                        state.dispatchTransfer(transfer.id) { error ->
+                                            actionError = error
+                                            if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} dispatched."
+                                        }
+                                    },
+                                    enabled = !state.isSaving,
+                                ) {
                                     Text("Dispatch")
                                 }
                             }
                             if (state.canApproveTransfers && transfer.status == "dispatched") {
-                                Button(onClick = { state.receiveTransfer(transfer.id) { actionError = it } }) {
+                                Button(
+                                    onClick = {
+                                        state.receiveTransfer(transfer.id) { error ->
+                                            actionError = error
+                                            if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} received."
+                                        }
+                                    },
+                                    enabled = !state.isSaving,
+                                ) {
                                     Text("Receive")
                                 }
                             }
                             if (transfer.status in setOf("pending", "approved")) {
-                                TextButton(onClick = { state.cancelTransfer(transfer.id) { actionError = it } }) {
+                                TextButton(
+                                    onClick = {
+                                        state.cancelTransfer(transfer.id) { error ->
+                                            actionError = error
+                                            if (error == null) actionSuccess = "Transfer ${transfer.referenceCode} cancelled."
+                                        }
+                                    },
+                                    enabled = !state.isSaving,
+                                ) {
                                     Text("Cancel")
                                 }
                             }

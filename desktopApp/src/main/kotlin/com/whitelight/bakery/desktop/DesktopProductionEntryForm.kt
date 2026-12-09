@@ -89,6 +89,7 @@ fun DesktopProductionEntryCard(
                             Button(
                                 onClick = { state.startProductionBatch(plannedBatch.id) { formError = it } },
                                 modifier = Modifier.fillMaxWidth(),
+                                enabled = !state.isSaving,
                             ) { Text("Start this batch") }
                         }
                         if (inProgressBatch != null) {
@@ -160,7 +161,8 @@ fun DesktopProductionEntryCard(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Save output & waste") }
+                                enabled = !state.isSaving,
+                            ) { Text(if (state.isSaving) "Saving..." else "Save output & waste") }
                         }
                         DesktopErrorCard(formError, onDismiss = { formError = null })
                     }

@@ -96,6 +96,7 @@ fun ProductionEntryCard(
                                     state.startProductionBatch(plannedBatch.id) { formError = it }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
+                                enabled = !state.isSaving,
                             ) { Text("Start this batch") }
                         }
                         if (inProgressBatch != null) {
@@ -161,7 +162,8 @@ fun ProductionEntryCard(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Save output & waste") }
+                                enabled = !state.isSaving,
+                            ) { Text(if (state.isSaving) "Saving..." else "Save output & waste") }
                         }
                         ErrorBanner(formError, onDismiss = { formError = null })
                     }

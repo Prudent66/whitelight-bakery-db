@@ -17,6 +17,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.PackagingSpec
+import com.whitelight.bakery.shared.finishedGoodPickerLabel
+import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.isTransferableRawMaterial
+import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingBaseUnitCost
+import com.whitelight.bakery.shared.packagingNote
+import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.packagingTotal
+import com.whitelight.bakery.shared.withPackagingNote
 
 private data class DesktopStockMovementKind(
     val type: String,
@@ -33,6 +45,9 @@ private val DESKTOP_STOCK_MOVEMENT_KINDS = listOf(
     DesktopStockMovementKind("waste", "Waste / spoilage", -1),
 )
 
+private val DESKTOP_BAG_SIZE_OPTIONS = listOf(50.0, 100.0)
+private val DESKTOP_GALLON_SIZE_OPTIONS = listOf(20.0, 25.0)
+
 /** Direct stock entry shared by the Stock and Ledger modules. */
 @Composable
 fun DesktopStockMovementEntryCard(state: DesktopAppState) {
@@ -45,7 +60,11 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
     var quantityText by remember { mutableStateOf("") }
     var unitCostText by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var bagSizeKg by remember { mutableStateOf(50.0) }
+    var litresPerGallon by remember { mutableStateOf(20.0) }
+    var customGallonText by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var formSuccess by remember { mutableStateOf<String?>(null) }
 
     val kind = DESKTOP_STOCK_MOVEMENT_KINDS[kindIndex]
     val visibleWarehouses = state.warehouses.filter { warehouse ->
@@ -53,6 +72,15 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
     }
     val visibleItems = state.items.filter { it.isActive }
     val selectedWarehouse = visibleWarehouses.firstOrNull { it.id == warehouseId }
+    val selectedItem = state.items.firstOrNull { it.id == itemId }
+    val stockFactoryId = selectedWarehouse?.factoryId ?: state.selectedFactoryId
+    val isRawMaterial = selectedItem?.isTransferableRawMaterial() == true
+    val spec: PackagingSpec? = selectedItem
+        ?.takeIf { isRawMaterial }
+        ?.let { packagingSpecFor(it, bagSizeKg, litresPerGallon) }
+    val count = quantityText.toDoubleOrNull()
+    val unitPrice = unitCostText.toDoubleOrNull() ?: 0.0
+    val total = if (count != null) packagingTotal(count, unitPrice) else null
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Button(onClick = { expanded = !expanded }) {
@@ -82,9 +110,66 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                             Spacer(Modifier.height(8.dp))
                             DesktopPickerMenu(
                                 "Item",
-                                visibleItems.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                                visibleItems.map { item ->
+                                    val available = state.availableStock(item.id, stockFactoryId)
+                                    item.id to if (item.isTransferableRawMaterial()) {
+                                        itemPickerLabel(item, available)
+                                    } else {
+                                        finishedGoodPickerLabel(item, available)
+                                    }
+                                },
                                 itemId,
                             ) { itemId = it }
+                            if (selectedItem != null) {
+                                Text(
+                                    text = if (isRawMaterial) {
+                                        "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock."
+                                    } else {
+                                        "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopMuted,
+                                )
+                            }
+                            if (spec?.supportsBagSize == true) {
+                                Spacer(Modifier.height(8.dp))
+                                DesktopPickerMenu(
+                                    "Bag size",
+                                    DESKTOP_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg bag" },
+                                    bagSizeKg.toString(),
+                                ) { bagSizeKg = it.toDoubleOrNull() ?: 50.0 }
+                            }
+                            if (spec?.supportsGallonSize == true) {
+                                Spacer(Modifier.height(8.dp))
+                                DesktopPickerMenu(
+                                    "Litres per gallon",
+                                    DESKTOP_GALLON_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}L gallon" } +
+                                        ("custom" to "Custom litres per gallon"),
+                                    DESKTOP_GALLON_SIZE_OPTIONS.firstOrNull { it == litresPerGallon }?.toString() ?: "custom",
+                                ) { value ->
+                                    if (value == "custom") {
+                                        customGallonText = litresPerGallon.toString()
+                                    } else {
+                                        litresPerGallon = value.toDoubleOrNull() ?: 20.0
+                                    }
+                                }
+                                if (customGallonText.isNotBlank() ||
+                                    DESKTOP_GALLON_SIZE_OPTIONS.none { it == litresPerGallon }
+                                ) {
+                                    OutlinedTextField(
+                                        value = customGallonText,
+                                        onValueChange = {
+                                            customGallonText = it
+                                            it.toDoubleOrNull()?.takeIf { value -> value > 0.0 }?.let { value ->
+                                                litresPerGallon = value
+                                            }
+                                        },
+                                        label = { Text("Custom litres per gallon") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(8.dp))
                             DesktopPickerMenu(
                                 "Movement",
@@ -98,7 +183,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                             OutlinedTextField(
                                 value = quantityText,
                                 onValueChange = { quantityText = it },
-                                label = { Text("Quantity") },
+                                label = { Text(spec?.quantityHeader ?: "Quantity") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -106,10 +191,21 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                             OutlinedTextField(
                                 value = unitCostText,
                                 onValueChange = { unitCostText = it },
-                                label = { Text("Unit cost (optional)") },
+                                label = { Text(spec?.unitPriceLabel ?: "Unit cost (optional)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            if (total != null && total > 0.0) {
+                                Text(
+                                    text = "Total = ${formatQuantity(count ?: 0.0)} x " +
+                                        "${formatMoney(unitPrice)} = ${formatMoney(total)}" +
+                                        (spec?.let {
+                                            " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})"
+                                        } ?: ""),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopPrimary,
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = notes,
@@ -118,25 +214,46 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
+                            DesktopSuccessCard(formSuccess, onDismiss = { formSuccess = null })
                             DesktopErrorCard(formError, onDismiss = { formError = null })
                             Button(
                                 onClick = {
                                     val quantity = quantityText.toDoubleOrNull()
-                                    val unitCost = unitCostText.toDoubleOrNull() ?: 0.0
-                                    if (selectedWarehouse == null || itemId == null || quantity == null || quantity <= 0) {
+                                    val price = unitCostText.toDoubleOrNull() ?: 0.0
+                                    if (selectedWarehouse == null || selectedItem == null ||
+                                        quantity == null || quantity <= 0
+                                    ) {
                                         formError = "Choose a warehouse and item, then enter a positive quantity."
                                     } else {
+                                        val packaging = spec
+                                        val baseQuantity = packaging
+                                            ?.let { packagingBaseQuantity(it, quantity) }
+                                            ?: quantity
+                                        val baseUnitCost = packaging
+                                            ?.let { packagingBaseUnitCost(it, price) }
+                                            ?: price
+                                        val finalNotes = packaging
+                                            ?.let { withPackagingNote(notes, packagingNote(it, quantity, price)) }
+                                            ?: notes.takeIf { it.isNotBlank() }
                                         state.postStockMovement(
                                             factoryId = selectedWarehouse.factoryId,
                                             warehouseId = selectedWarehouse.id,
-                                            itemId = itemId!!,
+                                            itemId = selectedItem.id,
                                             movementType = kind.type,
-                                            quantityChange = quantity * kind.sign,
-                                            unitCost = unitCost,
-                                            notes = notes.takeIf { it.isNotBlank() },
+                                            quantityChange = baseQuantity * kind.sign,
+                                            unitCost = baseUnitCost,
+                                            notes = finalNotes,
                                         ) { error: String? ->
                                             formError = error
                                             if (error == null) {
+                                                formSuccess = "Stock movement posted: " +
+                                                    "${formatQuantity(quantity)} x " +
+                                                    "${packaging?.packSizeLabel ?: selectedItem.unit}" +
+                                                    if (packaging != null) {
+                                                        " (${formatQuantity(baseQuantity)} ${packaging.baseUnit})"
+                                                    } else {
+                                                        ""
+                                                    }
                                                 quantityText = ""
                                                 unitCostText = ""
                                                 notes = ""
@@ -144,8 +261,11 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                         }
                                     }
                                 },
+                                enabled = !state.isSaving,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Post movement") }
+                            ) {
+                                Text(if (state.isSaving) "Saving..." else "Post movement")
+                            }
                         }
                     }
                 }
