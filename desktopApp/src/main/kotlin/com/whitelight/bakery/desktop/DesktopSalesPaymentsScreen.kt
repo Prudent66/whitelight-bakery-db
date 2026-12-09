@@ -163,7 +163,6 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
 
             }
         }
-        Spacer(Modifier.height(12.dp))
         items(state.salesPayments, key = { it.id }) { payment ->
             DesktopSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
