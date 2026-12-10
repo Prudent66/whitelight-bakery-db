@@ -35,6 +35,11 @@ import com.whitelight.bakery.shared.RecipeIngredientInput
 import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.state.BakeryAppState
 
 private data class IngredientDraft(
@@ -60,8 +65,11 @@ fun RecipesScreen(state: BakeryAppState) {
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.name ?: "Select item"
 
+    fun item(id: String?): com.whitelight.bakery.shared.Item? =
+        state.items.firstOrNull { it.id == id }
+
     fun itemUnit(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.unit?.takeIf { it.isNotBlank() } ?: "unit"
+        item(id)?.let { stockUnitLabel(it) } ?: "unit"
 
     fun factoryLabel(id: String): String =
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -120,7 +128,7 @@ fun RecipesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Output product",
-                        options = finishedGoods.map { it.id to "${it.code} - ${it.name} - ${it.unit}" },
+                        options = finishedGoods.map { it.id to stockItemLabel(it) },
                         selectedId = outputItemId,
                         onSelect = { outputItemId = it },
                     )
@@ -173,8 +181,15 @@ fun RecipesScreen(state: BakeryAppState) {
                             val quantity = outputQuantity.toDoubleOrNull()
                             val lines = drafts.mapNotNull { draft ->
                                 val qty = draft.quantity.toDoubleOrNull()
+                                val draftItem = state.items.firstOrNull { it.id == draft.itemId }
                                 if (draft.itemId == null || qty == null || qty <= 0) null
-                                else RecipeIngredientInput(draft.itemId!!, qty, draft.isOptional)
+                                else RecipeIngredientInput(
+                                    itemId = draft.itemId!!,
+                                    quantity = draftItem
+                                        ?.let { packagingBaseQuantity(packagingSpecFor(it), qty) }
+                                        ?: qty,
+                                    isOptional = draft.isOptional,
+                                )
                             }
                             if (targetFactoryId == null ||
                                 outputItemId == null || quantity == null || quantity <= 0 || lines.isEmpty()
@@ -233,14 +248,19 @@ fun RecipesScreen(state: BakeryAppState) {
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                "Output: ${itemLabel(recipe.outputItemId)} x ${recipe.outputQuantity}" +
+                                "Output: ${itemLabel(recipe.outputItemId)} x " +
+                                    (item(recipe.outputItemId)?.let {
+                                        stockBalanceText(it, recipe.outputQuantity)
+                                    } ?: formatQuantity(recipe.outputQuantity)) +
                                     "  |  ${if (recipe.isActive) "Active" else "Inactive"}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             ingredients.forEach { ingredient ->
                                 Text(
                                     text = "- ${itemLabel(ingredient.itemId)}: " +
-                                        "${formatQuantity(ingredient.quantity)} ${itemUnit(ingredient.itemId)}" +
+                                        (item(ingredient.itemId)?.let {
+                                            stockBalanceText(it, ingredient.quantity)
+                                        } ?: formatQuantity(ingredient.quantity)) +
                                         if (ingredient.isOptional) " (optional)" else " (required)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

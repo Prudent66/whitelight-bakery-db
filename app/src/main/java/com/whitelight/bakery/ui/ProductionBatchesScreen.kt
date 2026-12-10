@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.WasteLineInput
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Batches start with a stock check, consume materials on start and finish atomically. */
@@ -204,13 +206,17 @@ private fun BatchRow(
         Column(modifier = Modifier.padding(16.dp)) {
             Text("${batch.batchNumber}  |  ${batch.status}", style = MaterialTheme.typography.titleMedium)
             Text(recipeLabel, style = MaterialTheme.typography.bodyMedium)
+            val outputUnit = state.items.firstOrNull { it.id == outputItemId }
+                ?.let { stockUnitLabel(it) }
+                ?: "units"
             Text(
-                "$inputWarehouse -> $outputWarehouse  |  planned ${batch.plannedOutputQuantity} x${batch.multiplier}",
+                "$inputWarehouse -> $outputWarehouse  |  planned " +
+                    "${formatWholeQuantity(batch.plannedOutputQuantity)} $outputUnit x${batch.multiplier}",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (yieldPct != null || consumedCost != null) {
                 Text(
-                    text = "Yield ${yieldPct ?: 0.0}%  |  Material cost ${money(consumedCost ?: 0.0)}",
+                    text = "Yield ${formatWholeQuantity(yieldPct ?: 0.0)}%  |  Material cost ${money(consumedCost ?: 0.0)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

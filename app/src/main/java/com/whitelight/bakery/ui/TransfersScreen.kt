@@ -32,7 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.White
@@ -67,7 +70,11 @@ fun TransfersScreen(
     }
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: "Select item"
+
+    val selectedTransferItem = state.items.firstOrNull { it.id == itemId }
+    val transferSpec = selectedTransferItem?.takeIf { it.isTransferableRawMaterial() }
+        ?.let { packagingSpecFor(it) }
 
     fun warehouseLabel(id: String?): String =
         state.warehouses.firstOrNull { it.id == id }?.let { "${it.code} (${it.name})" } ?: "Select warehouse"
@@ -172,7 +179,7 @@ fun TransfersScreen(
                         DecimalTextField(
                             value = quantityText,
                             onValueChange = { quantityText = it },
-                            label = "Quantity",
+                            label = transferSpec?.quantityHeader ?: "Quantity",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
@@ -196,9 +203,12 @@ fun TransfersScreen(
                                 } else if (sourceFactory == destinationFactory) {
                                     formError = "Choose a destination warehouse in a different factory."
                                 } else {
+                                    val baseQuantity = transferSpec
+                                        ?.let { packagingBaseQuantity(it, quantity) }
+                                        ?: quantity
                                     state.createTransfer(
                                         itemId = itemId!!,
-                                        quantity = quantity,
+                                        quantity = baseQuantity,
                                         sourceWarehouseId = sourceWarehouseId!!,
                                         destinationWarehouseId = destinationWarehouseId!!,
                                         notes = notes.takeIf { it.isNotBlank() },
@@ -267,7 +277,8 @@ fun TransfersScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "${itemLabel(transfer.itemId)}  -  ${transfer.quantity} ${item?.unit ?: ""}",
+                            text = "${itemLabel(transfer.itemId)}  -  " +
+                                (item?.let { stockBalanceText(it, transfer.quantity) } ?: "${transfer.quantity}"),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(

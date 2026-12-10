@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.signedStockQuantityText
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemName
 
 /** Append-only stock movement ledger for the selected scope. */
 @Composable
@@ -30,7 +33,7 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
     }
 
     fun itemName(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemName(it) } ?: id.take(8)
 
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -82,11 +85,19 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
                         }
                         Column {
                             Text(
-                                text = if (entry.quantityChange > 0) "+${entry.quantityChange}" else "${entry.quantityChange}",
+                                text = state.items.firstOrNull { it.id == entry.itemId }
+                                    ?.let { signedStockQuantityText(it, entry.quantityChange) }
+                                    ?: "${entry.quantityChange}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = DesktopPrimary,
                             )
-                            Text("Balance ${entry.balanceAfter}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            Text(
+                                text = state.items.firstOrNull { it.id == entry.itemId }
+                                    ?.let { "Balance ${stockBalanceText(it, entry.balanceAfter)}" }
+                                    ?: "Balance ${entry.balanceAfter}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                            )
                         }
                     }
                 }

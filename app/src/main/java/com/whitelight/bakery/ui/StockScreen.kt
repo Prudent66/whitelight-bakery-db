@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemName
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.Warning
 
@@ -35,7 +37,7 @@ fun StockScreen(
     }
 
     fun itemName(itemId: String): String =
-        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} - ${it.unit}" } ?: itemId.take(8)
+        state.items.firstOrNull { it.id == itemId }?.let { stockItemName(it) } ?: itemId.take(8)
 
     fun warehouseLabel(warehouseId: String): String =
         state.warehouses.firstOrNull { it.id == warehouseId }?.code ?: warehouseId.take(8)
@@ -77,12 +79,12 @@ fun StockScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(text = "${item.code}  -  ${item.name}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "${if (item.kind == "raw_material") "Raw material" else "Finished product"}  |  Unit: ${item.unit}" +
+                        text = "${if (item.kind == "raw_material") "Raw material" else "Finished product"}  |  Unit: ${stockUnitLabel(item)}" +
                             if (item.isOptional) "  |  Optional" else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        text = "Reorder at ${item.reorderThreshold} ${item.unit}",
+                        text = "Reorder at ${stockBalanceText(item, item.reorderThreshold)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

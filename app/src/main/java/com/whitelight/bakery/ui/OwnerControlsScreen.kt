@@ -1,0 +1,666 @@
+package com.whitelight.bakery.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.RecordEditGrant
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemName
+import com.whitelight.bakery.state.BakeryAppState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private val STAFF_ROLES = listOf(
+    BakeryRole.FACTORY_MANAGER,
+    BakeryRole.PRODUCTION_SUPERVISOR,
+    BakeryRole.STORE_KEEPER,
+    BakeryRole.SALES_DELIVERY_OFFICER,
+    BakeryRole.ACCOUNTS_PAYROLL_OFFICER,
+)
+
+private val RECORD_TYPES = listOf(
+    "recipe" to "Recipes",
+    "customer" to "Customers",
+    "supplier" to "Suppliers",
+)
+
+private val CORRECTION_TYPES = listOf(
+    "sales_payment" to "Sales payment",
+    "supplier_payment" to "Supplier payment",
+    "sales_order" to "Sales order",
+    "purchase_order" to "Purchase order",
+)
+
+private fun roleLabel(role: BakeryRole?): String = when (role) {
+    BakeryRole.OWNER -> "Owner"
+    BakeryRole.FACTORY_MANAGER -> "Factory Manager"
+    BakeryRole.PRODUCTION_SUPERVISOR -> "Production Supervisor"
+    BakeryRole.STORE_KEEPER -> "Store Keeper"
+    BakeryRole.SALES_DELIVERY_OFFICER -> "Sales/Delivery Officer"
+    BakeryRole.ACCOUNTS_PAYROLL_OFFICER -> "Accounts/Payroll Officer"
+    null -> "All staff"
+}
+
+private fun recordTypeLabel(value: String): String =
+    RECORD_TYPES.firstOrNull { it.first == value }?.second ?: value
+
+/**
+ * Owner-only controls: selective stock reset, temporary edit grants for staff,
+ * and direct corrections for records that are normally append-only.
+ */
+@Composable
+fun OwnerControlsScreen(state: BakeryAppState) {
+    var success by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    // ---- Selective stock reset -------------------------------------------
+    var resetFactoryId by remember {
+        mutableStateOf(state.selectedFactoryId ?: state.factories.firstOrNull()?.id)
+    }
+    val resetWarehouses = state.warehouses.filter { it.factoryId == resetFactoryId }
+    var resetWarehouseId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resetFactoryId) {
+        if (resetWarehouses.none { it.id == resetWarehouseId }) {
+            resetWarehouseId = resetWarehouses.firstOrNull()?.id
+        }
+    }
+    val resetItems = state.items.filter { it.isActive }.sortedBy { it.code }
+    val selectedItems = remember { mutableStateListOf<String>() }
+    var resetReason by remember { mutableStateOf("") }
+    var resetConfirmed by remember { mutableStateOf(false) }
+
+    // ---- Temporary edit grants -------------------------------------------
+    var grantFactoryId by remember { mutableStateOf(state.selectedFactoryId ?: "") }
+    var grantTarget by remember { mutableStateOf("role") }
+    var grantRole by remember { mutableStateOf(BakeryRole.FACTORY_MANAGER) }
+    var grantUserId by remember { mutableStateOf<String?>(null) }
+    var grantRecordType by remember { mutableStateOf("recipe") }
+    var grantAllowOnce by remember { mutableStateOf(true) }
+    var grantExpiryHours by remember { mutableStateOf("24") }
+    var grantNotes by remember { mutableStateOf("") }
+
+    // ---- Direct corrections ----------------------------------------------
+    var correctionType by remember { mutableStateOf("sales_payment") }
+    var correctionId by remember { mutableStateOf<String?>(null) }
+    var correctionDate by remember { mutableStateOf(todayIsoDate()) }
+    var correctionExpectedDate by remember { mutableStateOf("") }
+    var correctionAmount by remember { mutableStateOf("") }
+    var correctionMethod by remember { mutableStateOf("bank_transfer") }
+    var correctionReference by remember { mutableStateOf("") }
+    var correctionNotes by remember { mutableStateOf("") }
+
+    fun runOwnerAction(block: ((String?) -> Unit) -> Unit) {
+        success = null
+        error = null
+        block { message ->
+            if (message == null) success = "Saved. The change is in the audit history."
+            else error = message
+        }
+    }
+
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            PageHeader(
+                eyebrow = "Owner controls",
+                title = "Selective resets and edit access",
+                subtitle = "Staff cannot edit submitted records unless you grant temporary access. " +
+                    "A one-time grant re-locks automatically after the permitted edit is saved.",
+            )
+            SuccessBanner(success, onDismiss = { success = null })
+            ErrorBanner(error, onDismiss = { error = null })
+        }
+
+        item {
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SectionTitle("Selective stock reset")
+                    Text(
+                        text = "Set only the selected items to zero in one warehouse. " +
+                            "Each reset posts an auditable adjustment movement; no other stock is touched.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Factory",
+                        options = state.factories.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = resetFactoryId,
+                        onSelect = { resetFactoryId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Warehouse",
+                        options = resetWarehouses.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = resetWarehouseId,
+                        onSelect = { resetWarehouseId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Items to reset (${selectedItems.size} selected)",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            if (selectedItems.size == resetItems.size) selectedItems.clear()
+                            else {
+                                selectedItems.clear()
+                                selectedItems.addAll(resetItems.map { it.id })
+                            }
+                        }) {
+                            Text(if (selectedItems.size == resetItems.size) "Clear all" else "Select all")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    resetItems.forEach { item ->
+                        val balance = state.balances.firstOrNull {
+                            it.factoryId == resetFactoryId &&
+                                it.warehouseId == resetWarehouseId &&
+                                it.itemId == item.id
+                        }?.quantity ?: 0.0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (item.id in selectedItems) selectedItems.remove(item.id)
+                                    else selectedItems.add(item.id)
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = item.id in selectedItems,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        if (item.id !in selectedItems) selectedItems.add(item.id)
+                                    } else {
+                                        selectedItems.remove(item.id)
+                                    }
+                                },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stockItemName(item), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "Current: ${stockBalanceText(item, balance)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = resetReason,
+                        onValueChange = { resetReason = it },
+                        label = { Text("Reason for audit history (recommended)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { resetConfirmed = !resetConfirmed },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = resetConfirmed,
+                            onCheckedChange = { resetConfirmed = it },
+                        )
+                        Text(
+                            text = "I understand this permanently sets the selected balances to 0.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val factoryId = resetFactoryId
+                            val warehouseId = resetWarehouseId
+                            if (factoryId == null || warehouseId == null) {
+                                error = "Choose a factory and warehouse first."
+                            } else if (selectedItems.isEmpty()) {
+                                error = "Select at least one item to reset."
+                            } else if (!resetConfirmed) {
+                                error = "Tick the confirmation box before resetting stock."
+                            } else {
+                                runOwnerAction { done ->
+                                    state.resetItemStock(
+                                        factoryId = factoryId,
+                                        warehouseId = warehouseId,
+                                        itemIds = selectedItems.toList(),
+                                        reason = resetReason.takeIf { it.isNotBlank() },
+                                    ) { message ->
+                                        if (message == null) {
+                                            selectedItems.clear()
+                                            resetConfirmed = false
+                                            resetReason = ""
+                                        }
+                                        done(message)
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (state.isSaving) "Resetting..." else "Reset selected items to 0")
+                    }
+                }
+            }
+        }
+
+        item {
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SectionTitle("Temporary edit permissions")
+                    Text(
+                        text = "Grant a role or one user permission to correct a record type. " +
+                            "One-time grants are consumed automatically after the next permitted save.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Factory scope",
+                        options = listOf("" to "All factories") +
+                            state.factories.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = grantFactoryId,
+                        onSelect = { grantFactoryId = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Permission target",
+                        options = listOf("role" to "A staff role", "user" to "One specific user"),
+                        selectedId = grantTarget,
+                        onSelect = { grantTarget = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (grantTarget == "role") {
+                        PickerMenu(
+                            label = "Staff role",
+                            options = STAFF_ROLES.map { it.name to roleLabel(it) },
+                            selectedId = grantRole.name,
+                            onSelect = { id ->
+                                STAFF_ROLES.firstOrNull { it.name == id }?.let { grantRole = it }
+                            },
+                        )
+                    } else {
+                        val users = state.manageableProfiles.filter { it.role != BakeryRole.OWNER }
+                        PickerMenu(
+                            label = "User",
+                            options = users.map {
+                                it.id to "${it.fullName ?: it.email ?: it.id.take(8)} - ${roleLabel(it.role)}"
+                            },
+                            selectedId = grantUserId,
+                            onSelect = { grantUserId = it },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Record type",
+                        options = RECORD_TYPES,
+                        selectedId = grantRecordType,
+                        onSelect = { grantRecordType = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = grantAllowOnce,
+                            onCheckedChange = { grantAllowOnce = it },
+                        )
+                        Text(
+                            text = "One-time grant (re-lock after the next save)",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = grantExpiryHours,
+                        onValueChange = { grantExpiryHours = it },
+                        label = { Text("Expires after hours (blank = no expiry)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = grantNotes,
+                        onValueChange = { grantNotes = it },
+                        label = { Text("Reason / note (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            if (grantTarget == "user" && grantUserId == null) {
+                                error = "Choose a user for this permission."
+                            } else {
+                                val hours = grantExpiryHours.toDoubleOrNull()
+                                val expiresAt = hours?.takeIf { it > 0 }?.let { value ->
+                                    val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+                                    formatter.timeZone = TimeZone.getTimeZone("UTC")
+                                    formatter.format(Date(System.currentTimeMillis() + (value * 3600_000).toLong()))
+                                }
+                                runOwnerAction { done ->
+                                    state.grantEditPermission(
+                                        factoryId = grantFactoryId.takeIf { it.isNotBlank() },
+                                        role = if (grantTarget == "role") grantRole else null,
+                                        userId = if (grantTarget == "user") grantUserId else null,
+                                        recordType = grantRecordType,
+                                        allowOnce = grantAllowOnce,
+                                        expiresAt = expiresAt,
+                                        notes = grantNotes.takeIf { it.isNotBlank() },
+                                    ) { message ->
+                                        if (message == null) grantNotes = ""
+                                        done(message)
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (state.isSaving) "Granting..." else "Grant edit permission")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Active and recent grants (${state.recordEditGrants.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+        }
+
+        if (state.recordEditGrants.isEmpty()) {
+            item { EmptyState("No edit permissions have been issued yet.") }
+        } else {
+            items(state.recordEditGrants, key = { it.id }) { grant ->
+                GrantRow(grant, state) {
+                    runOwnerAction { done -> state.revokeEditPermission(grant.id, done) }
+                }
+            }
+        }
+
+        item {
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SectionTitle("Owner correction")
+                    Text(
+                        text = "Correct a submitted payment or order date. Every correction is audited.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Record type",
+                        options = CORRECTION_TYPES,
+                        selectedId = correctionType,
+                        onSelect = {
+                            correctionType = it
+                            correctionId = null
+                            correctionAmount = ""
+                            correctionReference = ""
+                            correctionNotes = ""
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val correctionOptions = when (correctionType) {
+                        "sales_payment" -> state.salesPayments.map { payment ->
+                            payment.id to "${payment.paymentNumber} - " +
+                                "${state.customers.firstOrNull { c -> c.id == payment.customerId }?.name ?: "Customer"} - " +
+                                money(payment.amount)
+                        }
+                        "supplier_payment" -> state.supplierPayments.map { payment ->
+                            payment.id to "${payment.paymentNumber} - " +
+                                "${state.suppliers.firstOrNull { s -> s.id == payment.supplierId }?.name ?: "Supplier"} - " +
+                                money(payment.amount)
+                        }
+                        "sales_order" -> state.salesOrders.map { order ->
+                            order.id to "${order.soNumber} - ${order.status} - ${order.orderDate}"
+                        }
+                        else -> state.purchaseOrders.map { order ->
+                            order.id to "${order.poNumber} - ${order.status} - ${order.orderDate}"
+                        }
+                    }
+                    PickerMenu(
+                        label = "Record",
+                        options = correctionOptions,
+                        selectedId = correctionId,
+                        onSelect = { id ->
+                            correctionId = id
+                            when (correctionType) {
+                                "sales_payment" -> state.salesPayments.firstOrNull { it.id == id }?.let {
+                                    correctionDate = it.paymentDate
+                                    correctionAmount = it.amount.toString()
+                                    correctionMethod = it.method
+                                    correctionReference = it.reference.orEmpty()
+                                    correctionNotes = it.notes.orEmpty()
+                                }
+                                "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == id }?.let {
+                                    correctionDate = it.paymentDate
+                                    correctionAmount = it.amount.toString()
+                                    correctionMethod = it.method
+                                    correctionReference = it.reference.orEmpty()
+                                    correctionNotes = it.notes.orEmpty()
+                                }
+                                "sales_order" -> state.salesOrders.firstOrNull { it.id == id }?.let {
+                                    correctionDate = it.orderDate
+                                    correctionNotes = it.notes.orEmpty()
+                                }
+                                else -> state.purchaseOrders.firstOrNull { it.id == id }?.let {
+                                    correctionDate = it.orderDate
+                                    correctionExpectedDate = it.expectedDate.orEmpty()
+                                    correctionNotes = it.notes.orEmpty()
+                                }
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
+                        value = correctionDate,
+                        onValueChange = { correctionDate = it },
+                        label = "Record date",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (correctionType == "purchase_order") {
+                        Spacer(Modifier.height(8.dp))
+                        BakeryDatePickerField(
+                            value = correctionExpectedDate,
+                            onValueChange = { correctionExpectedDate = it },
+                            label = "Expected date",
+                            modifier = Modifier.fillMaxWidth(),
+                            allowClear = true,
+                        )
+                    }
+                    if (correctionType == "sales_payment" || correctionType == "supplier_payment") {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = correctionAmount,
+                            onValueChange = { correctionAmount = it },
+                            label = { Text("Amount") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val methods = if (correctionType == "sales_payment") {
+                            listOf("cash", "bank_transfer", "cheque", "pos", "other")
+                        } else {
+                            listOf("cash", "bank_transfer", "cheque", "other")
+                        }
+                        PickerMenu(
+                            label = "Method",
+                            options = methods.map { it to it.replace('_', ' ') },
+                            selectedId = correctionMethod,
+                            onSelect = { correctionMethod = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = correctionReference,
+                            onValueChange = { correctionReference = it },
+                            label = { Text("Reference (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = correctionNotes,
+                        onValueChange = { correctionNotes = it },
+                        label = { Text("Notes (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val id = correctionId
+                            if (id == null) {
+                                error = "Choose a record to correct."
+                            } else if (correctionType.endsWith("payment")) {
+                                val amount = correctionAmount.toDoubleOrNull()
+                                if (amount == null || amount <= 0) {
+                                    error = "Enter a payment amount greater than zero."
+                                } else {
+                                    runOwnerAction { done ->
+                                        if (correctionType == "sales_payment") {
+                                            state.ownerUpdateSalesPayment(
+                                                paymentId = id,
+                                                paymentDate = correctionDate,
+                                                amount = amount,
+                                                method = correctionMethod,
+                                                reference = correctionReference.takeIf { it.isNotBlank() },
+                                                notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                onComplete = done,
+                                            )
+                                        } else {
+                                            state.ownerUpdateSupplierPayment(
+                                                paymentId = id,
+                                                paymentDate = correctionDate,
+                                                amount = amount,
+                                                method = correctionMethod,
+                                                reference = correctionReference.takeIf { it.isNotBlank() },
+                                                notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                onComplete = done,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                runOwnerAction { done ->
+                                    if (correctionType == "sales_order") {
+                                        state.ownerUpdateSalesOrder(
+                                            salesOrderId = id,
+                                            orderDate = correctionDate,
+                                            notes = correctionNotes.takeIf { it.isNotBlank() },
+                                            onComplete = done,
+                                        )
+                                    } else {
+                                        state.ownerUpdatePurchaseOrder(
+                                            purchaseOrderId = id,
+                                            orderDate = correctionDate,
+                                            expectedDate = correctionExpectedDate.takeIf { it.isNotBlank() },
+                                            notes = correctionNotes.takeIf { it.isNotBlank() },
+                                            onComplete = done,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (state.isSaving) "Saving..." else "Save owner correction")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GrantRow(
+    grant: RecordEditGrant,
+    state: BakeryAppState,
+    onRevoke: () -> Unit,
+) {
+    val userName = grant.userId?.let { id ->
+        state.manageableProfiles.firstOrNull { it.id == id }?.fullName
+            ?: state.manageableProfiles.firstOrNull { it.id == id }?.email
+    }
+    val target = userName ?: roleLabel(grant.role)
+    val factory = grant.factoryId?.let { id ->
+        state.factories.firstOrNull { it.id == id }?.code
+    } ?: "All factories"
+    SurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${recordTypeLabel(grant.recordType)} for $target",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = "$factory  |  " +
+                        (if (grant.allowOnce) "one-time" else "until revoked") +
+                        (grant.expiresAt?.let { "  |  expires ${it.take(16).replace('T', ' ')}" } ?: "") +
+                        (if (!grant.isActive || grant.consumedAt != null) "  |  locked" else "  |  active"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                grant.notes?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            if (grant.isActive && grant.consumedAt == null) {
+                TextButton(onClick = onRevoke) { Text("Revoke") }
+            } else {
+                Text("Locked", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}

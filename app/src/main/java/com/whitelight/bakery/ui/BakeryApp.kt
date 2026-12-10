@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
@@ -96,6 +97,7 @@ private fun moduleIcon(title: String) = when (title) {
     "Reports" -> Icons.Default.BarChart
     "Users" -> Icons.Default.ManageAccounts
     "Compliance" -> Icons.Default.Gavel
+    "Owner Controls" -> Icons.Default.AdminPanelSettings
     else -> Icons.Default.Home
 }
 
@@ -115,6 +117,7 @@ private fun BakeryShell(state: BakeryAppState) {
         if (state.isOwner) {
             add("Users")
             add("Compliance")
+            add("Owner Controls")
         }
     }
     val destinations = buildList {
@@ -383,6 +386,7 @@ private fun BakeryShell(state: BakeryAppState) {
                 "Reports" -> ReportsScreen(state)
                 "Users" -> UsersScreen(state)
                 "Compliance" -> ComplianceScreen(state)
+                "Owner Controls" -> OwnerControlsScreen(state)
                 else -> HomeScreen(
                     state = state,
                     onOpenModule = { module, subTab ->

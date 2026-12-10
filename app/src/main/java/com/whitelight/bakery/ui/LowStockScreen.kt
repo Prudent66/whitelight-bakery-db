@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Capped low-stock alerts, scoped by RLS to accessible factories. */
@@ -45,7 +47,17 @@ fun LowStockScreen(state: BakeryAppState) {
                                 Text("${alert.factoryCode}  |  ${alert.warehouseCode}", style = MaterialTheme.typography.bodySmall)
                             }
                             Column {
-                                Text("${alert.quantity} / ${alert.reorderThreshold}", style = MaterialTheme.typography.titleMedium)
+                                val alertItem = state.items.firstOrNull { it.id == alert.itemId }
+                                Text(
+                                    text = if (alertItem != null) {
+                                        "${stockBalanceText(alertItem, alert.quantity)} / " +
+                                            stockBalanceText(alertItem, alert.reorderThreshold)
+                                    } else {
+                                        "${formatWholeQuantity(alert.quantity)} / " +
+                                            formatWholeQuantity(alert.reorderThreshold)
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 Text("on hand / threshold", style = MaterialTheme.typography.bodySmall)
                             }
                         }

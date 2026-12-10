@@ -1031,6 +1031,81 @@ class BakeryRepository(
         rpc("remove_user_from_app", RemoveUserRequest(userId, reason))
 
     // -----------------------------------------------------------------------
+    // Phase 18: owner edit permissions, selective resets and corrections
+    // -----------------------------------------------------------------------
+    suspend fun listRecordEditGrants(factoryId: String?): List<RecordEditGrant> =
+        rpcList("owner_list_edit_grants", OwnerListGrantsRequest(factoryId))
+
+    suspend fun grantRecordEditPermission(
+        factoryId: String?,
+        role: BakeryRole?,
+        userId: String?,
+        recordType: String,
+        allowOnce: Boolean = true,
+        expiresAt: String? = null,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "owner_grant_edit_permission",
+        GrantEditPermissionRequest(factoryId, role?.name?.lowercase(), userId, recordType, allowOnce, expiresAt, notes),
+    )
+
+    suspend fun revokeRecordEditPermission(grantId: String) =
+        rpc("owner_revoke_edit_permission", GrantIdRequest(grantId))
+
+    suspend fun resetItemStock(
+        factoryId: String,
+        warehouseId: String,
+        itemIds: List<String>,
+        reason: String? = null,
+    ): Int = rpcReturning(
+        "owner_reset_item_stock",
+        ResetItemStockRequest(factoryId, warehouseId, itemIds, reason),
+    )
+
+    suspend fun ownerUpdateSalesPayment(
+        paymentId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String? = null,
+        notes: String? = null,
+    ) = rpc(
+        "owner_update_sales_payment",
+        OwnerPaymentCorrectionRequest(paymentId, paymentDate, amount, method, reference, notes),
+    )
+
+    suspend fun ownerUpdateSupplierPayment(
+        paymentId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String? = null,
+        notes: String? = null,
+    ) = rpc(
+        "owner_update_supplier_payment",
+        OwnerPaymentCorrectionRequest(paymentId, paymentDate, amount, method, reference, notes),
+    )
+
+    suspend fun ownerUpdateSalesOrder(
+        salesOrderId: String,
+        orderDate: String,
+        notes: String? = null,
+    ) = rpc(
+        "owner_update_sales_order",
+        OwnerSalesOrderCorrectionRequest(salesOrderId, orderDate, notes),
+    )
+
+    suspend fun ownerUpdatePurchaseOrder(
+        purchaseOrderId: String,
+        orderDate: String,
+        expectedDate: String? = null,
+        notes: String? = null,
+    ) = rpc(
+        "owner_update_purchase_order",
+        OwnerPurchaseOrderCorrectionRequest(purchaseOrderId, orderDate, expectedDate, notes),
+    )
+
+    // -----------------------------------------------------------------------
     // Phase 6: recipes, production batches, outputs and waste
     // -----------------------------------------------------------------------
     suspend fun listRecipes(factoryId: String?): List<Recipe> {
@@ -1513,5 +1588,59 @@ class BakeryRepository(
     private data class RemoveUserRequest(
         @SerialName("p_target_user_id") val userId: String,
         @SerialName("p_reason") val reason: String? = null,
+    )
+
+    @Serializable
+    private data class OwnerListGrantsRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class GrantEditPermissionRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+        @SerialName("p_role") val role: String? = null,
+        @SerialName("p_user_id") val userId: String? = null,
+        @SerialName("p_record_type") val recordType: String,
+        @SerialName("p_allow_once") val allowOnce: Boolean = true,
+        @SerialName("p_expires_at") val expiresAt: String? = null,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class GrantIdRequest(
+        @SerialName("p_grant_id") val grantId: String,
+    )
+
+    @Serializable
+    private data class ResetItemStockRequest(
+        @SerialName("p_factory_id") val factoryId: String,
+        @SerialName("p_warehouse_id") val warehouseId: String,
+        @SerialName("p_item_ids") val itemIds: List<String>,
+        @SerialName("p_reason") val reason: String? = null,
+    )
+
+    @Serializable
+    private data class OwnerPaymentCorrectionRequest(
+        @SerialName("p_payment_id") val paymentId: String,
+        @SerialName("p_payment_date") val paymentDate: String,
+        @SerialName("p_amount") val amount: Double,
+        @SerialName("p_method") val method: String,
+        @SerialName("p_reference") val reference: String? = null,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class OwnerSalesOrderCorrectionRequest(
+        @SerialName("p_sales_order_id") val salesOrderId: String,
+        @SerialName("p_order_date") val orderDate: String,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class OwnerPurchaseOrderCorrectionRequest(
+        @SerialName("p_purchase_order_id") val purchaseOrderId: String,
+        @SerialName("p_order_date") val orderDate: String,
+        @SerialName("p_expected_date") val expectedDate: String? = null,
+        @SerialName("p_notes") val notes: String? = null,
     )
 }

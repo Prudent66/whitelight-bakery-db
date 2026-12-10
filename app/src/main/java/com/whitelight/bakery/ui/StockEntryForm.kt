@@ -22,6 +22,8 @@ import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
@@ -127,18 +129,10 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                     )
                     if (selectedItem != null) {
                         Text(
-                            text = if (isRawMaterial) {
-                                "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock. " +
-                                    availableStockText(
-                                        selectedItem,
-                                        state.availableStock(selectedItem.id, stockFactoryId),
-                                    )
-                            } else {
-                                availableStockText(
-                                    selectedItem,
-                                    state.availableStock(selectedItem.id, stockFactoryId),
-                                )
-                            },
+                            text = availableStockText(
+                                selectedItem,
+                                state.availableStock(selectedItem.id, stockFactoryId),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -147,7 +141,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                         Spacer(Modifier.height(8.dp))
                         PickerMenu(
                             label = "Bag size",
-                            options = BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg bag" },
+                            options = BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
                             selectedId = bagSizeKg.toString(),
                             onSelect = { bagSizeKg = it.toDoubleOrNull() ?: 50.0 },
                         )
@@ -205,8 +199,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                     if (total != null && total > 0.0) {
                         Text(
                             text = "Total = ${formatQuantity(count ?: 0.0)} x " +
-                                "${formatMoney(unitPrice)} = ${formatMoney(total)}" +
-                                (spec?.let { " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}" } ?: ""),
+                                "${formatMoney(unitPrice)} = ${formatMoney(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -252,12 +245,8 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                                     formError = error
                                     if (error == null) {
                                         formSuccess = "Stock movement posted: " +
-                                            "${formatQuantity(quantity)} x ${packaging?.packSizeLabel ?: selectedItem.unit}" +
-                                            if (packaging != null) {
-                                                " | ${formatQuantity(baseQuantity)} ${packaging.baseUnit}"
-                                            } else {
-                                                ""
-                                            }
+                                            "${formatWholeQuantity(quantity)} x " +
+                                            "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}."
                                         quantityText = ""
                                         unitCostText = ""
                                         notes = ""

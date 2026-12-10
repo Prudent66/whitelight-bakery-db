@@ -29,6 +29,8 @@ import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isSellableFinishedProduct
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Order creation validates stock; confirmation validates the credit limit. */
@@ -69,7 +71,7 @@ fun SalesOrdersScreen(
         state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: "Select item"
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -231,8 +233,13 @@ fun SalesOrdersScreen(
                             Text("${order.soNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium)
                             Text(customerLabel(order.customerId), style = MaterialTheme.typography.bodyMedium)
                             lines.forEach { line ->
+                                val lineItem = state.items.firstOrNull { it.id == line.itemId }
                                 Text(
-                                    text = "${itemLabel(line.itemId)}: ${line.quantityDelivered}/${line.quantityOrdered} @ ${money(line.unitPrice)}",
+                                    text = "${itemLabel(line.itemId)}: " +
+                                        (lineItem?.let { stockBalanceText(it, line.quantityDelivered) } ?: "${line.quantityDelivered}") +
+                                        " / " +
+                                        (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
+                                        " @ ${money(line.unitPrice)}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }

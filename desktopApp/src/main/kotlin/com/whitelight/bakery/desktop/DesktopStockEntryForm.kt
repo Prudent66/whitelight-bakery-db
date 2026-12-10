@@ -22,6 +22,8 @@ import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
@@ -123,18 +125,10 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                             ) { itemId = it }
                             if (selectedItem != null) {
                                 Text(
-                                    text = if (isRawMaterial) {
-                                        "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock. " +
-                                            availableStockText(
-                                                selectedItem,
-                                                state.availableStock(selectedItem.id, stockFactoryId),
-                                            )
-                                    } else {
-                                        availableStockText(
-                                            selectedItem,
-                                            state.availableStock(selectedItem.id, stockFactoryId),
-                                        )
-                                    },
+                                    text = availableStockText(
+                                        selectedItem,
+                                        state.availableStock(selectedItem.id, stockFactoryId),
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = DesktopMuted,
                                 )
@@ -143,7 +137,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                 Spacer(Modifier.height(8.dp))
                                 DesktopPickerMenu(
                                     "Bag size",
-                                    DESKTOP_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg bag" },
+                                    DESKTOP_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
                                     bagSizeKg.toString(),
                                 ) { bagSizeKg = it.toDoubleOrNull() ?: 50.0 }
                             }
@@ -206,10 +200,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                             if (total != null && total > 0.0) {
                                 Text(
                                     text = "Total = ${formatQuantity(count ?: 0.0)} x " +
-                                        "${formatMoney(unitPrice)} = ${formatMoney(total)}" +
-                                        (spec?.let {
-                                            " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}"
-                                        } ?: ""),
+                                        "${formatMoney(unitPrice)} = ${formatMoney(total)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = DesktopPrimary,
                                 )
@@ -255,13 +246,8 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                             formError = error
                                             if (error == null) {
                                                 formSuccess = "Stock movement posted: " +
-                                                    "${formatQuantity(quantity)} x " +
-                                                    "${packaging?.packSizeLabel ?: selectedItem.unit}" +
-                                                    if (packaging != null) {
-                                                        " | ${formatQuantity(baseQuantity)} ${packaging.baseUnit}"
-                                                    } else {
-                                                        ""
-                                                    }
+                                                    "${formatWholeQuantity(quantity)} x " +
+                                                    "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}."
                                                 quantityText = ""
                                                 unitCostText = ""
                                                 notes = ""

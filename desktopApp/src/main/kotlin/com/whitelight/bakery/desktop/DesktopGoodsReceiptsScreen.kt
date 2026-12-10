@@ -23,6 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.stockBalanceText
 
 /** Partial receipts post stock via Phase 3; SQL rejects over-receiving and duplicates. */
 @Composable
@@ -50,6 +53,9 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
     val openLines = state.purchaseOrderItems.filter {
         it.purchaseOrderId == orderId && it.quantityReceived < it.quantityOrdered
     }
+    val selectedLine = openLines.firstOrNull { it.id == lineId }
+    val selectedLineItem = selectedLine?.let { line -> state.items.firstOrNull { it.id == line.itemId } }
+    val selectedLineSpec = selectedLineItem?.let { packagingSpecFor(it) }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -75,11 +81,24 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu(
                         "Order line",
-                        openLines.map { line -> line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityReceived} left" },
+                        openLines.map { line ->
+                            val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                            line.id to "${itemLabel(line.itemId)} - " +
+                                (lineItem?.let {
+                                    stockBalanceText(it, line.quantityOrdered - line.quantityReceived)
+                                } ?: "${line.quantityOrdered - line.quantityReceived}") +
+                                " left"
+                        },
                         lineId,
                     ) { lineId = it }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity received") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = quantityText,
+                        onValueChange = { quantityText = it },
+                        label = { Text(selectedLineSpec?.quantityHeader ?: "Quantity received") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopDatePickerField(
@@ -96,11 +115,14 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                         if (orderId == null || warehouseId == null || lineId == null || quantity == null || quantity <= 0) {
                             formError = "Choose an order, warehouse and line, then enter a positive quantity."
                         } else {
+                            val baseQuantity = selectedLineSpec
+                                ?.let { packagingBaseQuantity(it, quantity) }
+                                ?: quantity
                             state.receiveGoods(
                                 orderId!!,
                                 warehouseId!!,
                                 receiptDate,
-                                listOf(ReceiptLineInput(lineId!!, quantity)),
+                                listOf(ReceiptLineInput(lineId!!, baseQuantity)),
                                 notes.takeIf { it.isNotBlank() },
                             ) { error ->
                                 formError = error
@@ -137,7 +159,13 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                             Text("${orderLabel(receipt.purchaseOrderId)}  |  ${itemLabel(line?.itemId ?: "")}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             Text("Warehouse ${warehouseLabel(receipt.warehouseId)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                         }
-                        Text("${receipt.quantity} @ ${money(receipt.unitCost)}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                        val receiptItem = state.items.firstOrNull { it.id == line?.itemId }
+                        Text(
+                            text = (receiptItem?.let { stockBalanceText(it, receipt.quantity) } ?: "${receipt.quantity}") +
+                                " @ ${money(receipt.unitCost)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = DesktopPrimary,
+                        )
                     }
                 }
             }

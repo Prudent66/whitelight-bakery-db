@@ -23,6 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Partial deliveries post stock via the Phase 3 ledger; over-receiving is rejected by SQL. */
@@ -55,6 +58,9 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
     val openLines = state.purchaseOrderItems.filter {
         it.purchaseOrderId == orderId && it.quantityReceived < it.quantityOrdered
     }
+    val selectedLine = openLines.firstOrNull { it.id == lineId }
+    val selectedLineItem = selectedLine?.let { line -> state.items.firstOrNull { it.id == line.itemId } }
+    val selectedLineSpec = selectedLineItem?.let { packagingSpecFor(it) }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -91,7 +97,12 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                     PickerMenu(
                         label = "Order line",
                         options = openLines.map { line ->
-                            line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityReceived} left"
+                            val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                            line.id to "${itemLabel(line.itemId)} - " +
+                                (lineItem?.let {
+                                    stockBalanceText(it, line.quantityOrdered - line.quantityReceived)
+                                } ?: "${line.quantityOrdered - line.quantityReceived}") +
+                                " left"
                         },
                         selectedId = lineId,
                         onSelect = { lineId = it },
@@ -100,7 +111,7 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                     DecimalTextField(
                         value = quantityText,
                         onValueChange = { quantityText = it },
-                        label = "Quantity received",
+                        label = selectedLineSpec?.quantityHeader ?: "Quantity received",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -127,11 +138,14 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                             ) {
                                 formError = "Choose an order, warehouse and line, then enter a positive quantity."
                             } else {
+                                val baseQuantity = selectedLineSpec
+                                    ?.let { packagingBaseQuantity(it, quantity) }
+                                    ?: quantity
                                 state.receiveGoods(
                                     purchaseOrderId = orderId!!,
                                     warehouseId = warehouseId!!,
                                     receiptDate = receiptDate,
-                                    lines = listOf(ReceiptLineInput(lineId!!, quantity)),
+                                    lines = listOf(ReceiptLineInput(lineId!!, baseQuantity)),
                                     notes = notes.takeIf { it.isNotBlank() },
                                 ) { error ->
                                     formError = error
@@ -171,7 +185,12 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                                 Text("Warehouse ${warehouseLabel(receipt.warehouseId)}", style = MaterialTheme.typography.bodySmall)
                             }
                             Column {
-                                Text("${receipt.quantity}", style = MaterialTheme.typography.titleMedium)
+                                val receiptItem = state.items.firstOrNull { it.id == line?.itemId }
+                                Text(
+                                    text = receiptItem?.let { stockBalanceText(it, receipt.quantity) }
+                                        ?: "${receipt.quantity}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 Text("@ ${money(receipt.unitCost)}", style = MaterialTheme.typography.bodySmall)
                             }
                         }

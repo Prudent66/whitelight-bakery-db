@@ -16,12 +16,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 
 /** Waste posted alongside finished output (read-only). */
 @Composable
 fun DesktopProductionWasteScreen(state: DesktopAppState) {
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: id.take(8)
 
     fun batchLabel(id: String): String =
         state.productionBatches.firstOrNull { it.id == id }?.batchNumber ?: id.take(8)
@@ -39,7 +42,11 @@ fun DesktopProductionWasteScreen(state: DesktopAppState) {
     ) {
         item {
             Column {
-                Text("Production waste (${waste.size}) - $totalWaste units", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+                Text(
+                    "Production waste (${waste.size}) - ${formatWholeQuantity(totalWaste)} units",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = DesktopPrimary,
+                )
                 Spacer(Modifier.height(12.dp))
                 DesktopProductionEntryCard(state, "waste")
                 Spacer(Modifier.height(12.dp))
@@ -58,7 +65,13 @@ fun DesktopProductionWasteScreen(state: DesktopAppState) {
                             Text(row.reason ?: "No reason given", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                         }
                         Column {
-                            Text("${row.quantity}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                            Text(
+                                text = state.items.firstOrNull { it.id == row.itemId }?.let {
+                                    stockBalanceText(it, row.quantity)
+                                } ?: "${row.quantity}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = DesktopPrimary,
+                            )
                             Text("unit cost ${money(row.unitCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             Text(row.status, style = MaterialTheme.typography.labelSmall, color = DesktopPrimary)
                         }

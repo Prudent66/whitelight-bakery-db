@@ -41,7 +41,8 @@ fun DeliveriesScreen(state: BakeryAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.name ?: id?.take(8).orEmpty()
+        state.items.firstOrNull { it.id == id }?.let { com.whitelight.bakery.shared.stockItemName(it) }
+            ?: id?.take(8).orEmpty()
 
     fun orderLabel(id: String?): String =
         state.salesOrders.firstOrNull { it.id == id }?.soNumber ?: id?.take(8).orEmpty()
@@ -91,7 +92,14 @@ fun DeliveriesScreen(state: BakeryAppState) {
                     PickerMenu(
                         label = "Order line",
                         options = openLines.map { line ->
-                            line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityDelivered} left"
+                            line.id to "${itemLabel(line.itemId)} - " +
+                                (state.items.firstOrNull { it.id == line.itemId }?.let {
+                                    com.whitelight.bakery.shared.stockBalanceText(
+                                        it,
+                                        line.quantityOrdered - line.quantityDelivered,
+                                    )
+                                } ?: "${line.quantityOrdered - line.quantityDelivered}") +
+                                " left"
                         },
                         selectedId = lineId,
                         onSelect = { lineId = it },
@@ -176,8 +184,11 @@ private fun DeliveryRow(
         Column(modifier = Modifier.padding(16.dp)) {
             Text("${delivery.deliveryNumber}  |  ${delivery.status}", style = MaterialTheme.typography.titleMedium)
             Text("$orderName  |  $resolvedItem  |  $warehouseName", style = MaterialTheme.typography.bodySmall)
+            val deliveryItem = line?.let { state.items.firstOrNull { item -> item.id == it.itemId } }
             Text(
-                text = "${delivery.quantity} @ ${money(delivery.unitPrice)}" +
+                text = (deliveryItem?.let { com.whitelight.bakery.shared.stockBalanceText(it, delivery.quantity) }
+                    ?: "${delivery.quantity}") +
+                    " @ ${money(delivery.unitPrice)}" +
                     (delivery.driverName?.let { "  |  Driver: $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
             )

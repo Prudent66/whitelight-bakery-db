@@ -14,13 +14,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Finished goods posted by production batches (read-only, ledger-backed). */
 @Composable
 fun ProductionOutputsScreen(state: BakeryAppState) {
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: id.take(8)
 
     fun batchLabel(id: String): String =
         state.productionBatches.firstOrNull { it.id == id }?.batchNumber ?: id.take(8)
@@ -39,7 +42,7 @@ fun ProductionOutputsScreen(state: BakeryAppState) {
         item {
             Column {
                 Text(
-                    text = "Finished output: ${outputs.size} line(s), $totalProduced produced",
+                    text = "Finished output: ${outputs.size} line(s), ${formatWholeQuantity(totalProduced)} produced",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 ProductionEntryCard(state, "output")
@@ -58,10 +61,20 @@ fun ProductionOutputsScreen(state: BakeryAppState) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(batchLabel(output.batchId), style = MaterialTheme.typography.titleMedium)
                                 Text(itemLabel(output.itemId), style = MaterialTheme.typography.bodyMedium)
-                                Text("Planned ${output.plannedQuantity}", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = state.items.firstOrNull { it.id == output.itemId }?.let {
+                                        "Planned ${stockBalanceText(it, output.plannedQuantity)}"
+                                    } ?: "Planned ${output.plannedQuantity}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                             Column {
-                                Text("${output.producedQuantity}", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = state.items.firstOrNull { it.id == output.itemId }?.let {
+                                        stockBalanceText(it, output.producedQuantity)
+                                    } ?: "${output.producedQuantity}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 Text("unit cost ${money(output.unitCost)}", style = MaterialTheme.typography.bodySmall)
                                 Text(output.status, style = MaterialTheme.typography.labelSmall)
                             }

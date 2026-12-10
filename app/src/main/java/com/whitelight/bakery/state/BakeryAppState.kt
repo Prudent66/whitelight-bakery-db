@@ -41,6 +41,7 @@ import com.whitelight.bakery.shared.ReceiptLineInput
 import com.whitelight.bakery.shared.Recipe
 import com.whitelight.bakery.shared.RecipeIngredient
 import com.whitelight.bakery.shared.RecipeIngredientInput
+import com.whitelight.bakery.shared.RecordEditGrant
 import com.whitelight.bakery.shared.SalesOrder
 import com.whitelight.bakery.shared.SalesOrderItem
 import com.whitelight.bakery.shared.SalesOrderItemInput
@@ -210,6 +211,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
         private set
     var moduleRestrictions by mutableStateOf<List<ModuleRestriction>>(emptyList())
         private set
+    var recordEditGrants by mutableStateOf<List<RecordEditGrant>>(emptyList())
+        private set
 
     fun isModuleAllowed(module: String): Boolean =
         isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
@@ -374,6 +377,7 @@ class BakeryAppState(private val scope: CoroutineScope) {
             penaltyRules = emptyList()
             penalties = emptyList()
             moduleRestrictions = emptyList()
+            recordEditGrants = emptyList()
             selectedFactoryId = null
             message = null
             isLoading = false
@@ -451,6 +455,7 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 penaltyRules = repository.listPenaltyRules()
                 penalties = repository.listPenalties()
                 moduleRestrictions = repository.listModuleRestrictions()
+                recordEditGrants = repository.listRecordEditGrants(null)
             }
             message = null
         } catch (e: BakeryException) {
@@ -984,6 +989,111 @@ class BakeryAppState(private val scope: CoroutineScope) {
 
     fun removeUserFromApp(userId: String, reason: String?, onComplete: (String?) -> Unit) =
         complianceAction(onComplete) { repository.removeUserFromApp(userId, reason) }
+
+    fun grantEditPermission(
+        factoryId: String?,
+        role: BakeryRole?,
+        userId: String?,
+        recordType: String,
+        allowOnce: Boolean,
+        expiresAt: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = ownerAction(onComplete) {
+        repository.grantRecordEditPermission(
+            factoryId = factoryId,
+            role = role,
+            userId = userId,
+            recordType = recordType,
+            allowOnce = allowOnce,
+            expiresAt = expiresAt,
+            notes = notes,
+        )
+    }
+
+    fun revokeEditPermission(grantId: String, onComplete: (String?) -> Unit) =
+        ownerAction(onComplete) { repository.revokeRecordEditPermission(grantId) }
+
+    fun resetItemStock(
+        factoryId: String,
+        warehouseId: String,
+        itemIds: List<String>,
+        reason: String?,
+        onComplete: (String?) -> Unit,
+    ) = ownerAction(onComplete) {
+        repository.resetItemStock(factoryId, warehouseId, itemIds, reason)
+    }
+
+    fun ownerUpdateSalesPayment(
+        paymentId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = ownerAction(onComplete) {
+        repository.ownerUpdateSalesPayment(paymentId, paymentDate, amount, method, reference, notes)
+    }
+
+    fun ownerUpdateSupplierPayment(
+        paymentId: String,
+        paymentDate: String,
+        amount: Double,
+        method: String,
+        reference: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = ownerAction(onComplete) {
+        repository.ownerUpdateSupplierPayment(paymentId, paymentDate, amount, method, reference, notes)
+    }
+
+    fun ownerUpdateSalesOrder(
+        salesOrderId: String,
+        orderDate: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = ownerAction(onComplete) {
+        repository.ownerUpdateSalesOrder(salesOrderId, orderDate, notes)
+    }
+
+    fun ownerUpdatePurchaseOrder(
+        purchaseOrderId: String,
+        orderDate: String,
+        expectedDate: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = ownerAction(onComplete) {
+        repository.ownerUpdatePurchaseOrder(purchaseOrderId, orderDate, expectedDate, notes)
+    }
+
+    private fun ownerAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        if (!isOwner) {
+            onComplete("Only the owner can use these controls.")
+            return
+        }
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to complete this owner action. Please try again.")
+            } finally {
+                isSaving = false
+            }
+        }
+    }
 
     private fun complianceAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         scope.launch {

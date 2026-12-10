@@ -14,13 +14,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Waste posted alongside finished output (read-only, ledger-backed). */
 @Composable
 fun ProductionWasteScreen(state: BakeryAppState) {
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: id.take(8)
 
     fun batchLabel(id: String): String =
         state.productionBatches.firstOrNull { it.id == id }?.batchNumber ?: id.take(8)
@@ -39,7 +42,7 @@ fun ProductionWasteScreen(state: BakeryAppState) {
         item {
             Column {
                 Text(
-                    text = "Production waste: ${waste.size} line(s), $totalWaste units",
+                    text = "Production waste: ${waste.size} line(s), ${formatWholeQuantity(totalWaste)} units",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 ProductionEntryCard(state, "waste")
@@ -61,7 +64,12 @@ fun ProductionWasteScreen(state: BakeryAppState) {
                                 Text(row.reason ?: "No reason given", style = MaterialTheme.typography.bodySmall)
                             }
                             Column {
-                                Text("${row.quantity}", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = state.items.firstOrNull { it.id == row.itemId }?.let {
+                                        stockBalanceText(it, row.quantity)
+                                    } ?: "${row.quantity}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 Text("unit cost ${money(row.unitCost)}", style = MaterialTheme.typography.bodySmall)
                                 Text(row.status, style = MaterialTheme.typography.labelSmall)
                             }

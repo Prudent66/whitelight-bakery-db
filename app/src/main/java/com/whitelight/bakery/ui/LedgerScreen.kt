@@ -19,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.signedStockQuantityText
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Read-only view of the append-only stock movement ledger. */
@@ -30,7 +33,7 @@ fun LedgerScreen(state: BakeryAppState) {
     }
 
     fun itemName(itemId: String): String =
-        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} - ${it.unit}" } ?: itemId.take(8)
+        state.items.firstOrNull { it.id == itemId }?.let { stockItemName(it) } ?: itemId.take(8)
 
     fun warehouseLabel(warehouseId: String): String =
         state.warehouses.firstOrNull { it.id == warehouseId }?.code ?: warehouseId.take(8)
@@ -88,11 +91,15 @@ fun LedgerScreen(state: BakeryAppState) {
                             }
                             Column {
                                 Text(
-                                    text = if (entry.quantityChange > 0) "+${entry.quantityChange}" else "${entry.quantityChange}",
+                                    text = state.items.firstOrNull { it.id == entry.itemId }
+                                        ?.let { signedStockQuantityText(it, entry.quantityChange) }
+                                        ?: "${entry.quantityChange}",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
-                                    text = "Balance ${entry.balanceAfter}",
+                                    text = state.items.firstOrNull { it.id == entry.itemId }
+                                        ?.let { "Balance ${stockBalanceText(it, entry.balanceAfter)}" }
+                                        ?: "Balance ${entry.balanceAfter}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }

@@ -31,8 +31,12 @@ import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingNote
@@ -81,7 +85,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: id.take(8)
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -123,18 +127,10 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     ) { itemId = it }
                     if (selectedItem != null) {
                         Text(
-                            text = if (isRawMaterial) {
-                                "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock and costing. " +
-                                    availableStockText(
-                                        selectedItem,
-                                        state.availableStock(selectedItem.id, stockFactoryId),
-                                    )
-                            } else {
-                                availableStockText(
-                                    selectedItem,
-                                    state.availableStock(selectedItem.id, stockFactoryId),
-                                )
-                            },
+                            text = availableStockText(
+                                selectedItem,
+                                state.availableStock(selectedItem.id, stockFactoryId),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,
                         )
@@ -143,7 +139,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         Spacer(Modifier.height(8.dp))
                         DesktopPickerMenu(
                             "Bag size",
-                            DESKTOP_PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg bag" },
+                            DESKTOP_PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
                             bagSizeKg.toString(),
                         ) { bagSizeKg = it.toDoubleOrNull() ?: 50.0 }
                     }
@@ -198,10 +194,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     if (total != null && total > 0.0) {
                         Text(
                             text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
-                                formatMoney(total) +
-                                (spec?.let {
-                                    " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}"
-                                } ?: ""),
+                                formatMoney(total),
                             style = MaterialTheme.typography.bodyMedium,
                             color = DesktopPrimary,
                         )
@@ -262,8 +255,8 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                     formError = error
                                     if (error == null) {
                                         formSuccess = "Purchase order created: " +
-                                            "${formatQuantity(quantity)} x " +
-                                            "${packaging?.packSizeLabel ?: selectedItem.unit}" +
+                                            "${formatWholeQuantity(quantity)} x " +
+                                            "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}" +
                                             " for ${formatMoney(packagingTotal(quantity, cost))}."
                                         quantityText = ""
                                         costText = ""
@@ -323,7 +316,16 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                             Text("${order.poNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                             Text("Supplier ${supplierLabel(order.supplierId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             lines.forEach { line ->
-                                Text("${itemLabel(line.itemId)}: ${line.quantityReceived}/${line.quantityOrdered} @ ${money(line.unitCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                                Text(
+                                    text = "${itemLabel(line.itemId)}: " +
+                                        (lineItem?.let { stockBalanceText(it, line.quantityReceived) } ?: "${line.quantityReceived}") +
+                                        " / " +
+                                        (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
+                                        " @ ${money(line.unitCost)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopPrimary,
+                                )
                             }
                             order.notes?.takeIf { it.isNotBlank() }?.let { packagingNotes ->
                                 Text(packagingNotes, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)

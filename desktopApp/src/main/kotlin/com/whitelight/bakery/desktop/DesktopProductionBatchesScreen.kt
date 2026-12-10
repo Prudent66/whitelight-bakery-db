@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.WasteLineInput
 
@@ -188,7 +190,15 @@ private fun BatchRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text("${batch.batchNumber} | ${batch.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                 Text(recipeLabel, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
-                Text("$inputWarehouse -> $outputWarehouse | planned ${batch.plannedOutputQuantity} x${batch.multiplier}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                val outputUnit = state.items.firstOrNull { it.id == outputItemId }
+                    ?.let { stockUnitLabel(it) }
+                    ?: "units"
+                Text(
+                    "$inputWarehouse -> $outputWarehouse | planned " +
+                        "${formatWholeQuantity(batch.plannedOutputQuantity)} $outputUnit x${batch.multiplier}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopPrimary,
+                )
                 Text("Yield ${yieldPct ?: 0.0}% | Material cost ${money(consumedCost ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
             }
             Column {

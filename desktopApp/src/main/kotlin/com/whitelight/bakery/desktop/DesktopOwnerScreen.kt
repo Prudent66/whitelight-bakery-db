@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Business
@@ -80,6 +81,7 @@ private val DESKTOP_MODULES = listOf(
     DesktopModule("Reports", Icons.Default.BarChart),
     DesktopModule("Users", Icons.Default.ManageAccounts),
     DesktopModule("Compliance", Icons.Default.Gavel),
+    DesktopModule("Owner Controls", Icons.Default.AdminPanelSettings),
 )
 
 /** Owner-only host with a collapsible vertical navigation sidebar and a Back/Home top bar. */
@@ -172,6 +174,7 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                         11 -> DesktopReportsScreen(state)
                         12 -> DesktopUsersScreen(state)
                         13 -> DesktopComplianceScreen(state)
+                        14 -> DesktopOwnerControlsScreen(state)
                     }
                 }
             }

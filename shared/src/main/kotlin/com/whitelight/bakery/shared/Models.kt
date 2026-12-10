@@ -603,6 +603,23 @@ data class LowStockAlert(
     @SerialName("reorder_threshold") val reorderThreshold: Double = 0.0,
 )
 
+/** Mirrors public.record_edit_grants (018): temporary owner-issued edit access. */
+@Serializable
+data class RecordEditGrant(
+    val id: String,
+    @SerialName("record_type") val recordType: String,
+    @SerialName("factory_id") val factoryId: String? = null,
+    val role: BakeryRole? = null,
+    @SerialName("user_id") val userId: String? = null,
+    @SerialName("allow_once") val allowOnce: Boolean = true,
+    @SerialName("granted_by") val grantedBy: String? = null,
+    @SerialName("granted_at") val grantedAt: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("consumed_at") val consumedAt: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+    val notes: String? = null,
+)
+
 /** Mirrors a capped row from public.recent_audit_logs(integer, uuid). */
 @Serializable
 data class AuditLogEntry(

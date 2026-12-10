@@ -49,6 +49,22 @@ fun packagingSpecFor(
     val code = item.code.trim().uppercase()
     val name = item.name.trim().lowercase()
     val baseUnit = item.unit.trim().ifBlank { "unit" }
+
+    // Finished goods are counted as pieces, never converted through a raw
+    // material pack size just because their product name contains a word such
+    // as "sugar" or "butter".
+    if (item.kind == "finished_product" || code.startsWith("FG-")) {
+        return PackagingSpec(
+            kind = PackagingKind.GENERIC,
+            itemCode = item.code,
+            quantityHeader = "How many $baseUnit",
+            unitPriceLabel = "Unit price (per $baseUnit)",
+            packSizeLabel = baseUnit,
+            baseUnit = baseUnit,
+            unitsPerPack = 1.0,
+        )
+    }
+
     return when {
         code == "RAW-FLOUR" || code == "RAW-SUGAR" ||
             name.contains("flour") || name.contains("sugar") -> {
@@ -56,9 +72,9 @@ fun packagingSpecFor(
             PackagingSpec(
                 kind = PackagingKind.FLOUR_SUGAR,
                 itemCode = item.code,
-                quantityHeader = "How many ${formatPackSize(size)}kg bags",
+                quantityHeader = "How many ${formatPackSize(size)} bags",
                 unitPriceLabel = "Unit price (per bag)",
-                packSizeLabel = "${formatPackSize(size)}kg bag",
+                packSizeLabel = "${formatPackSize(size)} bag",
                 baseUnit = baseUnit.ifBlank { "kg" },
                 unitsPerPack = size,
                 supportsBagSize = true,
@@ -138,7 +154,7 @@ fun packagingNote(
     spec: PackagingSpec,
     count: Double,
     unitPricePerPack: Double,
-    includeBaseQuantity: Boolean = true,
+    includeBaseQuantity: Boolean = false,
 ): String {
     val total = packagingTotal(count, unitPricePerPack)
     val baseQty = packagingBaseQuantity(spec, count)
@@ -170,6 +186,8 @@ fun stockUnitLabel(item: Item): String {
         PackagingKind.SALT -> "Bags"
         PackagingKind.PIECE -> "pcs"
         PackagingKind.GENERIC -> spec.baseUnit
+            .takeIf { !it.equals("kg", ignoreCase = true) }
+            ?: "units"
     }
 }
 
@@ -196,15 +214,33 @@ fun stockDisplayQuantity(item: Item, availableBaseQuantity: Double): Double {
 }
 
 /**
- * Bracket-free "<live count> <unit label>" balance shared by every stock
- * display. The base quantity from the ledger is converted into the item's
- * physical packaging unit (for example 17550 kg of sugar becomes 351 bags),
- * so the number always matches the unit beside it and keeps updating after
- * receipts, production, sales, adjustments and transfers.
+ * Whole physical count shown to the user. Storage stays in the item's base
+ * unit for historical compatibility, but every stock or availability display
+ * is a clean integer count of bags, Gallons, Crate or pcs.
  */
+fun stockDisplayWholeQuantity(item: Item, availableBaseQuantity: Double): Long =
+    round(stockDisplayQuantity(item, availableBaseQuantity)).toLong()
+
+/** Bracket-free "<whole count> <physical unit>" balance shared by every display. */
 fun stockBalanceText(item: Item, availableBaseQuantity: Double): String =
-    "${formatQuantity(stockDisplayQuantity(item, availableBaseQuantity))} " +
-        stockUnitLabel(item)
+    "${stockDisplayWholeQuantity(item, availableBaseQuantity)} ${stockUnitLabel(item)}"
+
+/** Signed whole physical movement for the append-only ledger. */
+fun signedStockQuantityText(item: Item, quantityChange: Double): String {
+    val spec = packagingSpecFor(item)
+    val convertsToPacks = spec.kind == PackagingKind.FLOUR_SUGAR ||
+        spec.kind == PackagingKind.SALT ||
+        spec.kind == PackagingKind.OIL ||
+        spec.kind == PackagingKind.CRATE
+    val physical = if (convertsToPacks && spec.unitsPerPack > 0.0) {
+        quantityChange / spec.unitsPerPack
+    } else {
+        quantityChange
+    }
+    val whole = round(physical).toLong()
+    val prefix = if (whole > 0) "+$whole" else whole.toString()
+    return "$prefix ${stockUnitLabel(item)}"
+}
 
 /** Live available-stock text used beside raw-material picker entries. */
 fun availableStockText(item: Item, availableBaseQuantity: Double): String =
@@ -214,12 +250,22 @@ fun availableStockText(item: Item, availableBaseQuantity: Double): String =
 fun itemPickerLabel(item: Item, availableBaseQuantity: Double): String =
     "${item.code} - ${item.name} - Available: ${stockBalanceText(item, availableBaseQuantity)}"
 
-/** Picker label for finished goods, which do not use packaging conversions. */
+/** Picker label for finished goods; generic items pass through unchanged. */
 fun finishedGoodPickerLabel(item: Item, availableBaseQuantity: Double): String =
-    "${item.code} - ${item.name} - Available: " +
-        "${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${item.unit}"
+    "${item.code} - ${item.name} - Available: ${stockBalanceText(item, availableBaseQuantity)}"
+
+/** Item label without a base unit such as kg. */
+fun stockItemLabel(item: Item): String =
+    "${item.code} - ${item.name} - ${stockUnitLabel(item)}"
+
+/** Compact item label without a base unit such as kg. */
+fun stockItemName(item: Item): String =
+    "${item.name} - ${stockUnitLabel(item)}"
 
 fun formatPackSize(value: Double): String = formatQuantity(value)
+
+/** Integer-only count used by production totals and other stock summaries. */
+fun formatWholeQuantity(value: Double): String = round(value).toLong().toString()
 
 fun formatQuantity(value: Double): String {
     val rounded = round(value * 1000.0) / 1000.0

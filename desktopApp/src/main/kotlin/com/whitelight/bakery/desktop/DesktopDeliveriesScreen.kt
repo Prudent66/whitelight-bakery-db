@@ -39,7 +39,8 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { com.whitelight.bakery.shared.stockItemName(it) }
+            ?: id.take(8)
 
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -75,7 +76,16 @@ fun DesktopDeliveriesScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu(
                         "Order line",
-                        openLines.map { line -> line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityDelivered} left" },
+                        openLines.map { line ->
+                            line.id to "${itemLabel(line.itemId)} - " +
+                                (state.items.firstOrNull { it.id == line.itemId }?.let {
+                                    com.whitelight.bakery.shared.stockBalanceText(
+                                        it,
+                                        line.quantityOrdered - line.quantityDelivered,
+                                    )
+                                } ?: "${line.quantityOrdered - line.quantityDelivered}") +
+                                " left"
+                        },
                         lineId,
                     ) { lineId = it }
                     Spacer(Modifier.height(8.dp))
@@ -157,8 +167,11 @@ private fun DeliveryRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = DesktopPrimary,
                 )
+                val deliveryItem = line?.let { state.items.firstOrNull { item -> item.id == it.itemId } }
                 Text(
-                    "${delivery.quantity} @ ${money(delivery.unitPrice)}" +
+                    (deliveryItem?.let { com.whitelight.bakery.shared.stockBalanceText(it, delivery.quantity) }
+                        ?: "${delivery.quantity}") +
+                        " @ ${money(delivery.unitPrice)}" +
                         (delivery.driverName?.let { "  |  Driver: $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = DesktopPrimary,

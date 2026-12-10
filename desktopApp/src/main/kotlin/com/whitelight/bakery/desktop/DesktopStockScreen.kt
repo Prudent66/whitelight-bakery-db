@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemName
+import com.whitelight.bakery.shared.stockUnitLabel
 
 /** Item catalogue and per-warehouse weighted-average balances for the owner. */
 @Composable
@@ -34,7 +36,7 @@ fun DesktopStockScreen(
     }
 
     fun itemName(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemName(it) } ?: id.take(8)
 
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -67,12 +69,16 @@ fun DesktopStockScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("${item.code} - ${item.name}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                             Text(
-                                text = "${if (item.kind == "raw_material") "Raw material" else "Finished product"}  |  ${item.unit}" +
+                                text = "${if (item.kind == "raw_material") "Raw material" else "Finished product"}  |  ${stockUnitLabel(item)}" +
                                     if (item.isOptional) "  |  optional ingredient" else "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = DesktopPrimary,
                             )
-                            Text("Reorder at ${item.reorderThreshold}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            Text(
+                                "Reorder at ${stockBalanceText(item, item.reorderThreshold)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                            )
                         }
                     }
                 }

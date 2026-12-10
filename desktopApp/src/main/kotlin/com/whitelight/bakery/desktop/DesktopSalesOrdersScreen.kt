@@ -29,6 +29,8 @@ import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isSellableFinishedProduct
+import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockItemLabel
 
 /** Order creation validates stock; confirmation validates the credit limit. */
 @Composable
@@ -67,7 +69,7 @@ fun DesktopSalesOrdersScreen(
         state.customers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: id.take(8)
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -221,7 +223,16 @@ fun DesktopSalesOrdersScreen(
                             Text("${order.soNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                             Text("Customer ${customerLabel(order.customerId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             lines.forEach { line ->
-                                Text("${itemLabel(line.itemId)}: ${line.quantityDelivered}/${line.quantityOrdered} @ ${money(line.unitPrice)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                                Text(
+                                    text = "${itemLabel(line.itemId)}: " +
+                                        (lineItem?.let { stockBalanceText(it, line.quantityDelivered) } ?: "${line.quantityDelivered}") +
+                                        " / " +
+                                        (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
+                                        " @ ${money(line.unitPrice)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopPrimary,
+                                )
                             }
                             Text("Order total: ${money(orderTotal)}", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
                             if (balance != null) {
