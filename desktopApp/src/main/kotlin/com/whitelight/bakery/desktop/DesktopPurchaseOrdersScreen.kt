@@ -80,7 +80,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -192,7 +192,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                             text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
                                 formatMoney(total) +
                                 (spec?.let {
-                                    " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})"
+                                    " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}"
                                 } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = DesktopPrimary,

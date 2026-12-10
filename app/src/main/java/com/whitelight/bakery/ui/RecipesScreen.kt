@@ -116,7 +116,7 @@ fun RecipesScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Output product",
-                        options = finishedGoods.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                        options = finishedGoods.map { it.id to "${it.code} - ${it.name} - ${it.unit}" },
                         selectedId = outputItemId,
                         onSelect = { outputItemId = it },
                     )

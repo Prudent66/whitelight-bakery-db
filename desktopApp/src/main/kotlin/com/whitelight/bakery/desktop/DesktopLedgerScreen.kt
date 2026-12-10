@@ -30,7 +30,7 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
     }
 
     fun itemName(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.name} (${it.unit})" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.name} - ${it.unit}" } ?: id.take(8)
 
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)

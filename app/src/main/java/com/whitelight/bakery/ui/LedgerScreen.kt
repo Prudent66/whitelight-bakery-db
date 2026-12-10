@@ -30,7 +30,7 @@ fun LedgerScreen(state: BakeryAppState) {
     }
 
     fun itemName(itemId: String): String =
-        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} (${it.unit})" } ?: itemId.take(8)
+        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} - ${it.unit}" } ?: itemId.take(8)
 
     fun warehouseLabel(warehouseId: String): String =
         state.warehouses.firstOrNull { it.id == warehouseId }?.code ?: warehouseId.take(8)

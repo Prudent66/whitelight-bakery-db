@@ -66,7 +66,7 @@ fun DesktopSalesOrdersScreen(
         state.customers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     fun itemLabel(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: id.take(8)
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),

@@ -89,7 +89,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                         Spacer(Modifier.height(8.dp))
                         DesktopPickerMenu(
                             "Output product",
-                            finishedGoods.map { it.id to "${it.code} - ${it.name} (${it.unit})" },
+                            finishedGoods.map { it.id to "${it.code} - ${it.name} - ${it.unit}" },
                             outputItemId,
                         ) { outputItemId = it }
                         Spacer(Modifier.height(8.dp))

@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.stockBalanceText
 
 /** Item catalogue and per-warehouse weighted-average balances for the owner. */
 @Composable
@@ -33,7 +34,7 @@ fun DesktopStockScreen(
     }
 
     fun itemName(id: String): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.name} (${it.unit})" } ?: id.take(8)
+        state.items.firstOrNull { it.id == id }?.let { "${it.name} - ${it.unit}" } ?: id.take(8)
 
     fun warehouseLabel(id: String): String =
         state.warehouses.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -111,7 +112,13 @@ fun DesktopStockScreen(
                                 }
                             }
                             Column {
-                                Text("${balance.quantity}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                                Text(
+                                    state.items.firstOrNull { it.id == balance.itemId }
+                                        ?.let { stockBalanceText(it, balance.quantity) }
+                                        ?: balance.quantity.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = DesktopPrimary,
+                                )
                                 Text("Avg cost ${money(balance.weightedAvgCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             }
                         }

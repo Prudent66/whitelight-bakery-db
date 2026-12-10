@@ -200,7 +200,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                     text = "Total = ${formatQuantity(count ?: 0.0)} x " +
                                         "${formatMoney(unitPrice)} = ${formatMoney(total)}" +
                                         (spec?.let {
-                                            " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})"
+                                            " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}"
                                         } ?: ""),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = DesktopPrimary,
@@ -250,7 +250,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                                     "${formatQuantity(quantity)} x " +
                                                     "${packaging?.packSizeLabel ?: selectedItem.unit}" +
                                                     if (packaging != null) {
-                                                        " (${formatQuantity(baseQuantity)} ${packaging.baseUnit})"
+                                                        " | ${formatQuantity(baseQuantity)} ${packaging.baseUnit}"
                                                     } else {
                                                         ""
                                                     }

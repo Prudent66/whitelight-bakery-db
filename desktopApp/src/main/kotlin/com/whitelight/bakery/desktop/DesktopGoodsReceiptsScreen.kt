@@ -75,7 +75,7 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu(
                         "Order line",
-                        openLines.map { line -> line.id to "${itemLabel(line.itemId)} (${line.quantityOrdered - line.quantityReceived} left)" },
+                        openLines.map { line -> line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityReceived} left" },
                         lineId,
                     ) { lineId = it }
                     Spacer(Modifier.height(8.dp))

@@ -91,7 +91,7 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                     PickerMenu(
                         label = "Order line",
                         options = openLines.map { line ->
-                            line.id to "${itemLabel(line.itemId)} (${line.quantityOrdered - line.quantityReceived} left)"
+                            line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityReceived} left"
                         },
                         selectedId = lineId,
                         onSelect = { lineId = it },

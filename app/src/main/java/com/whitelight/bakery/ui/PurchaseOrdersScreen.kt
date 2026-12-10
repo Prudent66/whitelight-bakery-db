@@ -84,7 +84,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
         state.suppliers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select supplier"
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: "Select item"
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -208,7 +208,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                             text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
                                 formatMoney(total) +
                                 (spec?.let {
-                                    " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})"
+                                    " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}"
                                 } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,

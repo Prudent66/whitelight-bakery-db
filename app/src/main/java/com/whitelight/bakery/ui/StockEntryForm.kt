@@ -198,7 +198,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                         Text(
                             text = "Total = ${formatQuantity(count ?: 0.0)} x " +
                                 "${formatMoney(unitPrice)} = ${formatMoney(total)}" +
-                                (spec?.let { " (${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit})" } ?: ""),
+                                (spec?.let { " | ${formatQuantity(packagingBaseQuantity(it, count ?: 0.0))} ${it.baseUnit}" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -246,7 +246,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                                         formSuccess = "Stock movement posted: " +
                                             "${formatQuantity(quantity)} x ${packaging?.packSizeLabel ?: selectedItem.unit}" +
                                             if (packaging != null) {
-                                                " (${formatQuantity(baseQuantity)} ${packaging.baseUnit})"
+                                                " | ${formatQuantity(baseQuantity)} ${packaging.baseUnit}"
                                             } else {
                                                 ""
                                             }

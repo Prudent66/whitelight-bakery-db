@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.Warning
 
@@ -34,7 +35,7 @@ fun StockScreen(
     }
 
     fun itemName(itemId: String): String =
-        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} (${it.unit})" } ?: itemId.take(8)
+        state.items.firstOrNull { it.id == itemId }?.let { "${it.name} - ${it.unit}" } ?: itemId.take(8)
 
     fun warehouseLabel(warehouseId: String): String =
         state.warehouses.firstOrNull { it.id == warehouseId }?.code ?: warehouseId.take(8)
@@ -132,7 +133,10 @@ fun StockScreen(
                         }
                     }
                     Column {
-                        Text(text = "${balance.quantity}", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = item?.let { stockBalanceText(it, balance.quantity) } ?: balance.quantity.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                         Text(
                             text = "Avg cost ${balance.weightedAvgCost}",
                             style = MaterialTheme.typography.bodySmall,

@@ -91,7 +91,7 @@ fun DeliveriesScreen(state: BakeryAppState) {
                     PickerMenu(
                         label = "Order line",
                         options = openLines.map { line ->
-                            line.id to "${itemLabel(line.itemId)} (${line.quantityOrdered - line.quantityDelivered} left)"
+                            line.id to "${itemLabel(line.itemId)} - ${line.quantityOrdered - line.quantityDelivered} left"
                         },
                         selectedId = lineId,
                         onSelect = { lineId = it },

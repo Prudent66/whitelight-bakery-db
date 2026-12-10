@@ -156,12 +156,14 @@ fun withPackagingNote(userNotes: String?, packaging: String): String =
     listOfNotNull(userNotes?.trim()?.takeIf { it.isNotBlank() }, packaging)
         .joinToString(" | ")
 
-/** Live available-stock text used beside raw-material picker entries. */
-fun availableStockText(item: Item, availableBaseQuantity: Double): String {
+/**
+ * Human-readable unit label for an item's live stock balance. Flour and sugar
+ * are counted in sacks, oil in gallons, eggs in crates and salt in bags; piece
+ * items use pcs and everything else falls back to the item's own base unit.
+ */
+fun stockUnitLabel(item: Item): String {
     val spec = packagingSpecFor(item)
-    val quantity = formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))
-    // Determine the human‑readable unit label from the packaging kind.
-    val unitLabel = when (spec.kind) {
+    return when (spec.kind) {
         PackagingKind.FLOUR_SUGAR -> "bags"
         PackagingKind.OIL -> "Gallons"
         PackagingKind.CRATE -> "Crate"
@@ -169,16 +171,28 @@ fun availableStockText(item: Item, availableBaseQuantity: Double): String {
         PackagingKind.PIECE -> "pcs"
         PackagingKind.GENERIC -> spec.baseUnit
     }
-    return "Available: $quantity $unitLabel"
 }
 
-/** Picker label: `RAW-FLOUR - Flour — Available: 0 bags`. */
+/**
+ * Bracket-free "<live count> <unit label>" balance shared by every stock
+ * display. The count is always the live base quantity from the ledger, so it
+ * updates after receipts, production, sales, adjustments and transfers.
+ */
+fun stockBalanceText(item: Item, availableBaseQuantity: Double): String =
+    "${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${stockUnitLabel(item)}"
+
+/** Live available-stock text used beside raw-material picker entries. */
+fun availableStockText(item: Item, availableBaseQuantity: Double): String =
+    "Available: ${stockBalanceText(item, availableBaseQuantity)}"
+
+/** Picker label: `RAW-FLOUR - Flour - Available: 460 bags` (no parentheses). */
 fun itemPickerLabel(item: Item, availableBaseQuantity: Double): String =
-    "${item.code} - ${item.name} - Available: ${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} bags"
+    "${item.code} - ${item.name} - Available: ${stockBalanceText(item, availableBaseQuantity)}"
 
 /** Picker label for finished goods, which do not use packaging conversions. */
 fun finishedGoodPickerLabel(item: Item, availableBaseQuantity: Double): String =
-    "${item.code} - ${item.name} - Available: ${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${item.unit}"
+    "${item.code} - ${item.name} - Available: " +
+        "${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${item.unit}"
 
 fun formatPackSize(value: Double): String = formatQuantity(value)
 

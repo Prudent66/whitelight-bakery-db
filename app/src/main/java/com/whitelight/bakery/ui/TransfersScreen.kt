@@ -30,9 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
+import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.White
@@ -67,7 +67,7 @@ fun TransfersScreen(
     }
 
     fun itemLabel(id: String?): String =
-        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} (${it.unit})" } ?: "Select item"
+        state.items.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name} - ${it.unit}" } ?: "Select item"
 
     fun warehouseLabel(id: String?): String =
         state.warehouses.firstOrNull { it.id == id }?.let { "${it.code} (${it.name})" } ?: "Select warehouse"
@@ -113,7 +113,13 @@ fun TransfersScreen(
                             state.items.firstOrNull { it.id == selected }?.let { item ->
                                 Text(
                                     text = "Available at source: " +
-                                        "${formatQuantity(state.availableStock(item.id, sourceWarehouse?.factoryId ?: state.selectedFactoryId))} ${item.unit}",
+                                        stockBalanceText(
+                                            item,
+                                            state.availableStock(
+                                                item.id,
+                                                sourceWarehouse?.factoryId ?: state.selectedFactoryId,
+                                            ),
+                                        ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
