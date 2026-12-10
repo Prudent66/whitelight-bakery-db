@@ -1,6 +1,5 @@
 package com.whitelight.bakery.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,13 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,31 +50,18 @@ fun ComplianceScreen(state: BakeryAppState) {
     var tab by remember { mutableStateOf(0) }
     val safeTab = tab.coerceIn(tabs.indices)
 
-    if (safeTab == 0) {
-        PenaltyRulesScreen(
-            state = state,
+    Column(modifier = Modifier.fillMaxSize()) {
+        SubTabRow(
+            selectedTabIndex = safeTab,
             tabs = tabs,
-            selectedTab = safeTab,
-            onSelectTab = { tab = it.coerceIn(tabs.indices) },
+            onSelect = { tab = it.coerceIn(tabs.indices) },
         )
-    } else {
-        PenaltiesScreen(
-            state = state,
-            tabs = tabs,
-            selectedTab = safeTab,
-            onSelectTab = { tab = it.coerceIn(tabs.indices) },
-        )
+        if (safeTab == 0) PenaltyRulesScreen(state) else PenaltiesScreen(state)
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PenaltyRulesScreen(
-    state: BakeryAppState,
-    tabs: List<String>,
-    selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
-) {
+private fun PenaltyRulesScreen(state: BakeryAppState) {
     var factoryId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
     var module by remember { mutableStateOf(safeModule()) }
@@ -85,23 +69,11 @@ private fun PenaltyRulesScreen(
     var amount by rememberSaveable { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // Single outer list for the whole Rules tab; the tab row is a sticky header.
+    // Single scroll container below the pinned tab row.
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        stickyHeader {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                SubTabRow(
-                    selectedTabIndex = selectedTab,
-                    tabs = tabs,
-                    onSelect = onSelectTab,
-                )
-            }
-        }
         item {
             Column {
         BakeryFormCard(
@@ -218,37 +190,19 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PenaltiesScreen(
-    state: BakeryAppState,
-    tabs: List<String>,
-    selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
-) {
+private fun PenaltiesScreen(state: BakeryAppState) {
     var employeeId by remember { mutableStateOf<String?>(null) }
     var role by remember { mutableStateOf<BakeryRole>(BakeryRole.STORE_KEEPER) }
     var module by remember { mutableStateOf(safeModule()) }
     var notes by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // Single outer list for the whole Penalties tab; the tab row is sticky.
+    // Single scroll container below the pinned tab row.
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        stickyHeader {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                SubTabRow(
-                    selectedTabIndex = selectedTab,
-                    tabs = tabs,
-                    onSelect = onSelectTab,
-                )
-            }
-        }
         item {
             Column {
         if (state.employees.isEmpty()) {
