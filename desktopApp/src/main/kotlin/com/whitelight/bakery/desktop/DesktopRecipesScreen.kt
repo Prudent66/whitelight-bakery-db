@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.RecipeIngredientInput
+import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
 
@@ -49,6 +50,9 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.name ?: "Select item"
+
+    fun itemUnit(id: String?): String =
+        state.items.firstOrNull { it.id == id }?.unit?.takeIf { it.isNotBlank() } ?: "unit"
 
     fun factoryLabel(id: String): String =
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -117,7 +121,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                         OutlinedTextField(
                             value = draft.quantity,
                             onValueChange = { drafts[index] = draft.copy(quantity = it) },
-                            label = { Text("Quantity") },
+                            label = { Text("Quantity per batch in ${itemUnit(draft.itemId)}") },
                             singleLine = true,
                         )
                         Checkbox(
@@ -190,7 +194,8 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                         )
                         ingredients.forEach { ingredient ->
                             Text(
-                                "- ${itemLabel(ingredient.itemId)}: ${ingredient.quantity}" +
+                                "- ${itemLabel(ingredient.itemId)}: " +
+                                    "${formatQuantity(ingredient.quantity)} ${itemUnit(ingredient.itemId)}" +
                                     if (ingredient.isOptional) " (optional)" else " (required)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopPrimary,

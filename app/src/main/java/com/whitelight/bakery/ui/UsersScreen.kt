@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +48,7 @@ private fun moduleLabel(module: String): String =
     else module.replaceFirstChar { it.uppercase() }
 
 /** Owner-only account approval, recovery, role/factory reassignment and passwords. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UsersScreen(state: BakeryAppState) {
     val totalCount = state.manageableProfiles.size
@@ -65,33 +69,45 @@ fun UsersScreen(state: BakeryAppState) {
         else -> state.manageableProfiles
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            text = "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        SubTabRow(
-            selectedTabIndex = filterIndex,
-            tabs = filters,
-            onSelect = { filterIndex = it },
-        )
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { InviteStaffCard(state) }
-            if (visibleProfiles.isEmpty()) {
-                item {
-                    EmptyState(
-                        when (filterIndex) {
-                            3 -> "No removed users. Removed staff will appear here for one-tap restore."
-                            else -> "No registered accounts in this filter yet."
-                        },
-                    )
-                }
-            } else {
-                items(visibleProfiles, key = { it.id }) { profile ->
-                    UserRow(state, profile, state.factories.filter { it.isActive }) { }
-                }
+    // One outer list owns the whole page: title, tabs and rows scroll together,
+    // and the tab row stays pinned as a sticky header while it scrolls.
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                text = "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        stickyHeader {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                SubTabRow(
+                    selectedTabIndex = filterIndex,
+                    tabs = filters,
+                    onSelect = { filterIndex = it },
+                )
+            }
+        }
+        item { InviteStaffCard(state) }
+        if (visibleProfiles.isEmpty()) {
+            item {
+                EmptyState(
+                    when (filterIndex) {
+                        3 -> "No removed users. Removed staff will appear here for one-tap restore."
+                        else -> "No registered accounts in this filter yet."
+                    },
+                )
+            }
+        } else {
+            items(visibleProfiles, key = { it.id }) { profile ->
+                UserRow(state, profile, state.factories.filter { it.isActive }) { }
             }
         }
     }

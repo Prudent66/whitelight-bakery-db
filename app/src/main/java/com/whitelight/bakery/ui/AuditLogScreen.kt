@@ -32,57 +32,66 @@ fun AuditLogScreen(state: BakeryAppState) {
         activityDateFilter.isBlank() || entry.createdAt?.take(10) == activityDateFilter
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        BakeryDatePickerField(
-            value = activityDateFilter,
-            onValueChange = { activityDateFilter = it },
-            label = "Activity date filter",
-            modifier = Modifier.fillMaxWidth(),
-            allowClear = true,
-        )
-        Text(
-            "Recent activity (${visibleLogs.size})",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
-        if (visibleLogs.isEmpty()) {
-            EmptyState(
-                if (activityDateFilter.isBlank()) "No audit entries recorded yet."
-                else "No audit entries recorded on $activityDateFilter.",
+    // A single outer list owns the header, filter and entries so Android never
+    // nests an inner scroll area inside the page.
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            BakeryDatePickerField(
+                value = activityDateFilter,
+                onValueChange = { activityDateFilter = it },
+                label = "Activity date filter",
+                modifier = Modifier.fillMaxWidth(),
+                allowClear = true,
             )
+        }
+        item {
+            Text(
+                "Recent activity (${visibleLogs.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        if (visibleLogs.isEmpty()) {
+            item {
+                EmptyState(
+                    if (activityDateFilter.isBlank()) "No audit entries recorded yet."
+                    else "No audit entries recorded on $activityDateFilter.",
+                )
+            }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleLogs, key = { it.id }) { entry ->
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(AuditFormat.action(entry.action), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "${entry.entityType}${entry.entityId?.let { " / $it" } ?: ""}" +
-                                    (entry.factoryCode?.let { "  |  $it" } ?: ""),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                "${entry.actorLabel}  |  ${entry.createdAt ?: ""}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            val details = AuditFormat.entries(entry.details)
-                            if (details.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    details.forEach { (label, value) ->
-                                        StatusPill("$label: $value", tone = StatusTone.INFO)
-                                    }
+            items(visibleLogs, key = { it.id }) { entry ->
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(AuditFormat.action(entry.action), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${entry.entityType}${entry.entityId?.let { " / $it" } ?: ""}" +
+                                (entry.factoryCode?.let { "  |  $it" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            "${entry.actorLabel}  |  ${entry.createdAt ?: ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val details = AuditFormat.entries(entry.details)
+                        if (details.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                details.forEach { (label, value) ->
+                                    StatusPill("$label: $value", tone = StatusTone.INFO)
                                 }
                             }
                         }

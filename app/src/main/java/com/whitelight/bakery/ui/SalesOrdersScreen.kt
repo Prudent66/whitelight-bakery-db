@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
+import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.formatQuantity
@@ -126,7 +127,10 @@ fun SalesOrdersScreen(
                     )
                     if (selectedItem != null) {
                         Text(
-                            text = "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}",
+                            text = availableStockText(
+                                selectedItem,
+                                state.availableStock(selectedItem.id, stockFactoryId),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -216,6 +220,8 @@ fun SalesOrdersScreen(
         } else {
             items(visibleOrders, key = { it.id }) { order ->
                     val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
+                    val orderTotal = lines.sumOf { it.quantityOrdered * it.unitPrice }
+                    val balance = state.customerBalances.firstOrNull { it.customerId == order.customerId }
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -228,6 +234,18 @@ fun SalesOrdersScreen(
                                 Text(
                                     text = "${itemLabel(line.itemId)}: ${line.quantityDelivered}/${line.quantityOrdered} @ ${money(line.unitPrice)}",
                                     style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Text(
+                                text = "Order total: ${money(orderTotal)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            if (balance != null) {
+                                Text(
+                                    text = "Customer paid to date: ${money(balance.paidTotal)} of " +
+                                        "${money(balance.deliveredTotal)}  |  Remaining: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Row {

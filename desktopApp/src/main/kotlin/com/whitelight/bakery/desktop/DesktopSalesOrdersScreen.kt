@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
+import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.formatQuantity
@@ -115,7 +116,10 @@ fun DesktopSalesOrdersScreen(
                     )
                     if (selectedItem != null) {
                         Text(
-                            text = "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}",
+                            text = availableStockText(
+                                selectedItem,
+                                state.availableStock(selectedItem.id, stockFactoryId),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,
                         )
@@ -205,6 +209,8 @@ fun DesktopSalesOrdersScreen(
         }
         items(visibleOrders, key = { it.id }) { order ->
                 val lines = state.salesOrderItems.filter { it.salesOrderId == order.id }
+                val orderTotal = lines.sumOf { it.quantityOrdered * it.unitPrice }
+                val balance = state.customerBalances.firstOrNull { it.customerId == order.customerId }
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -216,6 +222,15 @@ fun DesktopSalesOrdersScreen(
                             Text("Customer ${customerLabel(order.customerId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             lines.forEach { line ->
                                 Text("${itemLabel(line.itemId)}: ${line.quantityDelivered}/${line.quantityOrdered} @ ${money(line.unitPrice)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            }
+                            Text("Order total: ${money(orderTotal)}", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+                            if (balance != null) {
+                                Text(
+                                    "Customer paid to date: ${money(balance.paidTotal)} of " +
+                                        "${money(balance.deliveredTotal)}  |  Remaining: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopMuted,
+                                )
                             }
                         }
                         if (order.status == "draft") {

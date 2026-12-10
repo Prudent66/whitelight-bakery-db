@@ -47,6 +47,11 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
     fun customerLabel(id: String?): String =
         state.customers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select customer"
 
+    fun balanceFor(customerId: String?) =
+        state.customerBalances.firstOrNull { it.customerId == customerId }
+
+    val selectedBalance = balanceFor(customerId)
+
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -81,6 +86,15 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                                 embedded = true,
                             )
                         }
+                    }
+                    if (selectedBalance != null) {
+                        Text(
+                            text = "Outstanding: ${money(selectedBalance.outstanding)}  |  " +
+                                "Paid to date: ${money(selectedBalance.paidTotal)} of " +
+                                "${money(selectedBalance.deliveredTotal)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Amount", modifier = Modifier.fillMaxWidth())
@@ -158,12 +172,29 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
         }
 
         item {
+            Text("Outstanding balances", style = MaterialTheme.typography.titleMedium)
+        }
+        if (state.customerBalances.isEmpty()) {
+            item { Text("No delivered invoices or payments recorded yet.", style = MaterialTheme.typography.bodySmall) }
+        } else {
+            items(state.customerBalances, key = { "balance-${it.customerId}" }) { balance ->
+                Text(
+                    text = "${balance.customerCode} - ${balance.customerName}: " +
+                        "${money(balance.outstanding)} outstanding  |  " +
+                        "delivered ${money(balance.deliveredTotal)}, paid ${money(balance.paidTotal)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        item {
             Text("Customer payments (${state.salesPayments.size})", style = MaterialTheme.typography.titleMedium)
         }
         if (state.salesPayments.isEmpty()) {
             item { EmptyState("No customer payments recorded yet.") }
         } else {
             items(state.salesPayments, key = { it.id }) { payment ->
+                val balance = balanceFor(payment.customerId)
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -174,8 +205,30 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                             Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
                             Text(customerLabel(payment.customerId), style = MaterialTheme.typography.bodyMedium)
                             Text(payment.method + (payment.reference?.let { "  |  $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = "Payment amount: ${money(payment.amount)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            if (balance != null) {
+                                Text(
+                                    text = "Customer invoice total: ${money(balance.deliveredTotal)}  |  " +
+                                        "Paid to date: ${money(balance.paidTotal)}  |  " +
+                                        "Remaining: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                            Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
+                            if (balance != null) {
+                                Text(
+                                    "Remaining ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }

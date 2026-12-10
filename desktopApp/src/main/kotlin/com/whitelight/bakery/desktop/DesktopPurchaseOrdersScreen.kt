@@ -29,6 +29,7 @@ import com.whitelight.bakery.shared.PackagingSpec
 import com.whitelight.bakery.shared.PoItemInput
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
@@ -123,9 +124,16 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     if (selectedItem != null) {
                         Text(
                             text = if (isRawMaterial) {
-                                "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock and costing."
+                                "Count physical packaging units. The app converts them to ${selectedItem.unit} for stock and costing. " +
+                                    availableStockText(
+                                        selectedItem,
+                                        state.availableStock(selectedItem.id, stockFactoryId),
+                                    )
                             } else {
-                                "Available: ${formatQuantity(state.availableStock(selectedItem.id, stockFactoryId))} ${selectedItem.unit}"
+                                availableStockText(
+                                    selectedItem,
+                                    state.availableStock(selectedItem.id, stockFactoryId),
+                                )
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,

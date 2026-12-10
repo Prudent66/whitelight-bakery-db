@@ -44,6 +44,11 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
     fun customerLabel(id: String): String =
         state.customers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
+    fun balanceFor(customerId: String?) =
+        state.customerBalances.firstOrNull { it.customerId == customerId }
+
+    val selectedBalance = balanceFor(customerId)
+
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -78,6 +83,15 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                     }
                     Spacer(Modifier.height(8.dp))
                     DesktopPickerMenu("Method", DESKTOP_SALES_METHODS.map { it to it.replace('_', ' ') }, method) { method = it }
+                    if (selectedBalance != null) {
+                        Text(
+                            text = "Outstanding: ${money(selectedBalance.outstanding)}  |  " +
+                                "Paid to date: ${money(selectedBalance.paidTotal)} of " +
+                                "${money(selectedBalance.deliveredTotal)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -154,8 +168,8 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
         Text("Outstanding balances", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
         state.customerBalances.forEach { balance ->
             Text(
-                text = "${balance.customerCode} ${balance.customerName}: ${money(balance.outstanding)} outstanding " +
-                    "(delivered ${money(balance.deliveredTotal)}, paid ${money(balance.paidTotal)})",
+                text = "${balance.customerCode} ${balance.customerName}: ${money(balance.outstanding)} outstanding  |  " +
+                    "delivered ${money(balance.deliveredTotal)}, paid ${money(balance.paidTotal)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = DesktopPrimary,
             )
@@ -164,6 +178,7 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
             }
         }
         items(state.salesPayments, key = { it.id }) { payment ->
+            val balance = balanceFor(payment.customerId)
             DesktopSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -173,8 +188,27 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                         Text("Customer ${customerLabel(payment.customerId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                        Text("Payment amount: ${money(payment.amount)}", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+                        if (balance != null) {
+                            Text(
+                                "Customer invoice total: ${money(balance.deliveredTotal)}  |  " +
+                                    "Paid to date: ${money(balance.paidTotal)}  |  " +
+                                    "Remaining: ${money(balance.outstanding)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopMuted,
+                            )
+                        }
                     }
-                    Text(money(payment.amount), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                        if (balance != null) {
+                            Text(
+                                "Remaining ${money(balance.outstanding)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopMuted,
+                            )
+                        }
+                    }
                 }
             }
         }

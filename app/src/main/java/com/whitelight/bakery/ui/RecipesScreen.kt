@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.RecipeIngredientInput
+import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.state.BakeryAppState
@@ -58,6 +59,9 @@ fun RecipesScreen(state: BakeryAppState) {
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.name ?: "Select item"
+
+    fun itemUnit(id: String?): String =
+        state.items.firstOrNull { it.id == id }?.unit?.takeIf { it.isNotBlank() } ?: "unit"
 
     fun factoryLabel(id: String): String =
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
@@ -147,7 +151,7 @@ fun RecipesScreen(state: BakeryAppState) {
                         DecimalTextField(
                             value = draft.quantity,
                             onValueChange = { drafts[index] = draft.copy(quantity = it) },
-                            label = "Quantity per batch",
+                            label = "Quantity per batch in ${itemUnit(draft.itemId)}",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -235,7 +239,8 @@ fun RecipesScreen(state: BakeryAppState) {
                             )
                             ingredients.forEach { ingredient ->
                                 Text(
-                                    text = "- ${itemLabel(ingredient.itemId)}: ${ingredient.quantity}" +
+                                    text = "- ${itemLabel(ingredient.itemId)}: " +
+                                        "${formatQuantity(ingredient.quantity)} ${itemUnit(ingredient.itemId)}" +
                                         if (ingredient.isOptional) " (optional)" else " (required)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

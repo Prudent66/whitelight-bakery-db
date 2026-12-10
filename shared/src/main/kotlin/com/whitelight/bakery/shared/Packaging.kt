@@ -174,12 +174,37 @@ fun stockUnitLabel(item: Item): String {
 }
 
 /**
+ * Convert the live ledger quantity (always stored in the item's base unit,
+ * e.g. kg or litres) into the physical packaging count shown to the user.
+ *
+ * Flour/sugar bags, salt bags, oil gallons and egg crates are all divisible
+ * into packs. Piece items and generic items already match their base unit, so
+ * they pass through unchanged.
+ */
+fun stockDisplayQuantity(item: Item, availableBaseQuantity: Double): Double {
+    val spec = packagingSpecFor(item)
+    val safeQuantity = availableBaseQuantity.coerceAtLeast(0.0)
+    val convertsToPacks = spec.kind == PackagingKind.FLOUR_SUGAR ||
+        spec.kind == PackagingKind.SALT ||
+        spec.kind == PackagingKind.OIL ||
+        spec.kind == PackagingKind.CRATE
+    return if (convertsToPacks && spec.unitsPerPack > 0.0) {
+        safeQuantity / spec.unitsPerPack
+    } else {
+        safeQuantity
+    }
+}
+
+/**
  * Bracket-free "<live count> <unit label>" balance shared by every stock
- * display. The count is always the live base quantity from the ledger, so it
- * updates after receipts, production, sales, adjustments and transfers.
+ * display. The base quantity from the ledger is converted into the item's
+ * physical packaging unit (for example 17550 kg of sugar becomes 351 bags),
+ * so the number always matches the unit beside it and keeps updating after
+ * receipts, production, sales, adjustments and transfers.
  */
 fun stockBalanceText(item: Item, availableBaseQuantity: Double): String =
-    "${formatQuantity(availableBaseQuantity.coerceAtLeast(0.0))} ${stockUnitLabel(item)}"
+    "${formatQuantity(stockDisplayQuantity(item, availableBaseQuantity))} " +
+        stockUnitLabel(item)
 
 /** Live available-stock text used beside raw-material picker entries. */
 fun availableStockText(item: Item, availableBaseQuantity: Double): String =
