@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
 import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
-import com.whitelight.bakery.shared.formatMoney
-import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.shared.isSellableFinishedProduct
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemLabel
@@ -137,9 +137,9 @@ fun DesktopSalesOrdersScreen(
                     OutlinedTextField(value = quantityText, onValueChange = { quantityText = it }, label = { Text("Quantity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Unit price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (total != null && total > 0.0) {
+                    if (total != null && total > 0.0 && selectedItem != null) {
                         Text(
-                            text = "Total = ${formatQuantity(quantity ?: 0.0)} x ${formatMoney(price)} = ${formatMoney(total)}",
+                            text = "${formatWholeQuantity(quantity)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(price)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = DesktopPrimary,
                         )
@@ -224,25 +224,23 @@ fun DesktopSalesOrdersScreen(
                             Text("Customer ${customerLabel(order.customerId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                                val lineTotal = line.quantityOrdered * line.unitPrice
                                 Text(
-                                    text = "${itemLabel(line.itemId)}: " +
-                                        (lineItem?.let { stockBalanceText(it, line.quantityDelivered) } ?: "${line.quantityDelivered}") +
-                                        " / " +
+                                    text = (lineItem?.name ?: itemLabel(line.itemId)) + ": " +
                                         (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
-                                        " @ ${money(line.unitPrice)}",
+                                        " × ${formatWholeQuantity(line.unitPrice)} = ${money(lineTotal)}" +
+                                        (lineItem?.let { "  (delivered ${stockBalanceText(it, line.quantityDelivered)})" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = DesktopPrimary,
                                 )
                             }
-                            Text("Order total: ${money(orderTotal)}", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
-                            if (balance != null) {
-                                Text(
-                                    "Customer paid to date: ${money(balance.paidTotal)} of " +
-                                        "${money(balance.deliveredTotal)}  |  Remaining: ${money(balance.outstanding)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopMuted,
-                                )
-                            }
+                            Text(
+                                "Total: ${money(orderTotal)}  |  " +
+                                    "Paid: ${money(balance?.paidTotal ?: 0.0)}  |  " +
+                                    "Outstanding: ${money(balance?.outstanding ?: 0.0)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DesktopPrimary,
+                            )
                         }
                         if (order.status == "draft") {
                             Button(

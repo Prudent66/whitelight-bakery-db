@@ -39,10 +39,9 @@ import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingBaseUnitCost
-import com.whitelight.bakery.shared.packagingNote
+import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingTotal
-import com.whitelight.bakery.shared.withPackagingNote
 
 private val DESKTOP_PO_BAG_SIZE_OPTIONS = listOf(50.0, 100.0)
 private val DESKTOP_PO_GALLON_SIZE_OPTIONS = listOf(20.0, 25.0)
@@ -191,10 +190,9 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (total != null && total > 0.0) {
+                    if (total != null && total > 0.0 && selectedItem != null) {
                         Text(
-                            text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
-                                formatMoney(total),
+                            text = "${formatWholeQuantity(count)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(unitPrice)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = DesktopPrimary,
                         )
@@ -237,14 +235,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 val baseUnitCost = packaging
                                     ?.let { packagingBaseUnitCost(it, cost) }
                                     ?: cost
-                                val finalNotes = packaging
-                                    ?.let {
-                                        withPackagingNote(
-                                            notes,
-                                            packagingNote(it, quantity, cost, includeBaseQuantity = false),
-                                        )
-                                    }
-                                    ?: notes.takeIf { it.isNotBlank() }
+                                val finalNotes = notes.takeIf { it.isNotBlank() }
                                 state.createPurchaseOrder(
                                     supplierId = supplierId!!,
                                     orderDate = orderDate,
@@ -317,19 +308,39 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                             Text("Supplier ${supplierLabel(order.supplierId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                                val physicalUnitPrice = lineItem
+                                    ?.let { packagingDisplayUnitPrice(it, line.unitCost) }
+                                    ?: line.unitCost
+                                val lineTotal = line.quantityOrdered * line.unitCost
                                 Text(
-                                    text = "${itemLabel(line.itemId)}: " +
-                                        (lineItem?.let { stockBalanceText(it, line.quantityReceived) } ?: "${line.quantityReceived}") +
-                                        " / " +
+                                    text = (lineItem?.name ?: itemLabel(line.itemId)) + ": " +
                                         (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
-                                        " @ ${money(line.unitCost)}",
+                                        " × ${formatWholeQuantity(physicalUnitPrice)} = ${money(lineTotal)}" +
+                                        (lineItem?.let { "  (received ${stockBalanceText(it, line.quantityReceived)})" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = DesktopPrimary,
                                 )
                             }
-                            order.notes?.takeIf { it.isNotBlank() }?.let { packagingNotes ->
-                                Text(packagingNotes, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
-                            }
+                            val orderTotal = lines.sumOf { it.quantityOrdered * it.unitCost }
+                            val supplierBalance = state.supplierBalances
+                                .firstOrNull { it.supplierId == order.supplierId }
+                            Text(
+                                text = "Total: ${money(orderTotal)}  |  " +
+                                    "Paid: ${money(supplierBalance?.paidTotal ?: 0.0)}  |  " +
+                                    "Outstanding: ${money(supplierBalance?.outstanding ?: 0.0)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DesktopAccent,
+                            )
+                            order.notes
+                                ?.split("|")
+                                ?.map { it.trim() }
+                                ?.filterNot { it.startsWith("Packaging:") }
+                                ?.filter { it.isNotBlank() }
+                                ?.joinToString(" | ")
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { userNotes ->
+                                    Text(userNotes, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                                }
                         }
                         if (order.status == "draft") {
                             Button(

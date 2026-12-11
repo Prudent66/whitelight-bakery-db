@@ -23,7 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.shared.formatWholeQuantity
 import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.stockBalanceText
 
@@ -160,9 +162,15 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                             Text("Warehouse ${warehouseLabel(receipt.warehouseId)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                         }
                         val receiptItem = state.items.firstOrNull { it.id == line?.itemId }
+                        val physicalUnitPrice = receiptItem
+                            ?.let { packagingDisplayUnitPrice(it, receipt.unitCost) }
+                            ?: receipt.unitCost
+                        val lineTotal = receipt.quantity * receipt.unitCost
+                        val quantityText = receiptItem
+                            ?.let { stockBalanceText(it, receipt.quantity) }
+                            ?: "${receipt.quantity}"
                         Text(
-                            text = (receiptItem?.let { stockBalanceText(it, receipt.quantity) } ?: "${receipt.quantity}") +
-                                " @ ${money(receipt.unitCost)}",
+                            text = "$quantityText × ${formatWholeQuantity(physicalUnitPrice)} = ${money(lineTotal)}",
                             style = MaterialTheme.typography.titleMedium,
                             color = DesktopPrimary,
                         )

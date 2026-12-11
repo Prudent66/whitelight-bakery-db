@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -45,8 +46,16 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
     fun supplierLabel(id: String?): String =
         state.suppliers.firstOrNull { it.id == id }?.let { "${it.code} - ${it.name}" } ?: "Select supplier"
 
+    val eligibleSuppliers = state.suppliers.filter { supplier ->
+        state.purchaseOrders.any { order ->
+            order.supplierId == supplier.id &&
+                order.status in setOf("approved", "partially_received", "received")
+        }
+    }
+    val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
+
     BakeryLazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.canRecordSupplierPayments) {
@@ -60,10 +69,25 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Supplier",
-                        options = state.suppliers.map { it.id to "${it.code} - ${it.name}" },
+                        options = eligibleSuppliers.map { it.id to "${it.code} - ${it.name}" },
                         selectedId = supplierId,
                         onSelect = { supplierId = it },
                     )
+                    if (eligibleSuppliers.isEmpty()) {
+                        Text(
+                            text = "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    selectedBalance?.let { balance ->
+                        Text(
+                            text = "Outstanding: ${money(balance.outstanding)}  |  " +
+                                "Paid to date: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(
                         value = amount,
@@ -105,8 +129,10 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     Button(
                         onClick = {
                             val value = amount.toDoubleOrNull()
-                            if (supplierId == null || value == null || value <= 0) {
-                                formError = "Choose a supplier and enter a positive amount."
+                            val supplierHasOrder = supplierId != null &&
+                                eligibleSuppliers.any { it.id == supplierId }
+                            if (!supplierHasOrder || value == null || value <= 0) {
+                                formError = "Choose a supplier with an active purchase order and enter a positive amount."
                             } else {
                                 state.recordSupplierPayment(
                                     supplierId = supplierId!!,
@@ -127,6 +153,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = !state.isSaving && eligibleSuppliers.isNotEmpty(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -139,6 +166,31 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
+            }
+        }
+
+        item {
+            Text("Outstanding balances", style = MaterialTheme.typography.titleMedium)
+        }
+        if (state.supplierBalances.isEmpty()) {
+            item { EmptyState("No outstanding supplier balances.") }
+        } else {
+            items(state.supplierBalances, key = { "balance-${it.supplierId}" }) { balance ->
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("${balance.supplierCode}  |  ${balance.supplierName}", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Outstanding: ${money(balance.outstanding)}  |  " +
+                                "Paid: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
         }
 

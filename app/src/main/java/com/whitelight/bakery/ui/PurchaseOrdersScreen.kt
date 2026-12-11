@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -41,10 +42,9 @@ import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingBaseUnitCost
-import com.whitelight.bakery.shared.packagingNote
+import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingTotal
-import com.whitelight.bakery.shared.withPackagingNote
 import com.whitelight.bakery.state.BakeryAppState
 
 private val PO_BAG_SIZE_OPTIONS = listOf(50.0, 100.0)
@@ -92,7 +92,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
         state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: "Select item"
 
     BakeryLazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -207,10 +207,9 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         label = spec?.unitPriceLabel ?: "Unit cost",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (total != null && total > 0.0) {
+                    if (total != null && total > 0.0 && selectedItem != null) {
                         Text(
-                            text = "Total = ${formatQuantity(count ?: 0.0)} x ${formatMoney(unitPrice)} = " +
-                                formatMoney(total),
+                            text = "${formatWholeQuantity(count)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(unitPrice)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -256,9 +255,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 val baseUnitCost = packaging
                                     ?.let { packagingBaseUnitCost(it, cost) }
                                     ?: cost
-                                val finalNotes = packaging
-                                    ?.let { withPackagingNote(notes, packagingNote(it, quantity, cost, includeBaseQuantity = false)) }
-                                    ?: notes.takeIf { it.isNotBlank() }
+                                val finalNotes = notes.takeIf { it.isNotBlank() }
                                 state.createPurchaseOrder(
                                     supplierId = supplierId!!,
                                     orderDate = orderDate,
@@ -335,22 +332,42 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                             Text(supplierLabel(order.supplierId), style = MaterialTheme.typography.bodyMedium)
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                                val physicalUnitPrice = lineItem
+                                    ?.let { packagingDisplayUnitPrice(it, line.unitCost) }
+                                    ?: line.unitCost
+                                val lineTotal = line.quantityOrdered * line.unitCost
                                 Text(
-                                    text = "${itemLabel(line.itemId)}: " +
-                                        (lineItem?.let { stockBalanceText(it, line.quantityReceived) } ?: "${line.quantityReceived}") +
-                                        " / " +
+                                    text = (lineItem?.name ?: itemLabel(line.itemId)) + ": " +
                                         (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
-                                        " @ ${money(line.unitCost)}",
+                                        " × ${formatWholeQuantity(physicalUnitPrice)} = ${money(lineTotal)}" +
+                                        (lineItem?.let { "  (received ${stockBalanceText(it, line.quantityReceived)})" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
-                            order.notes?.takeIf { it.isNotBlank() }?.let { packagingNotes ->
-                                Text(
-                                    text = packagingNotes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            val orderTotal = lines.sumOf { it.quantityOrdered * it.unitCost }
+                            val supplierBalance = state.supplierBalances
+                                .firstOrNull { it.supplierId == order.supplierId }
+                            Text(
+                                text = "Total: ${money(orderTotal)}  |  " +
+                                    "Paid: ${money(supplierBalance?.paidTotal ?: 0.0)}  |  " +
+                                    "Outstanding: ${money(supplierBalance?.outstanding ?: 0.0)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            order.notes
+                                ?.split("|")
+                                ?.map { it.trim() }
+                                ?.filterNot { it.startsWith("Packaging:") }
+                                ?.filter { it.isNotBlank() }
+                                ?.joinToString(" | ")
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { userNotes ->
+                                    Text(
+                                        text = userNotes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             Row {
                                 if (state.canApprovePurchaseOrders && order.status == "draft") {
                                     Button(

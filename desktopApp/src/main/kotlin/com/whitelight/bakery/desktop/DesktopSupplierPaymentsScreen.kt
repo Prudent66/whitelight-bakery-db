@@ -42,6 +42,14 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
     fun supplierLabel(id: String): String =
         state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
+    val eligibleSuppliers = state.suppliers.filter { supplier ->
+        state.purchaseOrders.any { order ->
+            order.supplierId == supplier.id &&
+                order.status in setOf("approved", "partially_received", "received")
+        }
+    }
+    val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
+
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -57,7 +65,22 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
         ) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    DesktopPickerMenu("Supplier", state.suppliers.map { it.id to "${it.code} - ${it.name}" }, supplierId) { supplierId = it }
+                    DesktopPickerMenu("Supplier", eligibleSuppliers.map { it.id to "${it.code} - ${it.name}" }, supplierId) { supplierId = it }
+                    if (eligibleSuppliers.isEmpty()) {
+                        Text(
+                            "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopMuted,
+                        )
+                    }
+                    selectedBalance?.let { balance ->
+                        Text(
+                            "Outstanding: ${money(balance.outstanding)}  |  " +
+                                "Paid to date: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopPrimary,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     DesktopPickerMenu("Method", DESKTOP_PAYMENT_METHODS.map { it to it.replace('_', ' ') }, method) { method = it }
                 }
@@ -78,8 +101,10 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
                         val value = amount.toDoubleOrNull()
-                        if (supplierId == null || value == null || value <= 0) {
-                            formError = "Choose a supplier and enter a positive amount."
+                        val supplierHasOrder = supplierId != null &&
+                            eligibleSuppliers.any { it.id == supplierId }
+                        if (!supplierHasOrder || value == null || value <= 0) {
+                            formError = "Choose a supplier with an active purchase order and enter a positive amount."
                         } else {
                             state.recordSupplierPayment(
                                 supplierId!!,
@@ -100,6 +125,7 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
+                    enabled = !state.isSaving && eligibleSuppliers.isNotEmpty(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(

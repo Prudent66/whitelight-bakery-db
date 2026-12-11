@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -23,7 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
+import com.whitelight.bakery.shared.formatWholeQuantity
 import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.state.BakeryAppState
@@ -63,7 +66,7 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
     val selectedLineSpec = selectedLineItem?.let { packagingSpecFor(it) }
 
     BakeryLazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -186,12 +189,17 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                             }
                             Column {
                                 val receiptItem = state.items.firstOrNull { it.id == line?.itemId }
+                                val physicalUnitPrice = receiptItem
+                                    ?.let { packagingDisplayUnitPrice(it, receipt.unitCost) }
+                                    ?: receipt.unitCost
+                                val lineTotal = receipt.quantity * receipt.unitCost
+                                val quantityText = receiptItem
+                                    ?.let { stockBalanceText(it, receipt.quantity) }
+                                    ?: "${receipt.quantity}"
                                 Text(
-                                    text = receiptItem?.let { stockBalanceText(it, receipt.quantity) }
-                                        ?: "${receipt.quantity}",
+                                    text = "$quantityText × ${formatWholeQuantity(physicalUnitPrice)} = ${money(lineTotal)}",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                Text("@ ${money(receipt.unitCost)}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

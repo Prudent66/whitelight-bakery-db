@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -26,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.SalesOrderItemInput
 import com.whitelight.bakery.shared.availableStockText
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
-import com.whitelight.bakery.shared.formatMoney
-import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.shared.isSellableFinishedProduct
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemLabel
@@ -74,7 +75,7 @@ fun SalesOrdersScreen(
         state.items.firstOrNull { it.id == id }?.let { stockItemLabel(it) } ?: "Select item"
 
     BakeryLazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -147,9 +148,9 @@ fun SalesOrdersScreen(
                     DecimalTextField(value = quantityText, onValueChange = { quantityText = it }, label = "Quantity", modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(value = priceText, onValueChange = { priceText = it }, label = "Unit price", modifier = Modifier.fillMaxWidth())
-                    if (total != null && total > 0.0) {
+                    if (total != null && total > 0.0 && selectedItem != null) {
                         Text(
-                            text = "Total = ${formatQuantity(quantity ?: 0.0)} x ${formatMoney(price)} = ${formatMoney(total)}",
+                            text = "${formatWholeQuantity(quantity)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(price)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -234,27 +235,21 @@ fun SalesOrdersScreen(
                             Text(customerLabel(order.customerId), style = MaterialTheme.typography.bodyMedium)
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
+                                val lineTotal = line.quantityOrdered * line.unitPrice
                                 Text(
-                                    text = "${itemLabel(line.itemId)}: " +
-                                        (lineItem?.let { stockBalanceText(it, line.quantityDelivered) } ?: "${line.quantityDelivered}") +
-                                        " / " +
+                                    text = (lineItem?.name ?: itemLabel(line.itemId)) + ": " +
                                         (lineItem?.let { stockBalanceText(it, line.quantityOrdered) } ?: "${line.quantityOrdered}") +
-                                        " @ ${money(line.unitPrice)}",
+                                        " × ${formatWholeQuantity(line.unitPrice)} = ${money(lineTotal)}" +
+                                        (lineItem?.let { "  (delivered ${stockBalanceText(it, line.quantityDelivered)})" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
                             Text(
-                                text = "Order total: ${money(orderTotal)}",
+                                text = "Total: ${money(orderTotal)}  |  " +
+                                    "Paid: ${money(balance?.paidTotal ?: 0.0)}  |  " +
+                                    "Outstanding: ${money(balance?.outstanding ?: 0.0)}",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            if (balance != null) {
-                                Text(
-                                    text = "Customer paid to date: ${money(balance.paidTotal)} of " +
-                                        "${money(balance.deliveredTotal)}  |  Remaining: ${money(balance.outstanding)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
                             Row {
                                 if (state.canConfirmSalesOrders && order.status == "draft") {
                                     Button(

@@ -149,6 +149,10 @@ fun packagingBaseQuantity(spec: PackagingSpec, count: Double): Double =
 fun packagingBaseUnitCost(spec: PackagingSpec, unitPricePerPack: Double): Double =
     if (spec.unitsPerPack > 0.0) unitPricePerPack / spec.unitsPerPack else unitPricePerPack
 
+/** Convert a stored base-unit cost back into the price shown per physical pack. */
+fun packagingDisplayUnitPrice(item: Item, baseUnitCost: Double): Double =
+    baseUnitCost * packagingSpecFor(item).unitsPerPack
+
 /** Human-readable packaging metadata stored in notes / ledger metadata. */
 fun packagingNote(
     spec: PackagingSpec,
