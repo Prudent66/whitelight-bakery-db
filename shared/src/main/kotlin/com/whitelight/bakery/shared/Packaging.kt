@@ -72,7 +72,7 @@ fun packagingSpecFor(
             PackagingSpec(
                 kind = PackagingKind.FLOUR_SUGAR,
                 itemCode = item.code,
-                quantityHeader = "How many ${formatPackSize(size)} bags",
+                quantityHeader = "How many bags",
                 unitPriceLabel = "Unit price (per bag)",
                 packSizeLabel = "${formatPackSize(size)} bag",
                 baseUnit = baseUnit.ifBlank { "kg" },

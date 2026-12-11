@@ -29,7 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.PackagingSpec
+import com.whitelight.bakery.shared.PurchaseOrderBalance
 import com.whitelight.bakery.shared.PoItemInput
+import com.whitelight.bakery.shared.purchaseOrderBalances
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.availableStockText
@@ -73,6 +75,11 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
     }
+    val orderBalances = purchaseOrderBalances(
+        orders = state.purchaseOrders,
+        lines = state.purchaseOrderItems,
+        payments = state.supplierPayments,
+    )
 
     val selectedSupplier = state.suppliers.firstOrNull { it.id == supplierId }
     val stockFactoryId = selectedSupplier?.factoryId ?: state.selectedFactoryId
@@ -159,7 +166,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         Spacer(Modifier.height(8.dp))
                         PickerMenu(
                             label = "Bag size",
-                            options = PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
+                            options = PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg" },
                             selectedId = bagSizeKg.toString(),
                             onSelect = { bagSizeKg = it.toDoubleOrNull() ?: 50.0 },
                         )
@@ -344,16 +351,29 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
-                            val orderTotal = lines.sumOf { it.quantityOrdered * it.unitCost }
-                            val supplierBalance = state.supplierBalances
-                                .firstOrNull { it.supplierId == order.supplierId }
-                            Text(
-                                text = "Total: ${money(orderTotal)}  |  " +
-                                    "Paid: ${money(supplierBalance?.paidTotal ?: 0.0)}  |  " +
-                                    "Outstanding: ${money(supplierBalance?.outstanding ?: 0.0)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            val balance = orderBalances[order.id]
+                                ?: PurchaseOrderBalance(0.0, 0.0, 0.0, 0.0)
+                            if (order.status == "cancelled") {
+                                Text(
+                                    text = "Cancelled  |  Received: ${money(0.0)}  |  " +
+                                        "Outstanding: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            } else {
+                                Text(
+                                    text = "Total: ${money(balance.orderedValue)}  |  " +
+                                        "Received: ${money(balance.receivedValue)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = "Paid: ${money(balance.paid)}  |  " +
+                                        "Outstanding: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             order.notes
                                 ?.split("|")
                                 ?.map { it.trim() }

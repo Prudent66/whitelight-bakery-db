@@ -26,8 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.supplierGoodsName
 import com.whitelight.bakery.state.BakeryAppState
 
 private val PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "other")
@@ -53,6 +56,16 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
         }
     }
     val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
+    val supplierBalanceById = state.supplierBalances.associateBy { it.supplierId }
+    val goodsBySupplier = state.suppliers.associate { supplier ->
+        supplier.id to supplierGoodsName(
+            supplierId = supplier.id,
+            orders = state.purchaseOrders,
+            lines = state.purchaseOrderItems,
+            receipts = state.goodsReceipts,
+            items = state.items,
+        )
+    }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding(),
@@ -67,22 +80,22 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     Column(modifier = Modifier.padding(16.dp)) {
                     Text("Record supplier payment", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    PickerMenu(
-                        label = "Supplier",
-                        options = eligibleSuppliers.map { it.id to "${it.code} - ${it.name}" },
-                        selectedId = supplierId,
-                        onSelect = { supplierId = it },
-                    )
                     if (eligibleSuppliers.isEmpty()) {
                         Text(
                             text = "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
+                    } else {
+                    PickerMenu(
+                        label = "Supplier",
+                        options = eligibleSuppliers.map { it.id to "${it.code} - ${it.name}" },
+                        selectedId = supplierId,
+                        onSelect = { supplierId = it },
+                    )
                     selectedBalance?.let { balance ->
                         Text(
-                            text = "Outstanding: ${money(balance.outstanding)}  |  " +
+                            text = "Outstanding: ${money(balance.outstanding.coerceAtLeast(0.0))}  |  " +
                                 "Paid to date: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
@@ -164,33 +177,9 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                         Text("Save payment", maxLines = 1, softWrap = false)
                     }
                     Spacer(Modifier.height(12.dp))
-                }
-            }
-            }
-        }
-
-        item {
-            Text("Outstanding balances", style = MaterialTheme.typography.titleMedium)
-        }
-        if (state.supplierBalances.isEmpty()) {
-            item { EmptyState("No outstanding supplier balances.") }
-        } else {
-            items(state.supplierBalances, key = { "balance-${it.supplierId}" }) { balance ->
-                SurfaceCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("${balance.supplierCode}  |  ${balance.supplierName}", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = "Outstanding: ${money(balance.outstanding)}  |  " +
-                                "Paid: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
                     }
                 }
+            }
             }
         }
 
@@ -201,12 +190,17 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
             item { EmptyState("No supplier payments recorded yet.") }
         } else {
             items(state.supplierPayments, key = { it.id }) { payment ->
+                val balance = supplierBalanceById[payment.supplierId]
+                val goodsName = goodsBySupplier[payment.supplierId] ?: "No goods recorded yet"
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    Row(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
                             Text(supplierLabel(payment.supplierId), style = MaterialTheme.typography.bodyMedium)
@@ -215,7 +209,24 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            Text(money(payment.amount), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Goods: $goodsName",
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                            )
+                            Text(
+                                text = "Goods total: ${money(balance?.receivedTotal ?: 0.0)}  |  " +
+                                    "Outstanding: ${money((balance?.outstanding ?: 0.0).coerceAtLeast(0.0))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.End,
+                            )
+                        }
                     }
                 }
             }

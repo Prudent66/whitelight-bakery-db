@@ -137,7 +137,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                 Spacer(Modifier.height(8.dp))
                                 DesktopPickerMenu(
                                     "Bag size",
-                                    DESKTOP_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
+                                    DESKTOP_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg" },
                                     bagSizeKg.toString(),
                                 ) { bagSizeKg = it.toDoubleOrNull() ?: 50.0 }
                             }

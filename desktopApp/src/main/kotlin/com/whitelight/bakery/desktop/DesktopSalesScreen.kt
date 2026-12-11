@@ -23,12 +23,14 @@ fun DesktopSalesScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        when (tabs.getOrNull(tab)) {
-            "Customers" -> DesktopCustomersScreen(state)
-            "Orders" -> DesktopSalesOrdersScreen(state, onNavigate = onNavigate)
-            "Payments" -> DesktopSalesPaymentsScreen(state)
-            "Deliveries" -> DesktopDeliveriesScreen(state)
-            "Top Distributors" -> DesktopTopDistributorsScreen(state)
+        Column(modifier = Modifier.weight(1f)) {
+            when (tabs.getOrNull(tab)) {
+                "Customers" -> DesktopCustomersScreen(state)
+                "Orders" -> DesktopSalesOrdersScreen(state, onNavigate = onNavigate)
+                "Payments" -> DesktopSalesPaymentsScreen(state)
+                "Deliveries" -> DesktopDeliveriesScreen(state)
+                "Top Distributors" -> DesktopTopDistributorsScreen(state)
+            }
         }
     }
 }

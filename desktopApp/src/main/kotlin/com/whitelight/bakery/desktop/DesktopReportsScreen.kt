@@ -17,10 +17,12 @@ fun DesktopReportsScreen(state: DesktopAppState) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        when (tabs.getOrNull(tab)) {
-            "Low Stock" -> DesktopLowStockScreen(state)
-            "Audit" -> DesktopAuditLogScreen(state)
-            else -> DesktopReportsOverviewScreen(state)
+        Column(modifier = Modifier.weight(1f)) {
+            when (tabs.getOrNull(tab)) {
+                "Low Stock" -> DesktopLowStockScreen(state)
+                "Audit" -> DesktopAuditLogScreen(state)
+                else -> DesktopReportsOverviewScreen(state)
+            }
         }
     }
 }

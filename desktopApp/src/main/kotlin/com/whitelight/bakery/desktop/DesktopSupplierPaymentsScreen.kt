@@ -23,8 +23,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.supplierGoodsName
 
 private val DESKTOP_PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "other")
 
@@ -49,6 +52,16 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
         }
     }
     val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
+    val supplierBalanceById = state.supplierBalances.associateBy { it.supplierId }
+    val goodsBySupplier = state.suppliers.associate { supplier ->
+        supplier.id to supplierGoodsName(
+            supplierId = supplier.id,
+            orders = state.purchaseOrders,
+            lines = state.purchaseOrderItems,
+            receipts = state.goodsReceipts,
+            items = state.items,
+        )
+    }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -58,6 +71,13 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
             Column {
         Text("Supplier payments (${state.supplierPayments.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
         Spacer(Modifier.height(8.dp))
+        if (eligibleSuppliers.isEmpty()) {
+            Text(
+                "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DesktopMuted,
+            )
+        } else {
         DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DesktopWhite),
@@ -66,16 +86,9 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopPickerMenu("Supplier", eligibleSuppliers.map { it.id to "${it.code} - ${it.name}" }, supplierId) { supplierId = it }
-                    if (eligibleSuppliers.isEmpty()) {
-                        Text(
-                            "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DesktopMuted,
-                        )
-                    }
                     selectedBalance?.let { balance ->
                         Text(
-                            "Outstanding: ${money(balance.outstanding)}  |  " +
+                            "Outstanding: ${money(balance.outstanding.coerceAtLeast(0.0))}  |  " +
                                 "Paid to date: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopPrimary,
@@ -144,32 +157,48 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        }
 
         Spacer(Modifier.height(12.dp))
-        Text("Outstanding balances", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-        state.supplierBalances.forEach { balance ->
-            Text(
-                text = "${balance.supplierCode} ${balance.supplierName}: ${money(balance.outstanding)} outstanding " +
-                    "(received ${money(balance.receivedTotal)}, paid ${money(balance.paidTotal)})",
-                style = MaterialTheme.typography.bodyMedium,
-                color = DesktopPrimary,
-            )
-        }
 
             }
         }
         items(state.supplierPayments, key = { it.id }) { payment ->
+                val balance = supplierBalanceById[payment.supplierId]
+                val goodsName = goodsBySupplier[payment.supplierId] ?: "No goods recorded yet"
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                             Text("Supplier ${supplierLabel(payment.supplierId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                         }
-                        Text(money(payment.amount), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            Text(money(payment.amount), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+                            Text(
+                                "Goods: $goodsName",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                            )
+                            Text(
+                                "Goods total: ${money(balance?.receivedTotal ?: 0.0)}  |  " +
+                                    "Outstanding: ${money((balance?.outstanding ?: 0.0).coerceAtLeast(0.0))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                                textAlign = TextAlign.End,
+                            )
+                        }
                     }
                 }
             }

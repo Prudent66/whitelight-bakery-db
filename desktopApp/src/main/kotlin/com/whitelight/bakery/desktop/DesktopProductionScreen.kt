@@ -19,11 +19,13 @@ fun DesktopProductionScreen(state: DesktopAppState, initialTab: String? = null) 
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        when (tabs.getOrNull(tab)) {
-            "Recipes" -> DesktopRecipesScreen(state)
-            "Batches" -> DesktopProductionBatchesScreen(state)
-            "Outputs" -> DesktopProductionOutputsScreen(state)
-            "Waste" -> DesktopProductionWasteScreen(state)
+        Column(modifier = Modifier.weight(1f)) {
+            when (tabs.getOrNull(tab)) {
+                "Recipes" -> DesktopRecipesScreen(state)
+                "Batches" -> DesktopProductionBatchesScreen(state)
+                "Outputs" -> DesktopProductionOutputsScreen(state)
+                "Waste" -> DesktopProductionWasteScreen(state)
+            }
         }
     }
 }

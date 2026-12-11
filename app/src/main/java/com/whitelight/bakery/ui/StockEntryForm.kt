@@ -141,7 +141,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                         Spacer(Modifier.height(8.dp))
                         PickerMenu(
                             label = "Bag size",
-                            options = BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
+                            options = BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg" },
                             selectedId = bagSizeKg.toString(),
                             onSelect = { bagSizeKg = it.toDoubleOrNull() ?: 50.0 },
                         )

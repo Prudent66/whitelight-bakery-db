@@ -24,12 +24,14 @@ fun SalesScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        when (tabs.getOrNull(tab)) {
-            "Customers" -> CustomersScreen(state)
-            "Orders" -> SalesOrdersScreen(state, onNavigate = onNavigate)
-            "Payments" -> SalesPaymentsScreen(state)
-            "Deliveries" -> DeliveriesScreen(state)
-            "Top Distributors" -> TopDistributorsScreen(state)
+        Column(modifier = Modifier.weight(1f)) {
+            when (tabs.getOrNull(tab)) {
+                "Customers" -> CustomersScreen(state)
+                "Orders" -> SalesOrdersScreen(state, onNavigate = onNavigate)
+                "Payments" -> SalesPaymentsScreen(state)
+                "Deliveries" -> DeliveriesScreen(state)
+                "Top Distributors" -> TopDistributorsScreen(state)
+            }
         }
     }
 }

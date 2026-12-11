@@ -462,9 +462,11 @@ fun BakeryLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
-    Box(modifier = modifier.fillMaxSize()) {
+    // Caller padding is applied to the scrolling content so the scrollbar can
+    // stay anchored to the true right edge of the desktop window.
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(modifier),
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
@@ -476,7 +478,6 @@ fun BakeryLazyColumn(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .padding(end = 2.dp)
                 .width(10.dp),
             style = DesktopBlueScrollbarStyle,
         )
@@ -492,10 +493,13 @@ fun BakeryScrollableColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    Box(modifier = modifier.fillMaxSize()) {
+    // Caller padding stays inside the scroll area; the scrollbar hugs the
+    // window edge instead of overlapping card controls and date selectors.
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(modifier)
                 .verticalScroll(scrollState),
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
@@ -508,7 +512,6 @@ fun BakeryScrollableColumn(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .padding(end = 2.dp)
                 .width(10.dp),
             style = DesktopBlueScrollbarStyle,
         )

@@ -26,7 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.PackagingSpec
+import com.whitelight.bakery.shared.PurchaseOrderBalance
 import com.whitelight.bakery.shared.PoItemInput
+import com.whitelight.bakery.shared.purchaseOrderBalances
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
 import com.whitelight.bakery.shared.availableStockText
@@ -68,6 +70,11 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
     }
+    val orderBalances = purchaseOrderBalances(
+        orders = state.purchaseOrders,
+        lines = state.purchaseOrderItems,
+        payments = state.supplierPayments,
+    )
 
     val selectedSupplier = state.suppliers.firstOrNull { it.id == supplierId }
     val stockFactoryId = selectedSupplier?.factoryId ?: state.selectedFactoryId
@@ -138,7 +145,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         Spacer(Modifier.height(8.dp))
                         DesktopPickerMenu(
                             "Bag size",
-                            DESKTOP_PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)} bag" },
+                            DESKTOP_PO_BAG_SIZE_OPTIONS.map { it.toString() to "${formatQuantity(it)}kg" },
                             bagSizeKg.toString(),
                         ) { bagSizeKg = it.toDoubleOrNull() ?: 50.0 }
                     }
@@ -321,16 +328,29 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                     color = DesktopPrimary,
                                 )
                             }
-                            val orderTotal = lines.sumOf { it.quantityOrdered * it.unitCost }
-                            val supplierBalance = state.supplierBalances
-                                .firstOrNull { it.supplierId == order.supplierId }
-                            Text(
-                                text = "Total: ${money(orderTotal)}  |  " +
-                                    "Paid: ${money(supplierBalance?.paidTotal ?: 0.0)}  |  " +
-                                    "Outstanding: ${money(supplierBalance?.outstanding ?: 0.0)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = DesktopAccent,
-                            )
+                            val balance = orderBalances[order.id]
+                                ?: PurchaseOrderBalance(0.0, 0.0, 0.0, 0.0)
+                            if (order.status == "cancelled") {
+                                Text(
+                                    "Cancelled  |  Received: ${money(0.0)}  |  " +
+                                        "Outstanding: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            } else {
+                                Text(
+                                    "Total: ${money(balance.orderedValue)}  |  " +
+                                        "Received: ${money(balance.receivedValue)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopAccent,
+                                )
+                                Text(
+                                    "Paid: ${money(balance.paid)}  |  " +
+                                        "Outstanding: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopAccent,
+                                )
+                            }
                             order.notes
                                 ?.split("|")
                                 ?.map { it.trim() }

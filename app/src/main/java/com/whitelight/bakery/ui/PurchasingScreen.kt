@@ -20,11 +20,13 @@ fun PurchasingScreen(state: BakeryAppState, initialTab: String? = null) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        when (tabs.getOrNull(tab)) {
-            "Suppliers" -> SuppliersScreen(state)
-            "Orders" -> PurchaseOrdersScreen(state)
-            "Receipts" -> GoodsReceiptsScreen(state)
-            "Payments" -> SupplierPaymentsScreen(state)
+        Column(modifier = Modifier.weight(1f)) {
+            when (tabs.getOrNull(tab)) {
+                "Suppliers" -> SuppliersScreen(state)
+                "Orders" -> PurchaseOrdersScreen(state)
+                "Receipts" -> GoodsReceiptsScreen(state)
+                "Payments" -> SupplierPaymentsScreen(state)
+            }
         }
     }
 }

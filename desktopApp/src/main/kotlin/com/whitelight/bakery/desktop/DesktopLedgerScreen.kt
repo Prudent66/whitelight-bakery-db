@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.signedStockQuantityText
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
+import kotlin.math.abs
 
 /** Append-only stock movement ledger for the selected scope. */
 @Composable
@@ -98,6 +99,13 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopPrimary,
                             )
+                            if (entry.unitCost > 0.0) {
+                                Text(
+                                    text = "Total cost ${money(abs(entry.quantityChange) * entry.unitCost)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopAccent,
+                                )
+                            }
                         }
                     }
                 }

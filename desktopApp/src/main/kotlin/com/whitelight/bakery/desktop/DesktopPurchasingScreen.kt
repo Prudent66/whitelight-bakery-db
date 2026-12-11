@@ -19,11 +19,13 @@ fun DesktopPurchasingScreen(state: DesktopAppState, initialTab: String? = null) 
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
-        when (tabs.getOrNull(tab)) {
-            "Suppliers" -> DesktopSuppliersScreen(state)
-            "Orders" -> DesktopPurchaseOrdersScreen(state)
-            "Receipts" -> DesktopGoodsReceiptsScreen(state)
-            "Payments" -> DesktopSupplierPaymentsScreen(state)
+        Column(modifier = Modifier.weight(1f)) {
+            when (tabs.getOrNull(tab)) {
+                "Suppliers" -> DesktopSuppliersScreen(state)
+                "Orders" -> DesktopPurchaseOrdersScreen(state)
+                "Receipts" -> DesktopGoodsReceiptsScreen(state)
+                "Payments" -> DesktopSupplierPaymentsScreen(state)
+            }
         }
     }
 }

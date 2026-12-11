@@ -23,6 +23,7 @@ import com.whitelight.bakery.shared.signedStockQuantityText
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.state.BakeryAppState
+import kotlin.math.abs
 
 /** Read-only view of the append-only stock movement ledger. */
 @Composable
@@ -102,6 +103,13 @@ fun LedgerScreen(state: BakeryAppState) {
                                         ?: "Balance ${entry.balanceAfter}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
+                                if (entry.unitCost > 0.0) {
+                                    Text(
+                                        text = "Total cost ${money(abs(entry.quantityChange) * entry.unitCost)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
                     }
