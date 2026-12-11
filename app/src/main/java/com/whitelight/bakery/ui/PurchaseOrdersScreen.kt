@@ -355,23 +355,59 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 ?: PurchaseOrderBalance(0.0, 0.0, 0.0, 0.0)
                             if (order.status == "cancelled") {
                                 Text(
-                                    text = "Cancelled  |  Received: ${money(0.0)}  |  " +
-                                        "Outstanding: ${money(0.0)}",
+                                    text = "Cancelled",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "Total: ${money(balance.orderedValue)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "Received: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "Paid: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "Outstanding: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
                                 )
                             } else {
                                 Text(
-                                    text = "Total: ${money(balance.orderedValue)}  |  " +
-                                        "Received: ${money(balance.receivedValue)}",
+                                    text = "Total: ${money(balance.orderedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
                                 )
                                 Text(
-                                    text = "Paid: ${money(balance.paid)}  |  " +
-                                        "Outstanding: ${money(balance.outstanding)}",
+                                    text = "Received: ${money(balance.receivedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "Paid: ${money(balance.paid)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "Outstanding: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
                                 )
                             }
                             order.notes
@@ -397,7 +433,14 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 }
                                 if (state.canApprovePurchaseOrders && order.status in setOf("draft", "approved")) {
                                     TextButton(
-                                        onClick = { state.cancelPurchaseOrder(order.id) { actionError = it } },
+                                        onClick = {
+                                            state.cancelPurchaseOrder(order.id) { error ->
+                                                actionError = error
+                                                if (error == null) {
+                                                    actionSuccess = "Order ${order.poNumber} cancelled."
+                                                }
+                                            }
+                                        },
                                         enabled = !state.isSaving,
                                     ) { Text("Cancel") }
                                 }

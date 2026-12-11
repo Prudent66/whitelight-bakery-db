@@ -332,23 +332,59 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 ?: PurchaseOrderBalance(0.0, 0.0, 0.0, 0.0)
                             if (order.status == "cancelled") {
                                 Text(
-                                    "Cancelled  |  Received: ${money(0.0)}  |  " +
-                                        "Outstanding: ${money(0.0)}",
+                                    "Cancelled",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "Total: ${money(balance.orderedValue)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "Received: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "Paid: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "Outstanding: ${money(0.0)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
                                 )
                             } else {
                                 Text(
-                                    "Total: ${money(balance.orderedValue)}  |  " +
-                                        "Received: ${money(balance.receivedValue)}",
+                                    "Total: ${money(balance.orderedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = DesktopAccent,
+                                    maxLines = 1,
                                 )
                                 Text(
-                                    "Paid: ${money(balance.paid)}  |  " +
-                                        "Outstanding: ${money(balance.outstanding)}",
+                                    "Received: ${money(balance.receivedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = DesktopAccent,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "Paid: ${money(balance.paid)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopAccent,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "Outstanding: ${money(balance.outstanding)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopAccent,
+                                    maxLines = 1,
                                 )
                             }
                             order.notes

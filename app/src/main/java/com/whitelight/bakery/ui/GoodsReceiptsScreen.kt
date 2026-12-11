@@ -55,8 +55,18 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
     fun orderLabel(id: String): String =
         state.purchaseOrders.firstOrNull { it.id == id }?.poNumber ?: id.take(8)
 
-    val receivableOrders = state.purchaseOrders.filter {
+    val approvedReceivableOrders = state.purchaseOrders.filter {
         it.status == "approved" || it.status == "partially_received"
+    }
+    val receivableOrders = approvedReceivableOrders.filter { order ->
+        state.purchaseOrderItems.any { line ->
+            line.purchaseOrderId == order.id && line.quantityReceived < line.quantityOrdered
+        }
+    }
+    val receiptEmptyMessage = if (approvedReceivableOrders.isEmpty()) {
+        "No approved purchase orders are awaiting receipt. Approve a purchase order first."
+    } else {
+        "All approved purchase orders have already been fully received."
     }
     val openLines = state.purchaseOrderItems.filter {
         it.purchaseOrderId == orderId && it.quantityReceived < it.quantityOrdered
@@ -89,6 +99,14 @@ fun GoodsReceiptsScreen(state: BakeryAppState) {
                         selectedId = orderId,
                         onSelect = { orderId = it; lineId = null },
                     )
+                    if (receivableOrders.isEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = receiptEmptyMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     PickerMenu(
                         label = "Warehouse",

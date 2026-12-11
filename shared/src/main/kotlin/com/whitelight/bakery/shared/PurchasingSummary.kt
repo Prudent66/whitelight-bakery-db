@@ -11,13 +11,14 @@ data class PurchaseOrderBalance(
 )
 
 /**
- * Allocates recorded supplier payments to that supplier's received orders,
+ * Allocates recorded supplier payments to that supplier's non-cancelled orders,
  * oldest order first. Payments are never linked to a single order in the
  * schema, so FIFO allocation keeps every order card internally consistent
  * instead of copying the supplier-wide balance onto each card.
  *
- * Cancelled orders always show zero paid/outstanding, and outstanding is never
- * allowed to go negative.
+ * Each order exposes its own `outstanding = max(0, orderedValue - paid)`, so an
+ * order can never show more outstanding than its own total. Cancelled orders
+ * always show zero paid/outstanding and are skipped when payments are allocated.
  */
 fun purchaseOrderBalances(
     orders: List<PurchaseOrder>,
@@ -27,12 +28,12 @@ fun purchaseOrderBalances(
     val linesByOrder = lines.groupBy { it.purchaseOrderId }
     val result = orders.associate { order ->
         val orderLines = linesByOrder[order.id].orEmpty()
-        val receivedValue = orderLines.sumOf { it.quantityReceived * it.unitCost }
+        val orderedValue = orderLines.sumOf { it.quantityOrdered * it.unitCost }
         order.id to PurchaseOrderBalance(
-            orderedValue = orderLines.sumOf { it.quantityOrdered * it.unitCost },
-            receivedValue = receivedValue,
+            orderedValue = orderedValue,
+            receivedValue = orderLines.sumOf { it.quantityReceived * it.unitCost },
             paid = 0.0,
-            outstanding = if (order.status == "cancelled") 0.0 else receivedValue,
+            outstanding = if (order.status == "cancelled") 0.0 else orderedValue,
         )
     }.toMutableMap()
 
@@ -45,12 +46,12 @@ fun purchaseOrderBalances(
             .sortedWith(compareBy<PurchaseOrder>({ it.orderDate }, { it.createdAt ?: "" }, { it.id }))
             .forEach { order ->
                 val current = result.getValue(order.id)
-                if (current.receivedValue <= 0.0) return@forEach
-                val paid = min(available.coerceAtLeast(0.0), current.receivedValue)
+                if (current.orderedValue <= 0.0) return@forEach
+                val paid = min(available.coerceAtLeast(0.0), current.orderedValue)
                 available -= paid
                 result[order.id] = current.copy(
                     paid = paid,
-                    outstanding = (current.receivedValue - paid).coerceAtLeast(0.0),
+                    outstanding = (current.orderedValue - paid).coerceAtLeast(0.0),
                 )
             }
     }
