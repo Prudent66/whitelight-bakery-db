@@ -192,7 +192,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     )
                     if (total != null && total > 0.0 && selectedItem != null) {
                         Text(
-                            text = "${formatWholeQuantity(count)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(unitPrice)} = ${money(total)}",
+                            text = "${formatWholeQuantity(count ?: 0.0)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(unitPrice)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = DesktopPrimary,
                         )

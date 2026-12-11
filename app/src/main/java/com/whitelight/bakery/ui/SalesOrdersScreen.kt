@@ -150,7 +150,7 @@ fun SalesOrdersScreen(
                     DecimalTextField(value = priceText, onValueChange = { priceText = it }, label = "Unit price", modifier = Modifier.fillMaxWidth())
                     if (total != null && total > 0.0 && selectedItem != null) {
                         Text(
-                            text = "${formatWholeQuantity(quantity)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(price)} = ${money(total)}",
+                            text = "${formatWholeQuantity(quantity ?: 0.0)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(price)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
