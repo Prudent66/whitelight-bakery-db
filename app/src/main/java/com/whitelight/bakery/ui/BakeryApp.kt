@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -290,113 +290,126 @@ private fun BakeryShell(state: BakeryAppState) {
         },
         containerColor = AppBackground,
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .imePadding(),
+                .padding(padding),
         ) {
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            // Only the company header remains pinned. The factory scope,
+            // destination title, tab pills and every form/list item are
+            // rendered as the first content of each screen's one page scroll.
+            CompositionLocalProvider(
+                LocalPageHeader provides {
+                    ShellPageHeader(state = state, currentModule = currentModule)
+                },
             ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Factory scope",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        StatusPill(
-                            text = if (state.selectedFactoryId == null) "All factories"
-                            else state.factories.firstOrNull { it.id == state.selectedFactoryId }?.code ?: "Assigned",
-                            tone = StatusTone.INFO,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (state.canSelectAllFactories) {
-                        FactorySwitcher(
-                            factories = state.factories,
-                            selectedId = state.selectedFactoryId,
-                            isOwner = true,
-                            onSelect = { state.selectFactory(it) },
-                        )
-                    } else {
-                        val factory = state.factories.firstOrNull { it.id == state.selectedFactoryId }
-                        Text(
-                            text = "Factory: ${factory?.code ?: "Not assigned"}",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    ErrorBanner(state.message, onDismiss = { state.clearMessage() })
-                }
-            }
-
-            if (state.isLoading) {
-                LoadingState()
-            }
-
-            // Home is already highlighted in the bottom navigation bar; only
-            // show the redundant destination header on module screens.
-            if (currentModule != "Home") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = moduleIcon(currentModule),
-                        contentDescription = null,
-                        tint = BrandPrimary,
+                when (currentModule) {
+                    "Factories" -> FactoriesScreen(state)
+                    "Settings" -> SettingsScreen(
+                        state = state,
+                        onSignOut = { state.signOut {} },
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "CURRENT DESTINATION",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MutedText,
-                        )
-                        Text(
-                            text = currentModule,
-                            style = BakeryHeadingStyle(
-                                base = MaterialTheme.typography.titleLarge,
-                                color = BrandPrimary,
-                            ),
-                        )
-                    }
+                    "Staff" -> StaffListScreen(state, onNavigate = navigateToModule)
+                    "Attendance" -> AttendanceScreen(state, onNavigate = navigateToModule)
+                    "Payroll" -> PayrollScreen(state, onNavigate = navigateToModule)
+                    "Stock" -> StockScreen(state, onNavigate = navigateToModule)
+                    "Ledger" -> LedgerScreen(state)
+                    "Transfers" -> TransfersScreen(state, onNavigate = navigateToModule)
+                    "Purchasing" -> PurchasingScreen(state, initialTab = purchasingInitialTab)
+                    "Production" -> ProductionScreen(state, initialTab = productionInitialTab)
+                    "Sales" -> SalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
+                    "Reports" -> ReportsScreen(state)
+                    "Users" -> UsersScreen(state)
+                    "Compliance" -> ComplianceScreen(state)
+                    "Owner Controls" -> OwnerControlsScreen(state)
+                    else -> HomeScreen(
+                        state = state,
+                        onOpenModule = { module, subTab ->
+                            when (module) {
+                                "Sales" -> salesInitialTab = subTab
+                                "Purchasing" -> purchasingInitialTab = subTab
+                                "Production" -> productionInitialTab = subTab
+                            }
+                            if (module in destinations) selectedDestination = module
+                        },
+                    )
                 }
             }
+        }
+    }
+}
 
-            when (currentModule) {
-                "Factories" -> FactoriesScreen(state)
-                "Settings" -> SettingsScreen(
-                    state = state,
-                    onSignOut = { state.signOut {} },
+/** Scrolls with the page so it never steals height above a focused text field. */
+@Composable
+private fun ShellPageHeader(state: BakeryAppState, currentModule: String) {
+    SurfaceCard(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Factory scope",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                "Staff" -> StaffListScreen(state, onNavigate = navigateToModule)
-                "Attendance" -> AttendanceScreen(state, onNavigate = navigateToModule)
-                "Payroll" -> PayrollScreen(state, onNavigate = navigateToModule)
-                "Stock" -> StockScreen(state, onNavigate = navigateToModule)
-                "Ledger" -> LedgerScreen(state)
-                "Transfers" -> TransfersScreen(state, onNavigate = navigateToModule)
-                "Purchasing" -> PurchasingScreen(state, initialTab = purchasingInitialTab)
-                "Production" -> ProductionScreen(state, initialTab = productionInitialTab)
-                "Sales" -> SalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
-                "Reports" -> ReportsScreen(state)
-                "Users" -> UsersScreen(state)
-                "Compliance" -> ComplianceScreen(state)
-                "Owner Controls" -> OwnerControlsScreen(state)
-                else -> HomeScreen(
-                    state = state,
-                    onOpenModule = { module, subTab ->
-                        when (module) {
-                            "Sales" -> salesInitialTab = subTab
-                            "Purchasing" -> purchasingInitialTab = subTab
-                            "Production" -> productionInitialTab = subTab
-                        }
-                        if (module in destinations) selectedDestination = module
-                    },
+                Spacer(Modifier.width(8.dp))
+                StatusPill(
+                    text = if (state.selectedFactoryId == null) "All factories"
+                    else state.factories.firstOrNull { it.id == state.selectedFactoryId }?.code ?: "Assigned",
+                    tone = StatusTone.INFO,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            if (state.canSelectAllFactories) {
+                FactorySwitcher(
+                    factories = state.factories,
+                    selectedId = state.selectedFactoryId,
+                    isOwner = true,
+                    onSelect = { state.selectFactory(it) },
+                )
+            } else {
+                val factory = state.factories.firstOrNull { it.id == state.selectedFactoryId }
+                Text(
+                    text = "Factory: ${factory?.code ?: "Not assigned"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            ErrorBanner(state.message, onDismiss = { state.clearMessage() })
+        }
+    }
+
+    if (state.isLoading) {
+        Spacer(Modifier.height(8.dp))
+        LoadingState()
+    }
+
+    // Home is already highlighted in the bottom navigation bar; only show the
+    // extra destination heading on module screens.
+    if (currentModule != "Home") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = moduleIcon(currentModule),
+                contentDescription = null,
+                tint = BrandPrimary,
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "CURRENT DESTINATION",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MutedText,
+                )
+                Text(
+                    text = currentModule,
+                    style = BakeryHeadingStyle(
+                        base = MaterialTheme.typography.titleLarge,
+                        color = BrandPrimary,
+                    ),
                 )
             }
         }

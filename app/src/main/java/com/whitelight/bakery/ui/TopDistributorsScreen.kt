@@ -19,18 +19,22 @@ import com.whitelight.bakery.state.BakeryAppState
 /** Owner/factory view of top distributors by delivered sales value. */
 @Composable
 fun TopDistributorsScreen(state: BakeryAppState) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            text = "Ranked by delivered sales value (top 10)",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                text = "Ranked by delivered sales value (top 10)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
         if (state.topDistributors.isEmpty()) {
-            EmptyState("No delivered distributor sales yet.")
+            item { EmptyState("No delivered distributor sales yet.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(state.topDistributors) { index, distributor ->
+            itemsIndexed(state.topDistributors) { index, distributor ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -54,5 +58,4 @@ fun TopDistributorsScreen(state: BakeryAppState) {
                 }
             }
         }
-    }
 }

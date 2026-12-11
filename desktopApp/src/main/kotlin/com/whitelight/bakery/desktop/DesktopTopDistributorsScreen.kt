@@ -20,12 +20,19 @@ import androidx.compose.ui.unit.dp
 /** Top distributors by delivered sales value. */
 @Composable
 fun DesktopTopDistributorsScreen(state: DesktopAppState) {
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Top distributors (${state.topDistributors.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(8.dp))
-        Text("Ranked by delivered value; payments never auto-close an order.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
-        Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text("Top distributors (${state.topDistributors.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+            Spacer(Modifier.height(8.dp))
+            Text("Ranked by delivered value; payments never auto-close an order.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.topDistributors.isEmpty()) {
+            item { DesktopEmptyState("No delivered distributor sales yet.") }
+        } else {
             itemsIndexed(state.topDistributors) { index, distributor ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),

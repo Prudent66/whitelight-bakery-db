@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,12 +47,18 @@ fun DesktopComplianceScreen(state: DesktopAppState) {
     var tab by remember { mutableStateOf(0) }
     val safeTab = tab.coerceIn(tabs.indices)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        DesktopSubTabRow(
-            selectedTabIndex = safeTab,
-            tabs = tabs,
-            onSelect = { tab = it.coerceIn(tabs.indices) },
-        )
+    val inheritedHeader = LocalDesktopPageHeader.current
+    CompositionLocalProvider(
+        LocalDesktopPageHeader provides {
+            inheritedHeader?.invoke()
+            DesktopSubTabRow(
+                selectedTabIndex = safeTab,
+                tabs = tabs,
+                onSelect = { tab = it.coerceIn(tabs.indices) },
+            )
+            Spacer(Modifier.height(8.dp))
+        },
+    ) {
         if (safeTab == 0) DesktopPenaltyRulesScreen(state) else DesktopPenaltiesScreen(state)
     }
 }

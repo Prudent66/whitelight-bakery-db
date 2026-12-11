@@ -62,41 +62,44 @@ fun DesktopUsersScreen(state: DesktopAppState) {
         else -> state.manageableProfiles
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text(
-            "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
-            style = MaterialTheme.typography.titleLarge,
-            color = DesktopPrimary,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Roles and factories come from public.user_role and public.factories, so new factories appear automatically. " +
-                "Assigning All factories grants an approved staff member access to every factory.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = DesktopPrimary,
-        )
-        Spacer(Modifier.height(12.dp))
-        DesktopSubTabRow(
-            selectedTabIndex = filterIndex,
-            tabs = filters,
-            onSelect = { filterIndex = it },
-        )
-
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { DesktopInviteStaffCard(state) }
-            if (visibleProfiles.isEmpty()) {
-                item {
-                    DesktopEmptyState(
-                        when (filterIndex) {
-                            3 -> "No removed users. Removed staff will appear here for one-tap restore."
-                            else -> "No registered accounts in this filter yet."
-                        },
-                    )
-                }
-            } else {
-                items(visibleProfiles, key = { it.id }) { profile ->
-                    DesktopUserRow(state, profile, state.factories.filter { it.isActive })
-                }
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
+                style = MaterialTheme.typography.titleLarge,
+                color = DesktopPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Roles and factories come from public.user_role and public.factories, so new factories appear automatically. " +
+                    "Assigning All factories grants an approved staff member access to every factory.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DesktopPrimary,
+            )
+            Spacer(Modifier.height(12.dp))
+            DesktopSubTabRow(
+                selectedTabIndex = filterIndex,
+                tabs = filters,
+                onSelect = { filterIndex = it },
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        item { DesktopInviteStaffCard(state) }
+        if (visibleProfiles.isEmpty()) {
+            item {
+                DesktopEmptyState(
+                    when (filterIndex) {
+                        3 -> "No removed users. Removed staff will appear here for one-tap restore."
+                        else -> "No registered accounts in this filter yet."
+                    },
+                )
+            }
+        } else {
+            items(visibleProfiles, key = { it.id }) { profile ->
+                DesktopUserRow(state, profile, state.factories.filter { it.isActive })
             }
         }
     }

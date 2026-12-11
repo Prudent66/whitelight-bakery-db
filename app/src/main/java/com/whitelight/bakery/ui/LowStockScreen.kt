@@ -21,18 +21,22 @@ import com.whitelight.bakery.state.BakeryAppState
 /** Capped low-stock alerts, scoped by RLS to accessible factories. */
 @Composable
 fun LowStockScreen(state: BakeryAppState) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            "Low stock alerts (${state.lowStockAlerts.size})",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                "Low stock alerts (${state.lowStockAlerts.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
         if (state.lowStockAlerts.isEmpty()) {
-            EmptyState("No items at or below their reorder threshold.")
+            item { EmptyState("No items at or below their reorder threshold.") }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.lowStockAlerts, key = { "${it.factoryId}-${it.warehouseId}-${it.itemId}" }) { alert ->
+            items(state.lowStockAlerts, key = { "${it.factoryId}-${it.warehouseId}-${it.itemId}" }) { alert ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -65,5 +69,4 @@ fun LowStockScreen(state: BakeryAppState) {
                 }
             }
         }
-    }
 }

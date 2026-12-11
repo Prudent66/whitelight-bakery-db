@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,12 +51,18 @@ fun ComplianceScreen(state: BakeryAppState) {
     var tab by remember { mutableStateOf(0) }
     val safeTab = tab.coerceIn(tabs.indices)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        SubTabRow(
-            selectedTabIndex = safeTab,
-            tabs = tabs,
-            onSelect = { tab = it.coerceIn(tabs.indices) },
-        )
+    val inheritedHeader = LocalPageHeader.current
+    CompositionLocalProvider(
+        LocalPageHeader provides {
+            inheritedHeader?.invoke()
+            SubTabRow(
+                selectedTabIndex = safeTab,
+                tabs = tabs,
+                onSelect = { tab = it.coerceIn(tabs.indices) },
+            )
+            Spacer(Modifier.height(4.dp))
+        },
+    ) {
         if (safeTab == 0) PenaltyRulesScreen(state) else PenaltiesScreen(state)
     }
 }

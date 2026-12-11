@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,36 +146,42 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(DesktopBackground)
-                        .padding(if (compactWindow) 16.dp else 24.dp),
+                        .background(DesktopBackground),
                 ) {
-                    when (tab) {
-                        0 -> OwnerDashboardScreen(
-                            state = state,
-                            onOpenModule = { module, subTab ->
-                                when (module) {
-                                    "Sales" -> salesInitialTab = subTab
-                                    "Purchasing" -> purchasingInitialTab = subTab
-                                    "Production" -> productionInitialTab = subTab
-                                }
-                                val index = DESKTOP_MODULES.indexOfFirst { it.title == module }
-                                if (index >= 0) tab = index
-                            },
-                        )
-                        1 -> DesktopFactoriesScreen(state)
-                        2 -> DesktopStaffScreen(state, onNavigate = navigateToModule)
-                        3 -> DesktopAttendanceScreen(state, onNavigate = navigateToModule)
-                        4 -> DesktopPayrollScreen(state, onNavigate = navigateToModule)
-                        5 -> DesktopStockScreen(state, onNavigate = navigateToModule)
-                        6 -> DesktopLedgerScreen(state)
-                        7 -> DesktopTransferScreen(state, onNavigate = navigateToModule)
-                        8 -> DesktopPurchasingScreen(state, initialTab = purchasingInitialTab)
-                        9 -> DesktopProductionScreen(state, initialTab = productionInitialTab)
-                        10 -> DesktopSalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
-                        11 -> DesktopReportsScreen(state)
-                        12 -> DesktopUsersScreen(state)
-                        13 -> DesktopComplianceScreen(state)
-                        14 -> DesktopOwnerControlsScreen(state)
+                    // The content inset lives inside each screen's scroll
+                    // container, so the right-hand scrollbar sits at the true
+                    // window edge instead of being pushed inward by shell padding.
+                    CompositionLocalProvider(
+                        LocalDesktopContentInsets provides (if (compactWindow) 16.dp else 24.dp),
+                    ) {
+                        when (tab) {
+                            0 -> OwnerDashboardScreen(
+                                state = state,
+                                onOpenModule = { module, subTab ->
+                                    when (module) {
+                                        "Sales" -> salesInitialTab = subTab
+                                        "Purchasing" -> purchasingInitialTab = subTab
+                                        "Production" -> productionInitialTab = subTab
+                                    }
+                                    val index = DESKTOP_MODULES.indexOfFirst { it.title == module }
+                                    if (index >= 0) tab = index
+                                },
+                            )
+                            1 -> DesktopFactoriesScreen(state)
+                            2 -> DesktopStaffScreen(state, onNavigate = navigateToModule)
+                            3 -> DesktopAttendanceScreen(state, onNavigate = navigateToModule)
+                            4 -> DesktopPayrollScreen(state, onNavigate = navigateToModule)
+                            5 -> DesktopStockScreen(state, onNavigate = navigateToModule)
+                            6 -> DesktopLedgerScreen(state)
+                            7 -> DesktopTransferScreen(state, onNavigate = navigateToModule)
+                            8 -> DesktopPurchasingScreen(state, initialTab = purchasingInitialTab)
+                            9 -> DesktopProductionScreen(state, initialTab = productionInitialTab)
+                            10 -> DesktopSalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
+                            11 -> DesktopReportsScreen(state)
+                            12 -> DesktopUsersScreen(state)
+                            13 -> DesktopComplianceScreen(state)
+                            14 -> DesktopOwnerControlsScreen(state)
+                        }
                     }
                 }
             }

@@ -32,24 +32,30 @@ fun DesktopAuditLogScreen(state: DesktopAppState) {
         activityDateFilter.isBlank() || entry.createdAt?.take(10) == activityDateFilter
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Recent activity (${visibleLogs.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(12.dp))
-        DesktopDatePickerField(
-            value = activityDateFilter,
-            onValueChange = { activityDateFilter = it },
-            label = "Activity date filter",
-            modifier = Modifier.fillMaxWidth(),
-            allowClear = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        if (visibleLogs.isEmpty()) {
-            DesktopEmptyState(
-                if (activityDateFilter.isBlank()) "No audit entries recorded yet."
-                else "No audit entries recorded on $activityDateFilter.",
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text("Recent activity (${visibleLogs.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+            Spacer(Modifier.height(12.dp))
+            DesktopDatePickerField(
+                value = activityDateFilter,
+                onValueChange = { activityDateFilter = it },
+                label = "Activity date filter",
+                modifier = Modifier.fillMaxWidth(),
+                allowClear = true,
             )
+            Spacer(Modifier.height(12.dp))
         }
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (visibleLogs.isEmpty()) {
+            item {
+                DesktopEmptyState(
+                    if (activityDateFilter.isBlank()) "No audit entries recorded yet."
+                    else "No audit entries recorded on $activityDateFilter.",
+                )
+            }
+        } else {
             items(visibleLogs, key = { it.id }) { entry ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),

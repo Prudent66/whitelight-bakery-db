@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -44,12 +46,14 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -69,6 +73,15 @@ import androidx.compose.ui.unit.dp
 
 /** Desktop status tones; mirrors the Android app vocabulary. */
 enum class DesktopStatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
+
+/**
+ * Tab pills and similar page chrome supplied by a host. The root scroll
+ * container renders it as its first item so only the window header stays fixed.
+ */
+internal val LocalDesktopPageHeader = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** Horizontal breathing room applied inside the page scroll, not around its scrollbar. */
+internal val LocalDesktopContentInsets = compositionLocalOf { 0.dp }
 
 private val DesktopBlueScrollbarStyle = ScrollbarStyle(
     minimalHeight = 36.dp,
@@ -462,6 +475,15 @@ fun BakeryLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val pageHeader = LocalDesktopPageHeader.current
+    val pageInset = LocalDesktopContentInsets.current
+    val layoutDirection = LocalLayoutDirection.current
+    val resolvedContentPadding = PaddingValues(
+        start = contentPadding.calculateStartPadding(layoutDirection) + pageInset,
+        end = contentPadding.calculateEndPadding(layoutDirection) + pageInset,
+        top = contentPadding.calculateTopPadding(),
+        bottom = contentPadding.calculateBottomPadding(),
+    )
     // Caller padding is applied to the scrolling content so the scrollbar can
     // stay anchored to the true right edge of the desktop window.
     Box(modifier = Modifier.fillMaxSize()) {
@@ -470,9 +492,16 @@ fun BakeryLazyColumn(
             state = listState,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
-            contentPadding = contentPadding,
-            content = content,
-        )
+            contentPadding = resolvedContentPadding,
+        ) {
+            if (pageHeader != null) {
+                item(key = "__desktop_page_header__") {
+                    pageHeader()
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            content()
+        }
         VerticalScrollbar(
             adapter = rememberScrollbarAdapter(listState),
             modifier = Modifier
@@ -493,17 +522,24 @@ fun BakeryScrollableColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val pageHeader = LocalDesktopPageHeader.current
+    val pageInset = LocalDesktopContentInsets.current
     // Caller padding stays inside the scroll area; the scrollbar hugs the
     // window edge instead of overlapping card controls and date selectors.
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(horizontal = pageInset)
                 .then(modifier)
                 .verticalScroll(scrollState),
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
         ) {
+            if (pageHeader != null) {
+                pageHeader()
+                Spacer(Modifier.height(8.dp))
+            }
             content()
             Spacer(Modifier.height(96.dp))
         }

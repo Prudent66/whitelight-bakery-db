@@ -22,10 +22,17 @@ import com.whitelight.bakery.shared.stockBalanceText
 /** Capped low-stock alerts across all accessible factories. */
 @Composable
 fun DesktopLowStockScreen(state: DesktopAppState) {
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp)) {
-        Text("Low stock alerts (${state.lowStockAlerts.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-        Spacer(Modifier.height(12.dp))
-        BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text("Low stock alerts (${state.lowStockAlerts.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.lowStockAlerts.isEmpty()) {
+            item { DesktopEmptyState("No items at or below their reorder threshold.") }
+        } else {
             items(state.lowStockAlerts, key = { "${it.factoryId}-${it.warehouseId}-${it.itemId}" }) { alert ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),

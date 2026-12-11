@@ -41,24 +41,30 @@ fun AttendanceScreen(
         state.updateAttendanceDate(date)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        BakeryDatePickerField(
-            value = state.attendanceDate,
-            onValueChange = { selectDate(it) },
-            label = "Work date",
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        ErrorBanner(actionError, onDismiss = { actionError = null })
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            BakeryDatePickerField(
+                value = state.attendanceDate,
+                onValueChange = { selectDate(it) },
+                label = "Work date",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            ErrorBanner(actionError, onDismiss = { actionError = null })
+        }
 
         if (state.employees.isEmpty()) {
-            EmptyState("No employees in this factory yet, so there is no attendance to record.")
-            if (onNavigate != null) {
-                TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+            item {
+                EmptyState("No employees in this factory yet, so there is no attendance to record.")
+                if (onNavigate != null) {
+                    TextButton(onClick = { onNavigate("Staff", null) }) { Text("Open Staff") }
+                }
             }
         } else {
-            BakeryLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.employees, key = { it.id }) { employee ->
+            items(state.employees, key = { it.id }) { employee ->
                     val recorded = state.attendance.firstOrNull { it.employeeId == employee.id }
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -118,6 +124,5 @@ fun AttendanceScreen(
                     }
                 }
             }
-        }
     }
 }

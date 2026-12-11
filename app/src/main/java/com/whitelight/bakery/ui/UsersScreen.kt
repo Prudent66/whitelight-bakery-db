@@ -65,45 +65,45 @@ fun UsersScreen(state: BakeryAppState) {
         else -> state.manageableProfiles
     }
 
-    // One outer list owns the page content; the tab row stays pinned above it
-    // so Android never has to nest one scrolling area inside another.
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        SurfaceCard(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            SubTabRow(
-                selectedTabIndex = filterIndex,
-                tabs = filters,
-                onSelect = { filterIndex = it },
+    // One root list owns the heading, filter pills, invite form and rows so
+    // there is no pinned block or inner scroll container on the page.
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                text = "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
-        BakeryLazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Text(
-                    text = "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+        item {
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+                SubTabRow(
+                    selectedTabIndex = filterIndex,
+                    tabs = filters,
+                    onSelect = { filterIndex = it },
                 )
             }
-            item { InviteStaffCard(state) }
-            if (visibleProfiles.isEmpty()) {
-                item {
-                    EmptyState(
-                        when (filterIndex) {
-                            3 -> "No removed users. Removed staff will appear here for one-tap restore."
-                            else -> "No registered accounts in this filter yet."
-                        },
-                    )
-                }
-            } else {
-                items(visibleProfiles, key = { it.id }) { profile ->
-                    UserRow(state, profile, state.factories.filter { it.isActive }) { }
-                }
+        }
+        item { InviteStaffCard(state) }
+        if (visibleProfiles.isEmpty()) {
+            item {
+                EmptyState(
+                    when (filterIndex) {
+                        3 -> "No removed users. Removed staff will appear here for one-tap restore."
+                        else -> "No registered accounts in this filter yet."
+                    },
+                )
+            }
+        } else {
+            items(visibleProfiles, key = { it.id }) { profile ->
+                UserRow(state, profile, state.factories.filter { it.isActive }) { }
             }
         }
     }

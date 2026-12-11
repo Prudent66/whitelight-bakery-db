@@ -38,23 +38,29 @@ fun StaffListScreen(
     fun factoryLabel(id: String): String =
         state.factories.firstOrNull { it.id == id }?.code ?: id.take(8)
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Search staff") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
+    BakeryLazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Search staff") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         if (employees.isEmpty()) {
-            EmptyState("No employees yet. Add and approve staff from the in-app Users module.")
-            if (onNavigate != null && state.isOwner) {
-                TextButton(onClick = { onNavigate("Users", null) }) { Text("Open Users") }
+            item {
+                EmptyState("No employees yet. Add and approve staff from the in-app Users module.")
+                if (onNavigate != null && state.isOwner) {
+                    TextButton(onClick = { onNavigate("Users", null) }) { Text("Open Users") }
+                }
             }
         } else {
-            BakeryLazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                items(employees, key = { it.id }) { employee ->
+            items(employees, key = { it.id }) { employee ->
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -94,5 +100,4 @@ fun StaffListScreen(
                 }
             }
         }
-    }
 }

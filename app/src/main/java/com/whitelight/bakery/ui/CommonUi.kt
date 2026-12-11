@@ -2,6 +2,7 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
@@ -44,9 +45,11 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -77,6 +81,8 @@ import com.whitelight.bakery.theme.Success
 import com.whitelight.bakery.theme.SuccessContainer
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Tones shared by badges and banners across every screen. */
 enum class StatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
@@ -449,6 +455,13 @@ internal fun pickerEmptyMessage(label: String): String {
 }
 
 
+/**
+ * Page chrome (factory scope, destination title, tab pills) supplied by the
+ * shell or a tab host. The root scroll container renders it as its first item
+ * so only the company header stays pinned while everything else scrolls.
+ */
+internal val LocalPageHeader = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
 /** Visible vertical scrollbar drawn from core Compose primitives. */
 @Composable
 internal fun VerticalScrollIndicator(
@@ -456,6 +469,7 @@ internal fun VerticalScrollIndicator(
     viewportPx: Float,
     maxScrollPx: Int,
     modifier: Modifier = Modifier,
+    onScrollToFraction: ((Float) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     // A tall form above the list can leave a viewport smaller than the minimum thumb.
@@ -468,8 +482,36 @@ internal fun VerticalScrollIndicator(
         ?.coerceIn(1f, maxThumbPx)
         ?: maxThumbPx
     // The indicator box hugs the far right edge; TopEnd keeps the thumb flush
-    // against it instead of centring it with a gap.
-    Box(modifier.width(8.dp), contentAlignment = Alignment.TopEnd) {
+    // against it instead of centring it with a gap. The 12dp track stays inside
+    // the standard page padding so it never sits over text or numbers.
+    Box(
+        modifier = modifier
+            .width(12.dp)
+            .then(
+                if (onScrollToFraction != null) {
+                    Modifier.pointerInput(onScrollToFraction) {
+                        detectVerticalDragGestures(
+                            onDragStart = { offset ->
+                                onScrollToFraction(
+                                    (offset.y / size.height.coerceAtLeast(1))
+                                        .coerceIn(0f, 1f),
+                                )
+                            },
+                            onVerticalDrag = { change, _ ->
+                                onScrollToFraction(
+                                    (change.position.y / size.height.coerceAtLeast(1))
+                                        .coerceIn(0f, 1f),
+                                )
+                                change.consume()
+                            },
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.TopEnd,
+    ) {
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -494,6 +536,8 @@ fun BakeryLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val pageHeader = LocalPageHeader.current
     // Caller padding is applied to the content only, leaving the indicator
     // aligned with the true right edge of the screen.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
@@ -503,8 +547,15 @@ fun BakeryLazyColumn(
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
             contentPadding = PaddingValues(bottom = 128.dp),
-            content = content,
-        )
+        ) {
+            if (pageHeader != null) {
+                item(key = "__page_header__") {
+                    pageHeader()
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+            content()
+        }
         val density = LocalDensity.current
         val viewportPx = with(density) { maxHeight.toPx() }
         val info = listState.layoutInfo
@@ -516,6 +567,15 @@ fun BakeryLazyColumn(
             viewportPx = viewportPx,
             maxScrollPx = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(0),
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            onScrollToFraction = { fraction ->
+                val total = listState.layoutInfo.totalItemsCount
+                if (total > 0) {
+                    val target = (fraction.coerceIn(0f, 1f) * (total - 1))
+                        .roundToInt()
+                        .coerceIn(0, total - 1)
+                    scope.launch { listState.scrollToItem(target) }
+                }
+            },
         )
     }
 }
@@ -529,6 +589,8 @@ fun BakeryScrollableColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val pageHeader = LocalPageHeader.current
     // Caller padding is applied to the content only, leaving the indicator
     // aligned with the true right edge of the screen.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
@@ -537,6 +599,10 @@ fun BakeryScrollableColumn(
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
         ) {
+            if (pageHeader != null) {
+                pageHeader()
+                Spacer(Modifier.height(8.dp))
+            }
             content()
             // Extra space keeps the last field/button above the keyboard and bottom bar.
             Spacer(Modifier.height(128.dp))
@@ -551,6 +617,13 @@ fun BakeryScrollableColumn(
             viewportPx = viewportPx,
             maxScrollPx = scrollState.maxValue,
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            onScrollToFraction = { fraction ->
+                scope.launch {
+                    scrollState.scrollTo(
+                        (fraction.coerceIn(0f, 1f) * scrollState.maxValue).roundToInt(),
+                    )
+                }
+            },
         )
     }
 }
