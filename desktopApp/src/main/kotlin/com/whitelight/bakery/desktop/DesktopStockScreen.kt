@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.shared.stockUnitLabel
@@ -125,7 +127,10 @@ fun DesktopStockScreen(
                                     style = MaterialTheme.typography.titleMedium,
                                     color = DesktopPrimary,
                                 )
-                                Text("Avg cost ${money(balance.weightedAvgCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                val displayUnitCost = state.items.firstOrNull { it.id == balance.itemId }
+                                    ?.let { packagingDisplayUnitPrice(it, balance.weightedAvgCost) }
+                                    ?: balance.weightedAvgCost
+                                Text("Unit Cost: ${formatWholeQuantity(displayUnitCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             }
                         }
                     }
