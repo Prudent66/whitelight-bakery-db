@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,12 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 order.status in setOf("approved", "partially_received", "received")
         } &&
         state.supplierBalances.any { it.supplierId == supplier.id && it.outstanding > 0.0 }
+    }
+    // Clear selection if the current supplier no longer has an outstanding balance
+    LaunchedEffect(eligibleSuppliers) {
+        if (supplierId != null && eligibleSuppliers.none { it.id == supplierId }) {
+            supplierId = null
+        }
     }
     val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
     val supplierBalanceById = state.supplierBalances.associateBy { it.supplierId }
