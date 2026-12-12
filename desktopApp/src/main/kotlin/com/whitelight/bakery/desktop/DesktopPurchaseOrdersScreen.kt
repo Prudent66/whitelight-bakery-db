@@ -312,7 +312,9 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${order.poNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                            Text("Supplier ${supplierLabel(order.supplierId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            Text("Supplier ${supplierLabel(order.supplierId)}  |  Order date: ${order.orderDate}" +
+                                (order.expectedDate?.takeIf { it.isNotBlank() }
+                                    ?.let { "  |  Expected: $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
                                 val physicalUnitPrice = lineItem

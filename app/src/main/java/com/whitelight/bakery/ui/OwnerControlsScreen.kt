@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.OwnerCorrectionRecord
 import com.whitelight.bakery.shared.RecordEditGrant
+import com.whitelight.bakery.shared.buildOwnerCorrectionRecords
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.state.BakeryAppState
@@ -72,6 +74,9 @@ private fun roleLabel(role: BakeryRole?): String = when (role) {
 private fun recordTypeLabel(value: String): String =
     RECORD_TYPES.firstOrNull { it.first == value }?.second ?: value
 
+private fun correctionTypeLabel(value: String): String =
+    CORRECTION_TYPES.firstOrNull { it.first == value }?.second ?: value
+
 /**
  * Owner-only controls: selective stock reset, temporary edit grants for staff,
  * and direct corrections for records that are normally append-only.
@@ -110,12 +115,15 @@ fun OwnerControlsScreen(state: BakeryAppState) {
     // ---- Direct corrections ----------------------------------------------
     var correctionType by remember { mutableStateOf("sales_payment") }
     var correctionId by remember { mutableStateOf<String?>(null) }
+    var correctionFilterDate by remember { mutableStateOf("") }
     var correctionDate by remember { mutableStateOf(todayIsoDate()) }
     var correctionExpectedDate by remember { mutableStateOf("") }
     var correctionAmount by remember { mutableStateOf("") }
     var correctionMethod by remember { mutableStateOf("bank_transfer") }
     var correctionReference by remember { mutableStateOf("") }
     var correctionNotes by remember { mutableStateOf("") }
+    var correctionSuccess by remember { mutableStateOf<String?>(null) }
+    var correctionError by remember { mutableStateOf<String?>(null) }
 
     fun runOwnerAction(block: ((String?) -> Unit) -> Unit) {
         success = null
@@ -123,6 +131,72 @@ fun OwnerControlsScreen(state: BakeryAppState) {
         block { message ->
             if (message == null) success = "Saved. The change is in the audit history."
             else error = message
+        }
+    }
+
+    val correctionRecords = remember(
+        correctionType,
+        state.items,
+        state.factories,
+        state.warehouses,
+        state.suppliers,
+        state.customers,
+        state.purchaseOrders,
+        state.purchaseOrderItems,
+        state.goodsReceipts,
+        state.salesOrders,
+        state.salesOrderItems,
+        state.deliveries,
+        state.supplierPayments,
+        state.salesPayments,
+    ) {
+        buildOwnerCorrectionRecords(
+            recordType = correctionType,
+            items = state.items,
+            factories = state.factories,
+            warehouses = state.warehouses,
+            suppliers = state.suppliers,
+            customers = state.customers,
+            purchaseOrders = state.purchaseOrders,
+            purchaseOrderItems = state.purchaseOrderItems,
+            goodsReceipts = state.goodsReceipts,
+            salesOrders = state.salesOrders,
+            salesOrderItems = state.salesOrderItems,
+            deliveries = state.deliveries,
+            supplierPayments = state.supplierPayments,
+            salesPayments = state.salesPayments,
+        )
+    }
+
+    fun selectCorrection(id: String) {
+        correctionId = id
+        correctionSuccess = null
+        correctionError = null
+        correctionRecords.firstOrNull { it.id == id }?.let { correctionFilterDate = it.recordDate }
+        when (correctionType) {
+            "sales_payment" -> state.salesPayments.firstOrNull { it.id == id }?.let {
+                correctionDate = it.paymentDate
+                correctionAmount = it.amount.toString()
+                correctionMethod = it.method
+                correctionReference = it.reference.orEmpty()
+                correctionNotes = it.notes.orEmpty()
+            }
+            "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == id }?.let {
+                correctionDate = it.paymentDate
+                correctionAmount = it.amount.toString()
+                correctionMethod = it.method
+                correctionReference = it.reference.orEmpty()
+                correctionNotes = it.notes.orEmpty()
+            }
+            "sales_order" -> state.salesOrders.firstOrNull { it.id == id }?.let {
+                correctionDate = it.orderDate
+                correctionNotes = it.notes.orEmpty()
+            }
+            else -> state.purchaseOrders.firstOrNull { it.id == id }?.let {
+                correctionDate = it.orderDate
+                correctionExpectedDate = it.expectedDate.orEmpty()
+                correctionNotes = it.notes.orEmpty()
+            }
         }
     }
 
@@ -135,7 +209,8 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                 eyebrow = "Owner controls",
                 title = "Selective resets and edit access",
                 subtitle = "Staff cannot edit submitted records unless you grant temporary access. " +
-                    "A one-time grant re-locks automatically after the permitted edit is saved.",
+                    "A one-time grant re-locks automatically after the permitted edit is saved. " +
+                    "Owner corrections below work without a staff grant.",
             )
             SuccessBanner(success, onDismiss = { success = null })
             ErrorBanner(error, onDismiss = { error = null })
@@ -401,21 +476,35 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                         Text(if (state.isSaving) "Granting..." else "Grant edit permission")
                     }
                     Spacer(Modifier.height(8.dp))
+                    val activeGrantCount = state.recordEditGrants.count {
+                        it.isActive && it.consumedAt == null
+                    }
                     Text(
-                        text = "Active and recent grants (${state.recordEditGrants.size})",
+                        text = "Issued staff edit permissions (${state.recordEditGrants.size})",
                         style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        text = if (state.recordEditGrants.isEmpty()) {
+                            "No staff or user edit permissions have been granted yet. This note covers staff edit grants only; owner corrections below are separate and still available."
+                        } else {
+                            "$activeGrantCount active of ${state.recordEditGrants.size} issued. These grants control staff editing only; they never block owner corrections."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
 
-        if (state.recordEditGrants.isEmpty()) {
-            item { EmptyState("No edit permissions have been issued yet.") }
-        } else {
-            items(state.recordEditGrants, key = { it.id }) { grant ->
-                GrantRow(grant, state) {
-                    runOwnerAction { done -> state.revokeEditPermission(grant.id, done) }
-                }
+        items(
+            state.recordEditGrants.sortedWith(
+                compareByDescending<RecordEditGrant> { it.isActive && it.consumedAt == null }
+                    .thenByDescending { it.grantedAt ?: "" },
+            ),
+            key = { it.id },
+        ) { grant ->
+            GrantRow(grant, state) {
+                runOwnerAction { done -> state.revokeEditPermission(grant.id, done) }
             }
         }
 
@@ -428,7 +517,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     SectionTitle("Owner correction")
                     Text(
-                        text = "Correct a submitted payment or order date. Every correction is audited.",
+                        text = "Correct a submitted payment or order date. Every correction is audited and the Purchasing/Sales lists refresh immediately.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -440,68 +529,90 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                         onSelect = {
                             correctionType = it
                             correctionId = null
+                            correctionFilterDate = ""
+                            correctionDate = todayIsoDate()
+                            correctionExpectedDate = ""
                             correctionAmount = ""
+                            correctionMethod = "bank_transfer"
                             correctionReference = ""
                             correctionNotes = ""
-                        },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    val correctionOptions = when (correctionType) {
-                        "sales_payment" -> state.salesPayments.map { payment ->
-                            payment.id to "${payment.paymentNumber} - " +
-                                "${state.customers.firstOrNull { c -> c.id == payment.customerId }?.name ?: "Customer"} - " +
-                                money(payment.amount)
-                        }
-                        "supplier_payment" -> state.supplierPayments.map { payment ->
-                            payment.id to "${payment.paymentNumber} - " +
-                                "${state.suppliers.firstOrNull { s -> s.id == payment.supplierId }?.name ?: "Supplier"} - " +
-                                money(payment.amount)
-                        }
-                        "sales_order" -> state.salesOrders.map { order ->
-                            order.id to "${order.soNumber} - ${order.status} - ${order.orderDate}"
-                        }
-                        else -> state.purchaseOrders.map { order ->
-                            order.id to "${order.poNumber} - ${order.status} - ${order.orderDate}"
-                        }
-                    }
-                    PickerMenu(
-                        label = "Record",
-                        options = correctionOptions,
-                        selectedId = correctionId,
-                        onSelect = { id ->
-                            correctionId = id
-                            when (correctionType) {
-                                "sales_payment" -> state.salesPayments.firstOrNull { it.id == id }?.let {
-                                    correctionDate = it.paymentDate
-                                    correctionAmount = it.amount.toString()
-                                    correctionMethod = it.method
-                                    correctionReference = it.reference.orEmpty()
-                                    correctionNotes = it.notes.orEmpty()
-                                }
-                                "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == id }?.let {
-                                    correctionDate = it.paymentDate
-                                    correctionAmount = it.amount.toString()
-                                    correctionMethod = it.method
-                                    correctionReference = it.reference.orEmpty()
-                                    correctionNotes = it.notes.orEmpty()
-                                }
-                                "sales_order" -> state.salesOrders.firstOrNull { it.id == id }?.let {
-                                    correctionDate = it.orderDate
-                                    correctionNotes = it.notes.orEmpty()
-                                }
-                                else -> state.purchaseOrders.firstOrNull { it.id == id }?.let {
-                                    correctionDate = it.orderDate
-                                    correctionExpectedDate = it.expectedDate.orEmpty()
-                                    correctionNotes = it.notes.orEmpty()
-                                }
-                            }
+                            correctionSuccess = null
+                            correctionError = null
                         },
                     )
                     Spacer(Modifier.height(8.dp))
                     BakeryDatePickerField(
+                        value = correctionFilterDate,
+                        onValueChange = {
+                            correctionFilterDate = it
+                            correctionSuccess = null
+                            correctionError = null
+                        },
+                        label = "Filter records by record date",
+                        modifier = Modifier.fillMaxWidth(),
+                        allowClear = true,
+                    )
+                    val matchingCorrections = if (correctionFilterDate.isBlank()) {
+                        emptyList()
+                    } else {
+                        correctionRecords.filter { it.recordDate == correctionFilterDate }
+                    }
+                    if (correctionFilterDate.isBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Choose a record date above to list matching ${correctionTypeLabel(correctionType)} records, or pick any record from the dropdown below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (matchingCorrections.isEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "No ${correctionTypeLabel(correctionType)} records matched $correctionFilterDate.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "${matchingCorrections.size} matching ${correctionTypeLabel(correctionType)} record(s) on $correctionFilterDate",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        matchingCorrections.forEach { record ->
+                            CorrectionRecordCard(
+                                record = record,
+                                selected = record.id == correctionId,
+                                onSelect = { selectCorrection(record.id) },
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    PickerMenu(
+                        label = "Select record",
+                        options = correctionRecords.map { it.id to it.dropdownLabel },
+                        selectedId = correctionId,
+                        onSelect = { selectCorrection(it) },
+                    )
+                    val selectedCorrection = correctionRecords.firstOrNull { it.id == correctionId }
+                    if (selectedCorrection != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Selected record (current values)",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        CorrectionRecordCard(
+                            record = selectedCorrection,
+                            selected = true,
+                            onSelect = { selectCorrection(selectedCorrection.id) },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    BakeryDatePickerField(
                         value = correctionDate,
                         onValueChange = { correctionDate = it },
-                        label = "Record date",
+                        label = "New record date",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (correctionType == "purchase_order") {
@@ -509,7 +620,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                         BakeryDatePickerField(
                             value = correctionExpectedDate,
                             onValueChange = { correctionExpectedDate = it },
-                            label = "Expected date",
+                            label = "New expected date",
                             modifier = Modifier.fillMaxWidth(),
                             allowClear = true,
                         )
@@ -551,58 +662,100 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                         label = { Text("Notes (optional)") },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (correctionSuccess != null) {
+                        Spacer(Modifier.height(8.dp))
+                        SuccessBanner(correctionSuccess, onDismiss = { correctionSuccess = null })
+                    }
+                    if (correctionError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        ErrorBanner(correctionError, onDismiss = { correctionError = null })
+                    }
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = {
+                            correctionSuccess = null
+                            correctionError = null
                             val id = correctionId
                             if (id == null) {
                                 error = "Choose a record to correct."
-                            } else if (correctionType.endsWith("payment")) {
-                                val amount = correctionAmount.toDoubleOrNull()
-                                if (amount == null || amount <= 0) {
-                                    error = "Enter a payment amount greater than zero."
-                                } else {
-                                    runOwnerAction { done ->
-                                        if (correctionType == "sales_payment") {
-                                            state.ownerUpdateSalesPayment(
-                                                paymentId = id,
-                                                paymentDate = correctionDate,
-                                                amount = amount,
-                                                method = correctionMethod,
-                                                reference = correctionReference.takeIf { it.isNotBlank() },
-                                                notes = correctionNotes.takeIf { it.isNotBlank() },
-                                                onComplete = done,
-                                            )
-                                        } else {
-                                            state.ownerUpdateSupplierPayment(
-                                                paymentId = id,
-                                                paymentDate = correctionDate,
-                                                amount = amount,
-                                                method = correctionMethod,
-                                                reference = correctionReference.takeIf { it.isNotBlank() },
-                                                notes = correctionNotes.takeIf { it.isNotBlank() },
-                                                onComplete = done,
-                                            )
+                                correctionError = "Choose a record to correct."
+                            } else {
+                                val targetNumber = correctionRecords
+                                    .firstOrNull { it.id == id }?.number ?: "record"
+                                if (correctionType.endsWith("payment")) {
+                                    val amount = correctionAmount.toDoubleOrNull()
+                                    if (amount == null || amount <= 0) {
+                                        error = "Enter a payment amount greater than zero."
+                                        correctionError = "Enter a payment amount greater than zero."
+                                    } else {
+                                        runOwnerAction { done ->
+                                            val finish: (String?) -> Unit = { message ->
+                                                if (message == null) {
+                                                    correctionFilterDate = correctionDate
+                                                    correctionSuccess = "Owner correction saved for $targetNumber. The payment now shows $correctionDate and ${money(amount)}; records were refreshed."
+                                                } else {
+                                                    correctionError = message
+                                                }
+                                                done(message)
+                                            }
+                                            if (correctionType == "sales_payment") {
+                                                state.ownerUpdateSalesPayment(
+                                                    paymentId = id,
+                                                    paymentDate = correctionDate,
+                                                    amount = amount,
+                                                    method = correctionMethod,
+                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                    onComplete = finish,
+                                                )
+                                            } else {
+                                                state.ownerUpdateSupplierPayment(
+                                                    paymentId = id,
+                                                    paymentDate = correctionDate,
+                                                    amount = amount,
+                                                    method = correctionMethod,
+                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                    onComplete = finish,
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            } else {
-                                runOwnerAction { done ->
-                                    if (correctionType == "sales_order") {
-                                        state.ownerUpdateSalesOrder(
-                                            salesOrderId = id,
-                                            orderDate = correctionDate,
-                                            notes = correctionNotes.takeIf { it.isNotBlank() },
-                                            onComplete = done,
-                                        )
-                                    } else {
-                                        state.ownerUpdatePurchaseOrder(
-                                            purchaseOrderId = id,
-                                            orderDate = correctionDate,
-                                            expectedDate = correctionExpectedDate.takeIf { it.isNotBlank() },
-                                            notes = correctionNotes.takeIf { it.isNotBlank() },
-                                            onComplete = done,
-                                        )
+                                } else {
+                                    runOwnerAction { done ->
+                                        val finish: (String?) -> Unit = { message ->
+                                            if (message == null) {
+                                                correctionFilterDate = correctionDate
+                                                val updatedFields = if (
+                                                    correctionType == "purchase_order" &&
+                                                    correctionExpectedDate.isNotBlank()
+                                                ) {
+                                                    "order date $correctionDate and expected date $correctionExpectedDate"
+                                                } else {
+                                                    "date $correctionDate"
+                                                }
+                                                correctionSuccess = "Owner correction saved for $targetNumber. The ${correctionTypeLabel(correctionType).lowercase()} now shows $updatedFields; records were refreshed."
+                                            } else {
+                                                correctionError = message
+                                            }
+                                            done(message)
+                                        }
+                                        if (correctionType == "sales_order") {
+                                            state.ownerUpdateSalesOrder(
+                                                salesOrderId = id,
+                                                orderDate = correctionDate,
+                                                notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                onComplete = finish,
+                                            )
+                                        } else {
+                                            state.ownerUpdatePurchaseOrder(
+                                                purchaseOrderId = id,
+                                                orderDate = correctionDate,
+                                                expectedDate = correctionExpectedDate.takeIf { it.isNotBlank() },
+                                                notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                onComplete = finish,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -614,6 +767,46 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CorrectionRecordCard(
+    record: OwnerCorrectionRecord,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    SurfaceCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = record.headline,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (selected) "Selected" else "Select",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = record.detailsText,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

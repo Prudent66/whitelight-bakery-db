@@ -336,6 +336,13 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(supplierLabel(order.supplierId), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Order date: ${order.orderDate}" +
+                                    (order.expectedDate?.takeIf { it.isNotBlank() }
+                                        ?.let { "  |  Expected: $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
                                 val physicalUnitPrice = lineItem

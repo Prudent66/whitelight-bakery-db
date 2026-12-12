@@ -222,6 +222,13 @@ fun DesktopSalesOrdersScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${order.soNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                             Text("Customer ${customerLabel(order.customerId)}  |  ${order.orderDate}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            order.notes?.takeIf { it.isNotBlank() }?.let {
+                                Text(
+                                    "Notes: $it",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopMuted,
+                                )
+                            }
                             lines.forEach { line ->
                                 val lineItem = state.items.firstOrNull { it.id == line.itemId }
                                 val lineTotal = line.quantityOrdered * line.unitPrice
