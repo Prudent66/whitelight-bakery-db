@@ -49,7 +49,8 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
         state.purchaseOrders.any { order ->
             order.supplierId == supplier.id &&
                 order.status in setOf("approved", "partially_received", "received")
-        }
+        } &&
+        state.supplierBalances.any { it.supplierId == supplier.id && it.outstanding > 0.0 }
     }
     val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
     val supplierBalanceById = state.supplierBalances.associateBy { it.supplierId }
@@ -73,7 +74,7 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
         Spacer(Modifier.height(8.dp))
         if (eligibleSuppliers.isEmpty()) {
             Text(
-                "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
+                "No suppliers with outstanding balances awaiting payment.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = DesktopMuted,
             )

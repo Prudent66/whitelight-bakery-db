@@ -52,6 +52,13 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
         state.purchaseOrders.any { order ->
             order.supplierId == supplier.id &&
                 order.status in setOf("approved", "partially_received", "received")
+        } &&
+        state.supplierBalances.any { it.supplierId == supplier.id && it.outstanding > 0.0 }
+    }
+    // Clear selection if the current supplier no longer has an outstanding balance
+    LaunchedEffect(eligibleSuppliers) {
+        if (supplierId != null && eligibleSuppliers.none { it.id == supplierId }) {
+            supplierId = null
         }
     }
     val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
@@ -81,7 +88,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     if (eligibleSuppliers.isEmpty()) {
                         Text(
-                            text = "No supplier has an active purchase order yet. Create a purchase order before recording a payment.",
+                            text = "No suppliers with outstanding balances awaiting payment.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

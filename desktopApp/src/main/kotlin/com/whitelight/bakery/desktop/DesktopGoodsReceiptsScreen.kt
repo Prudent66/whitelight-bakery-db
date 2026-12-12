@@ -58,7 +58,7 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
         }
     }
     val receiptEmptyMessage = if (approvedReceivableOrders.isEmpty()) {
-        "No approved purchase orders are awaiting receipt. Approve a purchase order first."
+        "No approved purchase orders awaiting receipt."
     } else {
         "All approved purchase orders have already been fully received."
     }
