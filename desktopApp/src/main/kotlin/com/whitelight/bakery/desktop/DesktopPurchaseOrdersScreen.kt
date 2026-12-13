@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.PackagingSpec
@@ -66,6 +67,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     var formSuccess by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var actionSuccess by remember { mutableStateOf<String?>(null) }
+    var editingOrderId by remember { mutableStateOf<String?>(null) }
     var orderDateFilter by remember { mutableStateOf("") }
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
@@ -309,7 +311,8 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${order.poNumber}  |  ${order.status}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                             Text("Supplier ${supplierLabel(order.supplierId)}  |  Order date: ${order.orderDate}" +
@@ -422,8 +425,100 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 enabled = !state.isSaving,
                             ) { Text("Cancel") }
                         }
+                        if (state.canEditRecord("purchasing")) {
+                            TextButton(
+                                onClick = {
+                                    editingOrderId =
+                                        if (editingOrderId == order.id) null else order.id
+                                },
+                            ) {
+                                Text(
+                                    if (editingOrderId == order.id) "Close edit"
+                                    else "Edit dates & notes",
+                                )
+                            }
+                        }
                     }
+                    if (editingOrderId == order.id) {
+                        Spacer(Modifier.height(12.dp))
+                        DesktopPurchaseOrderEditForm(
+                            state = state,
+                            order = order,
+                            onSaved = {
+                                editingOrderId = null
+                                actionSuccess = "Order ${order.poNumber} updated; " +
+                                    "dates and notes refreshed."
+                            },
+                            onCancel = { editingOrderId = null },
+                        )
+                    }
+                }
                 }
             }
         }
+}
+
+/**
+ * Inline correction form for a purchase order's dates and notes. Final orders
+ * are editable only for the owner or an active purchasing edit grant.
+ */
+@Composable
+private fun DesktopPurchaseOrderEditForm(
+    state: DesktopAppState,
+    order: com.whitelight.bakery.shared.PurchaseOrder,
+    onSaved: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var editOrderDate by remember(order.id) { mutableStateOf(order.orderDate) }
+    var editExpectedDate by remember(order.id) { mutableStateOf(order.expectedDate ?: "") }
+    var editNotes by remember(order.id) { mutableStateOf(order.notes ?: "") }
+    var editError by remember(order.id) { mutableStateOf<String?>(null) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("Edit ${order.poNumber}", style = MaterialTheme.typography.titleSmall, color = DesktopPrimary)
+        Spacer(Modifier.height(8.dp))
+        DesktopDatePickerField(
+            value = editOrderDate,
+            onValueChange = { editOrderDate = it },
+            label = "Order date",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        DesktopDatePickerField(
+            value = editExpectedDate,
+            onValueChange = { editExpectedDate = it },
+            label = "Expected date (optional)",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = editNotes,
+            onValueChange = { editNotes = it },
+            label = { Text("Notes (optional)") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        DesktopErrorCard(editError, onDismiss = { editError = null })
+        Button(
+            onClick = {
+                if (editOrderDate.length != 10) {
+                    editError = "Choose a valid order date."
+                } else {
+                    state.updatePurchaseOrderDetails(
+                        purchaseOrderId = order.id,
+                        orderDate = editOrderDate,
+                        expectedDate = editExpectedDate.takeIf { it.length == 10 },
+                        notes = editNotes.takeIf { it.isNotBlank() },
+                    ) { error ->
+                        editError = error
+                        if (error == null) onSaved()
+                    }
+                }
+            },
+            enabled = !state.isSaving,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (state.isSaving) "Saving..." else "Update order") }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+    }
 }

@@ -22,8 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.Customer
 import com.whitelight.bakery.state.BakeryAppState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,6 +37,9 @@ private val CUSTOMER_TYPES = listOf("retailer", "distributor", "wholesaler", "ot
 @Composable
 fun CustomersScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(false) }
+    var editingCustomerId by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -55,6 +60,8 @@ fun CustomersScreen(state: BakeryAppState) {
                         )
                     }
                 }
+                SuccessBanner(actionSuccess, onDismiss = { actionSuccess = null })
+                ErrorBanner(actionError, onDismiss = { actionError = null })
                 Text(
                     text = "${state.customers.size} customer(s) in view",
                     style = MaterialTheme.typography.bodySmall,
@@ -73,38 +80,63 @@ fun CustomersScreen(state: BakeryAppState) {
         } else {
             items(state.customers, key = { it.id }) { customer ->
                 val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
+                val editing = editingCustomerId == customer.id
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    Row(modifier = Modifier.padding(16.dp)) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${customer.code}  -  ${customer.name}" +
-                                    if (customer.isDistributor) "  [Distributor]" else "",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = customer.customerType +
-                                    (customer.phone?.let { "  |  $it" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                text = "Credit limit ${money(customer.creditLimit)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${customer.code}  -  ${customer.name}" +
+                                        if (customer.isDistributor) "  [Distributor]" else "",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = customer.customerType +
+                                        (customer.phone?.let { "  |  $it" } ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = "Credit limit ${money(customer.creditLimit)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Column {
+                                Text("Outstanding", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    text = money(balance?.outstanding ?: 0.0),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = "Delivered ${money(balance?.deliveredTotal ?: 0.0)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
-                        Column {
-                            Text("Outstanding", style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                text = money(balance?.outstanding ?: 0.0),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "Delivered ${money(balance?.deliveredTotal ?: 0.0)}",
-                                style = MaterialTheme.typography.bodySmall,
+                        if (state.canEditRecord("customer")) {
+                            TextButton(
+                                onClick = { editingCustomerId = if (editing) null else customer.id },
+                            ) {
+                                Text(if (editing) "Close edit" else "Edit customer")
+                            }
+                        }
+                        if (editing) {
+                            Spacer(Modifier.height(8.dp))
+                            CustomerEntryForm(
+                                state = state,
+                                customer = customer,
+                                onCreated = { code ->
+                                    if (code != null) {
+                                        actionSuccess = "Customer ${customer.code} updated; records were refreshed."
+                                    }
+                                    editingCustomerId = null
+                                },
+                                onCancel = { editingCustomerId = null },
+                                embedded = true,
                             )
                         }
                     }
@@ -116,7 +148,8 @@ fun CustomersScreen(state: BakeryAppState) {
 
 /**
  * Shared customer form used by the Customers tab and by the order/payment
- * screens, so "Select Customer" always has a direct way out.
+ * screens, so "Select Customer" always has a direct way out. Pass [customer]
+ * to edit an existing record.
  */
 @Composable
 fun CustomerEntryForm(
@@ -124,25 +157,35 @@ fun CustomerEntryForm(
     onCreated: (String?) -> Unit,
     onCancel: (() -> Unit)? = null,
     embedded: Boolean = false,
+    customer: Customer? = null,
 ) {
+    val editing = customer != null
     val visibleFactories = state.factories.filter { it.isActive }
-    var factoryId by remember {
+    var factoryId by remember(customer?.id) {
         mutableStateOf(
-            state.selectedFactoryId
+            customer?.factoryId
+                ?: state.selectedFactoryId
                 ?: visibleFactories.singleOrNull()?.id,
         )
     }
-    var name by remember { mutableStateOf("") }
-    var customerType by remember { mutableStateOf(CUSTOMER_TYPES.first()) }
-    var isDistributor by remember { mutableStateOf(false) }
-    var creditLimit by remember { mutableStateOf("0") }
-    var phone by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var formError by remember { mutableStateOf<String?>(null) }
+    var name by remember(customer?.id) { mutableStateOf(customer?.name ?: "") }
+    var customerType by remember(customer?.id) {
+        mutableStateOf(customer?.customerType ?: CUSTOMER_TYPES.first())
+    }
+    var isDistributor by remember(customer?.id) { mutableStateOf(customer?.isDistributor ?: false) }
+    var creditLimit by remember(customer?.id) {
+        mutableStateOf((customer?.creditLimit ?: 0.0).toString())
+    }
+    var phone by remember(customer?.id) { mutableStateOf(customer?.phone ?: "") }
+    var address by remember(customer?.id) { mutableStateOf(customer?.address ?: "") }
+    var formError by remember(customer?.id) { mutableStateOf<String?>(null) }
 
     val formContent: @Composable ColumnScope.() -> Unit = {
-            Text("New customer", style = MaterialTheme.typography.titleMedium)
-            if (state.isOwner) {
+            Text(
+                if (editing) "Edit customer ${customer!!.code}" else "New customer",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (state.isOwner && !editing) {
                 Spacer(Modifier.height(8.dp))
                 PickerMenu(
                     label = "Factory",
@@ -209,6 +252,26 @@ fun CustomerEntryForm(
                     val limit = creditLimit.toDoubleOrNull()
                     if (factoryId == null || name.isBlank() || limit == null || limit < 0) {
                         formError = "Choose a factory and enter a customer name plus a non-negative credit limit."
+                    } else if (customer != null) {
+                        val current = customer
+                        state.updateCustomer(
+                            customerId = current.id,
+                            factoryId = current.factoryId,
+                            code = current.code,
+                            name = name.trim(),
+                            customerType = customerType,
+                            isDistributor = isDistributor,
+                            creditLimit = limit,
+                            contactPerson = current.contactPerson,
+                            phone = phone.takeIf { it.isNotBlank() },
+                            email = current.email,
+                            address = address.takeIf { it.isNotBlank() },
+                        ) { error ->
+                            formError = error
+                            if (error == null) {
+                                onCreated(current.code)
+                            }
+                        }
                     } else {
                         val resolvedCode = generatedCustomerCode()
                         state.createCustomer(
@@ -230,8 +293,9 @@ fun CustomerEntryForm(
                         }
                     }
                 },
+                enabled = !state.isSaving,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save customer") }
+            ) { Text(if (editing) "Update customer" else "Save customer") }
             if (onCancel != null) {
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
                     Text("Cancel")

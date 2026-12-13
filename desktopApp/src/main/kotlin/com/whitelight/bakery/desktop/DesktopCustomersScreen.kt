@@ -22,8 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.Customer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,6 +36,9 @@ private val DESKTOP_CUSTOMER_TYPES = listOf("retailer", "distributor", "wholesal
 @Composable
 fun DesktopCustomersScreen(state: DesktopAppState) {
     var showForm by remember { mutableStateOf(false) }
+    var editingCustomerId by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -62,16 +67,21 @@ fun DesktopCustomersScreen(state: DesktopAppState) {
                         )
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
+                DesktopErrorCard(actionError, onDismiss = { actionError = null })
             }
         }
         items(state.customers, key = { it.id }) { customer ->
-                val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
-                DesktopSurfaceCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = DesktopWhite),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Row(modifier = Modifier.padding(16.dp)) {
+            val balance = state.customerBalances.firstOrNull { it.customerId == customer.id }
+            val editing = editingCustomerId == customer.id
+            DesktopSurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "${customer.code} - ${customer.name}" + if (customer.isDistributor) " [Distributor]" else "",
@@ -89,10 +99,34 @@ fun DesktopCustomersScreen(state: DesktopAppState) {
                             Text("Delivered ${money(balance?.deliveredTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                         }
                     }
+                    if (state.canEditRecord("customer")) {
+                        TextButton(
+                            onClick = { editingCustomerId = if (editing) null else customer.id },
+                        ) {
+                            Text(if (editing) "Close edit" else "Edit customer")
+                        }
+                    }
+                    if (editing) {
+                        Spacer(Modifier.height(8.dp))
+                        DesktopCustomerEntryForm(
+                            state = state,
+                            onCreated = { code ->
+                                if (code != null) {
+                                    actionSuccess = "Customer ${customer.code} updated; records were refreshed."
+                                }
+                                editingCustomerId = null
+                            },
+                            onCancel = { editingCustomerId = null },
+                            embedded = true,
+                            customer = customer,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
 /** Shared customer form used by Customers, Sales Orders and Sales Payments. */
 @Composable
 fun DesktopCustomerEntryForm(
@@ -100,25 +134,35 @@ fun DesktopCustomerEntryForm(
     onCreated: (String?) -> Unit,
     onCancel: (() -> Unit)? = null,
     embedded: Boolean = false,
+    customer: Customer? = null,
 ) {
+    val editing = customer != null
     val factories = state.factories.filter { it.isActive }
-    var factoryId by remember {
-        mutableStateOf(state.selectedFactoryId ?: factories.singleOrNull()?.id)
+    var factoryId by remember(customer?.id) {
+        mutableStateOf(customer?.factoryId ?: state.selectedFactoryId ?: factories.singleOrNull()?.id)
     }
-    var name by remember { mutableStateOf("") }
-    var customerType by remember { mutableStateOf(DESKTOP_CUSTOMER_TYPES.first()) }
-    var isDistributor by remember { mutableStateOf(false) }
-    var creditLimit by remember { mutableStateOf("0") }
-    var phone by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var formError by remember { mutableStateOf<String?>(null) }
+    var name by remember(customer?.id) { mutableStateOf(customer?.name ?: "") }
+    var customerType by remember(customer?.id) {
+        mutableStateOf(customer?.customerType ?: DESKTOP_CUSTOMER_TYPES.first())
+    }
+    var isDistributor by remember(customer?.id) { mutableStateOf(customer?.isDistributor ?: false) }
+    var creditLimit by remember(customer?.id) {
+        mutableStateOf((customer?.creditLimit ?: 0.0).toString())
+    }
+    var phone by remember(customer?.id) { mutableStateOf(customer?.phone ?: "") }
+    var address by remember(customer?.id) { mutableStateOf(customer?.address ?: "") }
+    var formError by remember(customer?.id) { mutableStateOf<String?>(null) }
 
     val formContent: @Composable ColumnScope.() -> Unit = {
-        Text("New customer", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+        Text(
+            if (editing) "Edit customer ${customer!!.code}" else "New customer",
+            style = MaterialTheme.typography.titleMedium,
+            color = DesktopPrimary,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                if (state.isOwner) {
+                if (state.isOwner && !editing) {
                     DesktopPickerMenu(
                         "Factory",
                         factories.map { it.id to "${it.code} - ${it.name}" },
@@ -139,9 +183,9 @@ fun DesktopCustomerEntryForm(
                     DESKTOP_CUSTOMER_TYPES.map { it to it.replaceFirstChar { c -> c.uppercase() } },
                     customerType,
                 ) { customerType = it }
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = isDistributor, onCheckedChange = { isDistributor = it })
-                    Text("Distributor", modifier = Modifier.padding(top = 12.dp), color = DesktopPrimary)
+                    Text("Distributor", color = DesktopPrimary)
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -182,6 +226,24 @@ fun DesktopCustomerEntryForm(
                         val limit = creditLimit.toDoubleOrNull()
                         if (factoryId == null || name.isBlank() || limit == null || limit < 0) {
                             formError = "Choose a factory and enter a customer name plus a non-negative credit limit."
+                        } else if (customer != null) {
+                            val current = customer
+                            state.updateCustomer(
+                                customerId = current.id,
+                                factoryId = current.factoryId,
+                                code = current.code,
+                                name = name.trim(),
+                                customerType = customerType,
+                                isDistributor = isDistributor,
+                                creditLimit = limit,
+                                contactPerson = current.contactPerson,
+                                phone = phone.takeIf { it.isNotBlank() },
+                                email = current.email,
+                                address = address.takeIf { it.isNotBlank() },
+                            ) { error ->
+                                formError = error
+                                if (error == null) onCreated(current.code)
+                            }
                         } else {
                             val resolvedCode = desktopCustomerCode()
                             state.createCustomer(
@@ -202,7 +264,7 @@ fun DesktopCustomerEntryForm(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Save customer") }
+                ) { Text(if (editing) "Update customer" else "Save customer") }
                 if (onCancel != null) {
                     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
                 }

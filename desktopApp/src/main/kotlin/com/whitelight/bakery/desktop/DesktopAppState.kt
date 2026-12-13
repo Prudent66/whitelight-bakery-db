@@ -191,6 +191,14 @@ class DesktopAppState(private val scope: CoroutineScope) {
     var recordEditGrants by mutableStateOf<List<RecordEditGrant>>(emptyList())
         private set
 
+    /** Active temporary edit permissions for the signed-in user, keyed by record type. */
+    var myRecordEditPermissions by mutableStateOf<Map<String, Boolean>>(emptyMap())
+        private set
+
+    /** Owner or an active temporary grant for this record type. */
+    fun canEditRecord(recordType: String): Boolean =
+        isOwner || myRecordEditPermissions[recordType] == true
+
     fun isModuleAllowed(module: String): Boolean =
         isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
 
@@ -339,6 +347,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 moduleRestrictions = repository.listModuleRestrictions()
                 recordEditGrants = repository.listRecordEditGrants(null)
             }
+            myRecordEditPermissions = repository.myRecordEditPermissions(selectedFactoryId)
             message = null
         } catch (e: BakeryException) {
             message = e.message
@@ -629,6 +638,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
             penalties = emptyList()
             moduleRestrictions = emptyList()
             recordEditGrants = emptyList()
+            myRecordEditPermissions = emptyMap()
             selectedFactoryId = null
             message = null
             isLoading = false
@@ -1069,6 +1079,99 @@ class DesktopAppState(private val scope: CoroutineScope) {
         onComplete: (String?) -> Unit,
     ) = ownerAction(onComplete) {
         repository.ownerUpdatePurchaseOrder(purchaseOrderId, orderDate, expectedDate, notes)
+    }
+
+    fun updateSupplier(
+        supplierId: String,
+        factoryId: String,
+        code: String,
+        name: String?,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+        paymentTermsDays: Int,
+        isActive: Boolean,
+        onComplete: (String?) -> Unit,
+    ) = editAction(onComplete) {
+        repository.updateSupplier(
+            supplierId, factoryId, code, name, contactPerson, phone, email, address,
+            paymentTermsDays, isActive,
+        )
+    }
+
+    fun updateCustomer(
+        customerId: String,
+        factoryId: String,
+        code: String,
+        name: String,
+        customerType: String,
+        isDistributor: Boolean,
+        creditLimit: Double,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+        onComplete: (String?) -> Unit,
+    ) = editAction(onComplete) {
+        repository.updateCustomer(
+            customerId, factoryId, code, name, customerType, isDistributor, creditLimit,
+            contactPerson, phone, email, address,
+        )
+    }
+
+    fun updateRecipe(
+        recipeId: String,
+        description: String?,
+        outputItemId: String,
+        outputQuantity: Double,
+        ingredients: List<com.whitelight.bakery.shared.RecipeIngredientInput>,
+        onComplete: (String?) -> Unit,
+    ) = editAction(onComplete) {
+        repository.updateRecipe(recipeId, description, outputItemId, outputQuantity, ingredients)
+    }
+
+    fun updatePurchaseOrderDetails(
+        purchaseOrderId: String,
+        orderDate: String,
+        expectedDate: String?,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = editAction(onComplete) {
+        repository.updatePurchaseOrderDetails(purchaseOrderId, orderDate, expectedDate, notes)
+    }
+
+    fun updateGoodsReceiptDetails(
+        goodsReceiptId: String,
+        receiptDate: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = editAction(onComplete) {
+        repository.updateGoodsReceiptDetails(goodsReceiptId, receiptDate, notes)
+    }
+
+    private fun editAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
+        if (isSaving) {
+            onComplete("Please wait for the current save to finish.")
+            return
+        }
+        isSaving = true
+        scope.launch {
+            try {
+                action()
+                load()
+                onComplete(null)
+            } catch (e: BakeryException) {
+                onComplete(e.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onComplete(e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unable to save this edit. Please try again.")
+            } finally {
+                isSaving = false
+            }
+        }
     }
 
     private fun ownerAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {

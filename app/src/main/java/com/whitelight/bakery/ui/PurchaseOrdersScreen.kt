@@ -70,6 +70,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
     var formSuccess by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var actionSuccess by remember { mutableStateOf<String?>(null) }
+    var editingOrderId by remember { mutableStateOf<String?>(null) }
     var orderDateFilter by remember { mutableStateOf("") }
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
@@ -450,10 +451,109 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                         enabled = !state.isSaving,
                                     ) { Text("Cancel") }
                                 }
+                                if (state.canEditRecord("purchasing")) {
+                                    TextButton(
+                                        onClick = {
+                                            editingOrderId =
+                                                if (editingOrderId == order.id) null else order.id
+                                        },
+                                    ) {
+                                        Text(
+                                            if (editingOrderId == order.id) "Close edit"
+                                            else "Edit dates & notes",
+                                        )
+                                    }
+                                }
+                            }
+                            if (editingOrderId == order.id) {
+                                Spacer(Modifier.height(8.dp))
+                                PurchaseOrderEditForm(
+                                    state = state,
+                                    order = order,
+                                    onSaved = {
+                                        editingOrderId = null
+                                        actionSuccess = "Order ${order.poNumber} updated; " +
+                                            "dates and notes refreshed."
+                                    },
+                                    onCancel = { editingOrderId = null },
+                                )
                             }
                         }
                     }
                 }
+        }
+    }
+}
+
+/**
+ * Inline correction form for a purchase order's order date, expected date and
+ * notes. Works for final (received/cancelled) orders when the signed-in user is
+ * the owner or holds an active purchasing edit grant.
+ */
+@Composable
+private fun PurchaseOrderEditForm(
+    state: BakeryAppState,
+    order: com.whitelight.bakery.shared.PurchaseOrder,
+    onSaved: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var editOrderDate by remember(order.id) { mutableStateOf(order.orderDate) }
+    var editExpectedDate by remember(order.id) { mutableStateOf(order.expectedDate ?: "") }
+    var editNotes by remember(order.id) { mutableStateOf(order.notes ?: "") }
+    var editError by remember(order.id) { mutableStateOf<String?>(null) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Edit ${order.poNumber}",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Spacer(Modifier.height(8.dp))
+        BakeryDatePickerField(
+            value = editOrderDate,
+            onValueChange = { editOrderDate = it },
+            label = "Order date",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        BakeryDatePickerField(
+            value = editExpectedDate,
+            onValueChange = { editExpectedDate = it },
+            label = "Expected date (optional)",
+            modifier = Modifier.fillMaxWidth(),
+            allowClear = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = editNotes,
+            onValueChange = { editNotes = it },
+            label = { Text("Notes (optional)") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        ErrorBanner(editError, onDismiss = { editError = null })
+        Button(
+            onClick = {
+                if (editOrderDate.length != 10) {
+                    editError = "Choose a valid order date."
+                } else {
+                    state.updatePurchaseOrderDetails(
+                        purchaseOrderId = order.id,
+                        orderDate = editOrderDate,
+                        expectedDate = editExpectedDate.takeIf { it.length == 10 },
+                        notes = editNotes.takeIf { it.isNotBlank() },
+                    ) { error ->
+                        editError = error
+                        if (error == null) {
+                            onSaved()
+                        }
+                    }
+                }
+            },
+            enabled = !state.isSaving,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (state.isSaving) "Saving..." else "Update order") }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+            Text("Cancel")
         }
     }
 }

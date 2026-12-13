@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,14 +22,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.Supplier
 import com.whitelight.bakery.state.BakeryAppState
 
 /** Supplier directory with derived outstanding balances (no stored paid flag). */
 @Composable
 fun SuppliersScreen(state: BakeryAppState) {
     var showForm by remember { mutableStateOf(state.suppliers.isEmpty()) }
+    var editingSupplierId by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -50,6 +56,8 @@ fun SuppliersScreen(state: BakeryAppState) {
                     )
                 }
                 Spacer(Modifier.height(8.dp))
+                SuccessBanner(actionSuccess, onDismiss = { actionSuccess = null })
+                ErrorBanner(actionError, onDismiss = { actionError = null })
                 Text(
                     text = "${state.suppliers.size} supplier(s) in view",
                     style = MaterialTheme.typography.bodySmall,
@@ -65,44 +73,71 @@ fun SuppliersScreen(state: BakeryAppState) {
         } else {
             items(state.suppliers, key = { it.id }) { supplier ->
                 val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
+                val editing = editingSupplierId == supplier.id
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    Row(modifier = Modifier.padding(16.dp)) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${supplier.code}  -  ${supplier.name}",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = listOfNotNull(
-                                    supplier.contactPerson,
-                                    supplier.phone,
-                                    supplier.email,
-                                ).joinToString("  |  "),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                text = "Terms: ${supplier.paymentTermsDays} days" +
-                                    if (supplier.isActive) "" else "  |  Inactive",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${supplier.code}  -  ${supplier.name}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = listOfNotNull(
+                                        supplier.contactPerson,
+                                        supplier.phone,
+                                        supplier.email,
+                                    ).joinToString("  |  "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = "Terms: ${supplier.paymentTermsDays} days" +
+                                        if (supplier.isActive) "" else "  |  Inactive",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Outstanding",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                                Text(
+                                    text = money(balance?.outstanding ?: 0.0),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = "Received ${money(balance?.receivedTotal ?: 0.0)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
-                        Column {
-                            Text(
-                                text = "Outstanding",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                            Text(
-                                text = money(balance?.outstanding ?: 0.0),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "Received ${money(balance?.receivedTotal ?: 0.0)}",
-                                style = MaterialTheme.typography.bodySmall,
+                        if (state.canEditRecord("supplier")) {
+                            TextButton(
+                                onClick = {
+                                    editingSupplierId = if (editing) null else supplier.id
+                                },
+                            ) {
+                                Text(if (editing) "Close edit" else "Edit supplier")
+                            }
+                        }
+                        if (editing) {
+                            Spacer(Modifier.height(8.dp))
+                            SupplierEntryForm(
+                                state = state,
+                                supplier = supplier,
+                                onCreated = { errorId ->
+                                    if (errorId != null) {
+                                        actionSuccess = "Supplier ${supplier.code} updated; records were refreshed."
+                                    }
+                                    editingSupplierId = null
+                                },
+                                onCancel = { editingSupplierId = null },
+                                embedded = true,
                             )
                         }
                     }
@@ -115,6 +150,7 @@ fun SuppliersScreen(state: BakeryAppState) {
 /**
  * Shared supplier form used by the Suppliers tab and the Purchase Orders screen,
  * so "Select supplier" always has a direct way out when no suppliers exist yet.
+ * Pass [supplier] to edit an existing record instead of creating a new one.
  */
 @Composable
 fun SupplierEntryForm(
@@ -122,22 +158,28 @@ fun SupplierEntryForm(
     onCreated: (String?) -> Unit,
     onCancel: (() -> Unit)? = null,
     embedded: Boolean = false,
+    supplier: Supplier? = null,
 ) {
+    val editing = supplier != null
     val visibleFactories = state.factories.filter { it.isActive }
-    var factoryId by remember {
-        mutableStateOf(state.selectedFactoryId ?: visibleFactories.singleOrNull()?.id)
+    var factoryId by remember(supplier?.id) {
+        mutableStateOf(supplier?.factoryId ?: state.selectedFactoryId ?: visibleFactories.singleOrNull()?.id)
     }
-    var name by remember { mutableStateOf("") }
-    var contactPerson by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var termsText by remember { mutableStateOf("0") }
-    var formError by remember { mutableStateOf<String?>(null) }
+    var name by remember(supplier?.id) { mutableStateOf(supplier?.name ?: "") }
+    var contactPerson by remember(supplier?.id) { mutableStateOf(supplier?.contactPerson ?: "") }
+    var phone by remember(supplier?.id) { mutableStateOf(supplier?.phone ?: "") }
+    var email by remember(supplier?.id) { mutableStateOf(supplier?.email ?: "") }
+    var address by remember(supplier?.id) { mutableStateOf(supplier?.address ?: "") }
+    var termsText by remember(supplier?.id) { mutableStateOf((supplier?.paymentTermsDays ?: 0).toString()) }
+    var active by remember(supplier?.id) { mutableStateOf(supplier?.isActive ?: true) }
+    var formError by remember(supplier?.id) { mutableStateOf<String?>(null) }
 
     val formContent: @Composable ColumnScope.() -> Unit = {
-        Text("New supplier", style = MaterialTheme.typography.titleMedium)
-        if (state.isOwner) {
+        Text(
+            if (editing) "Edit supplier ${supplier!!.code}" else "New supplier",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (state.isOwner && !editing) {
             Spacer(Modifier.height(8.dp))
             PickerMenu(
                 label = "Factory",
@@ -193,6 +235,12 @@ fun SupplierEntryForm(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (editing) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = active, onCheckedChange = { active = it })
+                Text("Supplier is active")
+            }
+        }
         Spacer(Modifier.height(8.dp))
         ErrorBanner(formError, onDismiss = { formError = null })
         Button(
@@ -200,6 +248,25 @@ fun SupplierEntryForm(
                 val terms = termsText.trim().toIntOrNull()
                 if (factoryId == null || name.isBlank() || terms == null || terms < 0) {
                     formError = "Choose a factory, enter a supplier name, and a non-negative payment term."
+                } else if (supplier != null) {
+                    val current = supplier
+                    state.updateSupplier(
+                        supplierId = current.id,
+                        factoryId = current.factoryId,
+                        code = current.code,
+                        name = name.trim(),
+                        contactPerson = contactPerson.takeIf { it.isNotBlank() },
+                        phone = phone.takeIf { it.isNotBlank() },
+                        email = email.takeIf { it.isNotBlank() },
+                        address = address.takeIf { it.isNotBlank() },
+                        paymentTermsDays = terms,
+                        isActive = active,
+                    ) { error ->
+                        formError = error
+                        if (error == null) {
+                            onCreated(current.code)
+                        }
+                    }
                 } else {
                     val resolvedCode = generatedSupplierCode()
                     state.createSupplier(
@@ -219,8 +286,9 @@ fun SupplierEntryForm(
                     }
                 }
             },
+            enabled = !state.isSaving,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Save supplier") }
+        ) { Text(if (editing) "Update supplier" else "Save supplier") }
         if (onCancel != null) {
             TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
                 Text("Cancel")

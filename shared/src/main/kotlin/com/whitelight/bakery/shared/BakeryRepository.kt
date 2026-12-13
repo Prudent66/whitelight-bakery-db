@@ -1643,4 +1643,184 @@ class BakeryRepository(
         @SerialName("p_expected_date") val expectedDate: String? = null,
         @SerialName("p_notes") val notes: String? = null,
     )
+
+    @Serializable
+    private data class MyRecordEditPermissionsRequest(
+        @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class UpdatePurchaseOrderDetailsRequest(
+        @SerialName("p_purchase_order_id") val purchaseOrderId: String,
+        @SerialName("p_order_date") val orderDate: String,
+        @SerialName("p_expected_date") val expectedDate: String? = null,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class UpdateGoodsReceiptDetailsRequest(
+        @SerialName("p_goods_receipt_id") val goodsReceiptId: String,
+        @SerialName("p_receipt_date") val receiptDate: String,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class UpdateRecipeDetailsRequest(
+        @SerialName("p_recipe_id") val recipeId: String,
+        @SerialName("p_description") val description: String? = null,
+        @SerialName("p_output_item_id") val outputItemId: String,
+        @SerialName("p_output_quantity") val outputQuantity: Double,
+        @SerialName("p_ingredients") val ingredients: List<RecipeIngredientInput>,
+    )
+
+    /** Patch data class for supplier updates. All fields optional so only provided fields are updated. */
+    @Serializable
+    private data class SupplierPatch(
+        @SerialName("factory_id") val factoryId: String?,
+        @SerialName("code") val code: String?,
+        @SerialName("name") val name: String?,
+        @SerialName("contact_person") val contactPerson: String?,
+        @SerialName("phone") val phone: String?,
+        @SerialName("email") val email: String?,
+        @SerialName("address") val address: String?,
+        @SerialName("payment_terms_days") val paymentTermsDays: Int?,
+        @SerialName("is_active") val isActive: Boolean?,
+    )
+
+    /** Patch data class for customer updates. All fields optional so only provided fields are updated. */
+    @Serializable
+    private data class CustomerPatch(
+        @SerialName("factory_id") val factoryId: String?,
+        @SerialName("code") val code: String?,
+        @SerialName("name") val name: String?,
+        @SerialName("customer_type") val customerType: String?,
+        @SerialName("is_distributor") val isDistributor: Boolean?,
+        @SerialName("credit_limit") val creditLimit: Double?,
+        @SerialName("contact_person") val contactPerson: String?,
+        @SerialName("phone") val phone: String?,
+        @SerialName("email") val email: String?,
+        @SerialName("address") val address: String?,
+    )
+
+    /** Update an existing supplier. RLS policy suppliers_edit_scoped handles permission checks
+     *  (owner or grant-based). The consume_record_edit_grant trigger fires after UPDATE. */
+    suspend fun updateSupplier(
+        supplierId: String,
+        factoryId: String,
+        code: String,
+        name: String?,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+        paymentTermsDays: Int,
+        isActive: Boolean,
+    ): Supplier = try {
+        client.patch("$baseUrl/rest/v1/suppliers?id=eq.${supplierId}") {
+            supabaseHeaders()
+            header("Prefer", "return=representation")
+            contentType(ContentType.Application.Json)
+            setBody(
+                SupplierPatch(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                    paymentTermsDays = paymentTermsDays,
+                    isActive = isActive,
+                ),
+            )
+        }.decodeSuccess<List<Supplier>>().first()
+    } catch (e: Exception) {
+        throw mapFailure(e)
+    }
+
+    /** Update an existing customer. RLS policy customers_edit_scoped handles permission checks. */
+    suspend fun updateCustomer(
+        customerId: String,
+        factoryId: String,
+        code: String,
+        name: String,
+        customerType: String,
+        isDistributor: Boolean,
+        creditLimit: Double,
+        contactPerson: String?,
+        phone: String?,
+        email: String?,
+        address: String?,
+    ): Customer = try {
+        client.patch("$baseUrl/rest/v1/customers?id=eq.${customerId}") {
+            supabaseHeaders()
+            header("Prefer", "return=representation")
+            contentType(ContentType.Application.Json)
+            setBody(
+                CustomerPatch(
+                    factoryId = factoryId,
+                    code = code,
+                    name = name,
+                    customerType = customerType,
+                    isDistributor = isDistributor,
+                    creditLimit = creditLimit,
+                    contactPerson = contactPerson,
+                    phone = phone,
+                    email = email,
+                    address = address,
+                ),
+            )
+        }.decodeSuccess<List<Customer>>().first()
+    } catch (e: Exception) {
+        throw mapFailure(e)
+    }
+
+    /**
+     * Update an existing recipe through the security-definer RPC because
+     * recipe_ingredients is read-only through PostgREST RLS. Permission is
+     * enforced in SQL (owner or active recipe grant).
+     */
+    suspend fun updateRecipe(
+        recipeId: String,
+        description: String?,
+        outputItemId: String,
+        outputQuantity: Double,
+        ingredients: List<RecipeIngredientInput>,
+    ) = rpc(
+        "update_recipe_details",
+        UpdateRecipeDetailsRequest(
+            recipeId = recipeId,
+            description = description,
+            outputItemId = outputItemId,
+            outputQuantity = outputQuantity,
+            ingredients = ingredients,
+        ),
+    )
+
+    /** Read the signed-in user's active edit permissions for the selected factory. */
+    suspend fun myRecordEditPermissions(factoryId: String?): Map<String, Boolean> = rpcReturning(
+        "my_record_edit_permissions",
+        MyRecordEditPermissionsRequest(factoryId),
+    )
+
+    /** Owner or purchasing-grant holder can correct order dates and notes. */
+    suspend fun updatePurchaseOrderDetails(
+        purchaseOrderId: String,
+        orderDate: String,
+        expectedDate: String? = null,
+        notes: String? = null,
+    ) = rpc(
+        "update_purchase_order_details",
+        UpdatePurchaseOrderDetailsRequest(purchaseOrderId, orderDate, expectedDate, notes),
+    )
+
+    /** Owner or purchasing-grant holder can correct receipt date and notes. */
+    suspend fun updateGoodsReceiptDetails(
+        goodsReceiptId: String,
+        receiptDate: String,
+        notes: String? = null,
+    ) = rpc(
+        "update_goods_receipt_details",
+        UpdateGoodsReceiptDetailsRequest(goodsReceiptId, receiptDate, notes),
+    )
 }

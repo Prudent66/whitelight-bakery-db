@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,6 +132,9 @@ private fun BakeryShell(state: BakeryAppState) {
     var salesInitialTab by remember { mutableStateOf<String?>(null) }
     var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
     var productionInitialTab by remember { mutableStateOf<String?>(null) }
+    // Dismiss the module popup whenever navigation happens from anywhere else
+    // (bottom bar, in-screen cards) so no stale overlay lingers over content.
+    LaunchedEffect(selectedDestination) { menuExpanded = false }
     val currentModule = destinations.firstOrNull { it == selectedDestination } ?: "Home"
     val navigateToModule: (String, String?) -> Unit = { module, subTab ->
         when (module) {

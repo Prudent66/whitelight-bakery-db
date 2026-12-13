@@ -52,6 +52,7 @@ private val RECORD_TYPES = listOf(
     "recipe" to "Recipes",
     "customer" to "Customers",
     "supplier" to "Suppliers",
+    "purchasing" to "Purchasing (orders & receipts)",
 )
 
 private val CORRECTION_TYPES = listOf(

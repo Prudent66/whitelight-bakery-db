@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.RecipeIngredientInput
@@ -52,6 +53,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var actionSuccess by remember { mutableStateOf<String?>(null) }
+    var editingRecipeId by remember { mutableStateOf<String?>(null) }
 
     fun itemLabel(id: String?): String =
         state.items.firstOrNull { it.id == id }?.name ?: "Select item"
@@ -221,22 +223,191 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                                 color = DesktopPrimary,
                             )
                         }
-                        TextButton(
-                            onClick = {
-                                state.setRecipeActive(recipe.id, !recipe.isActive) { error ->
-                                    actionError = error
-                                    if (error == null) {
-                                        actionSuccess = "Recipe ${recipe.code} " +
-                                            (if (recipe.isActive) "deactivated." else "activated.")
+                        Row {
+                            TextButton(
+                                onClick = {
+                                    state.setRecipeActive(recipe.id, !recipe.isActive) { error ->
+                                        actionError = error
+                                        if (error == null) {
+                                            actionSuccess = "Recipe ${recipe.code} " +
+                                                (if (recipe.isActive) "deactivated." else "activated.")
+                                        }
                                     }
+                                },
+                                enabled = !state.isSaving,
+                            ) { Text(if (recipe.isActive) "Deactivate" else "Activate") }
+                            if (state.canEditRecord("recipe")) {
+                                TextButton(
+                                    onClick = {
+                                        editingRecipeId =
+                                            if (editingRecipeId == recipe.id) null else recipe.id
+                                    },
+                                ) {
+                                    Text(if (editingRecipeId == recipe.id) "Close edit" else "Edit recipe")
                                 }
-                            },
-                            enabled = !state.isSaving,
-                        ) { Text(if (recipe.isActive) "Deactivate" else "Activate") }
+                            }
+                        }
+                        if (editingRecipeId == recipe.id) {
+                            Spacer(Modifier.height(8.dp))
+                            DesktopRecipeEditForm(
+                                state = state,
+                                recipe = recipe,
+                                onSaved = {
+                                    editingRecipeId = null
+                                    actionSuccess = "Recipe ${recipe.code} updated; records were refreshed."
+                                },
+                                onCancel = { editingRecipeId = null },
+                            )
+                        }
                     }
                 }
             }
         }
+}
+
+/**
+ * Desktop recipe editor. Quantities are entered in the physical packaging units
+ * used by the create form and converted back to base units before the RPC.
+ */
+@Composable
+private fun DesktopRecipeEditForm(
+    state: DesktopAppState,
+    recipe: com.whitelight.bakery.shared.Recipe,
+    onSaved: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val finishedGoods = state.items.filter { it.isActive && it.kind == "finished_product" }
+    val rawMaterials = state.items.filter { it.isActive && it.isTransferableRawMaterial() }
+    var description by remember(recipe.id) { mutableStateOf(recipe.description ?: "") }
+    var outputItemId by remember(recipe.id) { mutableStateOf<String?>(recipe.outputItemId) }
+    var outputQuantity by remember(recipe.id) {
+        mutableStateOf(formatQuantity(recipe.outputQuantity))
+    }
+    val existing = state.recipeIngredients.filter { it.recipeId == recipe.id }
+    val drafts = remember(recipe.id) {
+        mutableStateListOf<DesktopIngredientDraft>().apply {
+            if (existing.isEmpty()) {
+                add(DesktopIngredientDraft())
+            } else {
+                existing.sortedBy { it.sortOrder }.forEach { ingredient ->
+                    val item = state.items.firstOrNull { it.id == ingredient.itemId }
+                    val displayQuantity = item?.let {
+                        val units = packagingSpecFor(it).unitsPerPack
+                        if (units > 0.0) ingredient.quantity / units else ingredient.quantity
+                    } ?: ingredient.quantity
+                    add(
+                        DesktopIngredientDraft(
+                            itemId = ingredient.itemId,
+                            quantity = formatQuantity(displayQuantity),
+                            isOptional = ingredient.isOptional,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+    var formError by remember(recipe.id) { mutableStateOf<String?>(null) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Edit recipe ${recipe.code}",
+            style = MaterialTheme.typography.titleMedium,
+            color = DesktopPrimary,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Description (optional)") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        DesktopPickerMenu(
+            "Output product",
+            finishedGoods.map { it.id to stockItemLabel(it) },
+            outputItemId,
+        ) { outputItemId = it }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = outputQuantity,
+            onValueChange = { outputQuantity = it },
+            label = { Text("Standard output per batch") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("Ingredients", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+        drafts.forEachIndexed { index, draft ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    DesktopPickerMenu(
+                        "Ingredient ${index + 1}",
+                        rawMaterials.map { item ->
+                            item.id to itemPickerLabel(
+                                item,
+                                state.availableStock(item.id, recipe.factoryId),
+                            )
+                        },
+                        draft.itemId,
+                    ) { drafts[index] = draft.copy(itemId = it) }
+                }
+                OutlinedTextField(
+                    value = draft.quantity,
+                    onValueChange = { drafts[index] = draft.copy(quantity = it) },
+                    label = { Text("Quantity per batch") },
+                    singleLine = true,
+                )
+                Checkbox(
+                    checked = draft.isOptional,
+                    onCheckedChange = { drafts[index] = draft.copy(isOptional = it) },
+                )
+                Text("Optional", color = DesktopPrimary)
+                TextButton(onClick = { if (drafts.size > 1) drafts.removeAt(index) }) {
+                    Text("Remove")
+                }
+            }
+        }
+        TextButton(onClick = { drafts.add(DesktopIngredientDraft()) }) { Text("+ Add ingredient") }
+        DesktopErrorCard(formError, onDismiss = { formError = null })
+        Button(
+            onClick = {
+                val quantity = outputQuantity.toDoubleOrNull()
+                val lines = drafts.mapNotNull { draft ->
+                    val qty = draft.quantity.toDoubleOrNull()
+                    val draftItem = state.items.firstOrNull { it.id == draft.itemId }
+                    if (draft.itemId == null || qty == null || qty <= 0) null
+                    else RecipeIngredientInput(
+                        itemId = draft.itemId!!,
+                        quantity = draftItem
+                            ?.let { packagingBaseQuantity(packagingSpecFor(it), qty) }
+                            ?: qty,
+                        isOptional = draft.isOptional,
+                    )
+                }
+                if (outputItemId == null || quantity == null || quantity <= 0 || lines.isEmpty()) {
+                    formError = "Choose an output product and at least one valid ingredient."
+                } else {
+                    state.updateRecipe(
+                        recipeId = recipe.id,
+                        description = description.takeIf { it.isNotBlank() },
+                        outputItemId = outputItemId!!,
+                        outputQuantity = quantity,
+                        ingredients = lines,
+                    ) { error ->
+                        formError = error
+                        if (error == null) {
+                            onSaved()
+                        }
+                    }
+                }
+            },
+            enabled = !state.isSaving,
+        ) { Text(if (state.isSaving) "Saving..." else "Update recipe") }
+        TextButton(onClick = onCancel) { Text("Cancel") }
+    }
 }
 
 private fun desktopRecipeCode(outputCode: String?): String {

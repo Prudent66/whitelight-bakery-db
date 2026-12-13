@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,8 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.Supplier
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,32 +34,38 @@ import java.util.Locale
 @Composable
 fun DesktopSuppliersScreen(state: DesktopAppState) {
     var showForm by remember { mutableStateOf(state.suppliers.isEmpty()) }
+    var editingSupplierId by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             Column {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Suppliers (${state.suppliers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
-            Spacer(Modifier.weight(1f))
-            if (state.canCreatePurchaseOrders) {
-                Button(onClick = { showForm = !showForm }) {
-                    Text(if (showForm) "Hide supplier form" else "New supplier")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Suppliers (${state.suppliers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
+                    Spacer(Modifier.weight(1f))
+                    if (state.canCreatePurchaseOrders) {
+                        Button(onClick = { showForm = !showForm }) {
+                            Text(if (showForm) "Hide supplier form" else "New supplier")
+                        }
+                    }
                 }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Outstanding = received goods value minus recorded payments.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
-        if (showForm && state.canCreatePurchaseOrders) {
-            Spacer(Modifier.height(12.dp))
-            DesktopSupplierEntryForm(
-                state = state,
-                onCreated = { showForm = false },
-                onCancel = { showForm = false },
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("Outstanding = received goods value minus recorded payments.", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+                if (showForm && state.canCreatePurchaseOrders) {
+                    Spacer(Modifier.height(12.dp))
+                    DesktopSupplierEntryForm(
+                        state = state,
+                        onCreated = { showForm = false },
+                        onCancel = { showForm = false },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
+                DesktopErrorCard(actionError, onDismiss = { actionError = null })
+                Spacer(Modifier.height(8.dp))
             }
         }
         if (state.suppliers.isEmpty()) {
@@ -65,13 +74,15 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
             }
         } else {
             items(state.suppliers, key = { it.id }) { supplier ->
-                    val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
-                    DesktopSurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = DesktopWhite),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp)) {
+                val balance = state.supplierBalances.firstOrNull { it.supplierId == supplier.id }
+                val editing = editingSupplierId == supplier.id
+                DesktopSurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = DesktopWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${supplier.code} - ${supplier.name}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
                                 Text(
@@ -91,8 +102,31 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
                                 Text("Paid ${money(balance?.paidTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             }
                         }
+                        if (state.canEditRecord("supplier")) {
+                            TextButton(
+                                onClick = { editingSupplierId = if (editing) null else supplier.id },
+                            ) {
+                                Text(if (editing) "Close edit" else "Edit supplier")
+                            }
+                        }
+                        if (editing) {
+                            Spacer(Modifier.height(8.dp))
+                            DesktopSupplierEntryForm(
+                                state = state,
+                                onCreated = { code ->
+                                    if (code != null) {
+                                        actionSuccess = "Supplier ${supplier.code} updated; records were refreshed."
+                                    }
+                                    editingSupplierId = null
+                                },
+                                onCancel = { editingSupplierId = null },
+                                embedded = true,
+                                supplier = supplier,
+                            )
+                        }
                     }
                 }
+            }
         }
     }
 }
@@ -104,25 +138,32 @@ fun DesktopSupplierEntryForm(
     onCreated: (String?) -> Unit,
     onCancel: (() -> Unit)? = null,
     embedded: Boolean = false,
+    supplier: Supplier? = null,
 ) {
+    val editing = supplier != null
     val factories = state.factories.filter { it.isActive }
-    var factoryId by remember {
-        mutableStateOf(state.selectedFactoryId ?: factories.singleOrNull()?.id)
+    var factoryId by remember(supplier?.id) {
+        mutableStateOf(supplier?.factoryId ?: state.selectedFactoryId ?: factories.singleOrNull()?.id)
     }
-    var name by remember { mutableStateOf("") }
-    var contactPerson by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var termsText by remember { mutableStateOf("0") }
-    var formError by remember { mutableStateOf<String?>(null) }
+    var name by remember(supplier?.id) { mutableStateOf(supplier?.name ?: "") }
+    var contactPerson by remember(supplier?.id) { mutableStateOf(supplier?.contactPerson ?: "") }
+    var phone by remember(supplier?.id) { mutableStateOf(supplier?.phone ?: "") }
+    var email by remember(supplier?.id) { mutableStateOf(supplier?.email ?: "") }
+    var address by remember(supplier?.id) { mutableStateOf(supplier?.address ?: "") }
+    var termsText by remember(supplier?.id) { mutableStateOf((supplier?.paymentTermsDays ?: 0).toString()) }
+    var active by remember(supplier?.id) { mutableStateOf(supplier?.isActive ?: true) }
+    var formError by remember(supplier?.id) { mutableStateOf<String?>(null) }
 
     val formContent: @Composable ColumnScope.() -> Unit = {
-        Text("New supplier", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
+        Text(
+            if (editing) "Edit supplier ${supplier!!.code}" else "New supplier",
+            style = MaterialTheme.typography.titleMedium,
+            color = DesktopPrimary,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                if (state.isOwner) {
+                if (state.isOwner && !editing) {
                     DesktopPickerMenu(
                         "Factory",
                         factories.map { it.id to "${it.code} - ${it.name}" },
@@ -170,6 +211,12 @@ fun DesktopSupplierEntryForm(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (editing) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = active, onCheckedChange = { active = it })
+                        Text("Supplier is active", color = DesktopPrimary)
+                    }
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 OutlinedTextField(
@@ -185,6 +232,23 @@ fun DesktopSupplierEntryForm(
                         val terms = termsText.trim().toIntOrNull()
                         if (factoryId == null || name.isBlank() || terms == null || terms < 0) {
                             formError = "Choose a factory, enter a supplier name, and a non-negative payment term."
+                        } else if (supplier != null) {
+                            val current = supplier
+                            state.updateSupplier(
+                                supplierId = current.id,
+                                factoryId = current.factoryId,
+                                code = current.code,
+                                name = name.trim(),
+                                contactPerson = contactPerson.takeIf { it.isNotBlank() },
+                                phone = phone.takeIf { it.isNotBlank() },
+                                email = email.takeIf { it.isNotBlank() },
+                                address = address.takeIf { it.isNotBlank() },
+                                paymentTermsDays = terms,
+                                isActive = active,
+                            ) { error ->
+                                formError = error
+                                if (error == null) onCreated(current.code)
+                            }
                         } else {
                             val resolvedCode = desktopSupplierCode()
                             state.createSupplier(
@@ -203,7 +267,7 @@ fun DesktopSupplierEntryForm(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Save supplier") }
+                ) { Text(if (editing) "Update supplier" else "Save supplier") }
                 if (onCancel != null) {
                     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
                 }

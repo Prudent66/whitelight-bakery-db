@@ -15,11 +15,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
@@ -39,6 +41,9 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
     var receiptDate by remember { mutableStateOf(desktopTodayIsoDate()) }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var actionSuccess by remember { mutableStateOf<String?>(null) }
+    var editingReceiptId by remember { mutableStateOf<String?>(null) }
 
     fun itemLabel(id: String): String =
         state.items.firstOrNull { it.id == id }?.name ?: id.take(8)
@@ -48,6 +53,9 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
 
     fun orderLabel(id: String): String =
         state.purchaseOrders.firstOrNull { it.id == id }?.poNumber ?: id.take(8)
+
+    fun supplierLabel(id: String): String =
+        state.suppliers.firstOrNull { it.id == id }?.code ?: id.take(8)
 
     val approvedReceivableOrders = state.purchaseOrders.filter {
         it.status == "approved" || it.status == "partially_received"
@@ -164,36 +172,180 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
         }
 
         Spacer(Modifier.height(12.dp))
+        DesktopSuccessCard(actionSuccess, onDismiss = { actionSuccess = null })
+        DesktopErrorCard(actionError, onDismiss = { actionError = null })
             }
         }
         items(state.goodsReceipts, key = { it.id }) { receipt ->
                 val line = state.purchaseOrderItems.firstOrNull { it.id == receipt.purchaseOrderItemId }
+                val editing = editingReceiptId == receipt.id
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = DesktopWhite),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${receipt.receiptNumber}  |  ${receipt.receiptDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                            Text("${orderLabel(receipt.purchaseOrderId)}  |  ${itemLabel(line?.itemId ?: "")}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
-                            Text("Warehouse ${warehouseLabel(receipt.warehouseId)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    receipt.receiptNumber,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    "Received ${receipt.receiptDate}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopPrimary,
+                                )
+                                Text(
+                                    "PO ${orderLabel(receipt.purchaseOrderId)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    "Supplier ${supplierLabel(receipt.supplierId)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    itemLabel(line?.itemId ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopPrimary,
+                                )
+                                Text(
+                                    "Warehouse ${warehouseLabel(receipt.warehouseId)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            Column {
+                                val receiptItem = state.items.firstOrNull { it.id == line?.itemId }
+                                val physicalUnitPrice = receiptItem
+                                    ?.let { packagingDisplayUnitPrice(it, receipt.unitCost) }
+                                    ?: receipt.unitCost
+                                val lineTotal = receipt.quantity * receipt.unitCost
+                                val quantityLabel = receiptItem
+                                    ?.let { stockBalanceText(it, receipt.quantity) }
+                                    ?: "${receipt.quantity}"
+                                Text(
+                                    text = quantityLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    text = "× ${formatWholeQuantity(physicalUnitPrice)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    text = "= ${money(lineTotal)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = DesktopPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
-                        val receiptItem = state.items.firstOrNull { it.id == line?.itemId }
-                        val physicalUnitPrice = receiptItem
-                            ?.let { packagingDisplayUnitPrice(it, receipt.unitCost) }
-                            ?: receipt.unitCost
-                        val lineTotal = receipt.quantity * receipt.unitCost
-                        val quantityText = receiptItem
-                            ?.let { stockBalanceText(it, receipt.quantity) }
-                            ?: "${receipt.quantity}"
-                        Text(
-                            text = "$quantityText × ${formatWholeQuantity(physicalUnitPrice)} = ${money(lineTotal)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = DesktopPrimary,
-                        )
+                        receipt.notes
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { receiptNotes ->
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    receiptNotes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopMuted,
+                                )
+                            }
+                        if (state.canEditRecord("purchasing")) {
+                            TextButton(
+                                onClick = { editingReceiptId = if (editing) null else receipt.id },
+                            ) {
+                                Text(if (editing) "Close edit" else "Edit receipt")
+                            }
+                        }
+                        if (editing) {
+                            Spacer(Modifier.height(8.dp))
+                            DesktopGoodsReceiptEditForm(
+                                state = state,
+                                receipt = receipt,
+                                onSaved = {
+                                    editingReceiptId = null
+                                    actionSuccess = "Receipt ${receipt.receiptNumber} updated; " +
+                                        "records were refreshed."
+                                },
+                                onCancel = { editingReceiptId = null },
+                            )
+                        }
                     }
                 }
             }
         }
+}
+
+/** Correct only the receipt date and notes; quantities and costs stay immutable. */
+@Composable
+private fun DesktopGoodsReceiptEditForm(
+    state: DesktopAppState,
+    receipt: com.whitelight.bakery.shared.GoodsReceipt,
+    onSaved: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var editReceiptDate by remember(receipt.id) { mutableStateOf(receipt.receiptDate) }
+    var editNotes by remember(receipt.id) { mutableStateOf(receipt.notes ?: "") }
+    var editError by remember(receipt.id) { mutableStateOf<String?>(null) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Edit ${receipt.receiptNumber}",
+            style = MaterialTheme.typography.titleSmall,
+            color = DesktopPrimary,
+        )
+        Spacer(Modifier.height(8.dp))
+        DesktopDatePickerField(
+            value = editReceiptDate,
+            onValueChange = { editReceiptDate = it },
+            label = "Receipt date",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = editNotes,
+            onValueChange = { editNotes = it },
+            label = { Text("Notes (optional)") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        DesktopErrorCard(editError, onDismiss = { editError = null })
+        Button(
+            onClick = {
+                if (editReceiptDate.length != 10) {
+                    editError = "Choose a valid receipt date."
+                } else {
+                    state.updateGoodsReceiptDetails(
+                        goodsReceiptId = receipt.id,
+                        receiptDate = editReceiptDate,
+                        notes = editNotes.takeIf { it.isNotBlank() },
+                    ) { error ->
+                        editError = error
+                        if (error == null) onSaved()
+                    }
+                }
+            },
+            enabled = !state.isSaving,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (state.isSaving) "Saving..." else "Update receipt") }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+    }
 }

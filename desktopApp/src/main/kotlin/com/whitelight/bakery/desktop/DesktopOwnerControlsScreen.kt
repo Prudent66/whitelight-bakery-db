@@ -50,6 +50,7 @@ private val DESKTOP_RECORD_TYPES = listOf(
     "recipe" to "Recipes",
     "customer" to "Customers",
     "supplier" to "Suppliers",
+    "purchasing" to "Purchasing (orders & receipts)",
 )
 
 private val DESKTOP_CORRECTION_TYPES = listOf(

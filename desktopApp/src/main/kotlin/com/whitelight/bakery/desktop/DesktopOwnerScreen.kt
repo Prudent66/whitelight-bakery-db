@@ -1,5 +1,7 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
@@ -287,9 +289,14 @@ private fun DesktopSidebar(
     onToggle: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
+    val sidebarWidth by animateDpAsState(
+        targetValue = if (collapsed) 84.dp else expandedWidth,
+        animationSpec = tween(durationMillis = 180),
+        label = "desktopSidebarWidth",
+    )
     Box(
         modifier = Modifier
-            .width(if (collapsed) 84.dp else expandedWidth)
+            .width(sidebarWidth)
             .fillMaxHeight()
             .background(DesktopHighlight)
             .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
