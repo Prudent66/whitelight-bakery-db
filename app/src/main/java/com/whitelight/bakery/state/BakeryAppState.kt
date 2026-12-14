@@ -1109,9 +1109,10 @@ class BakeryAppState(private val scope: CoroutineScope) {
         orderDate: String,
         expectedDate: String?,
         notes: String?,
+        lines: List<com.whitelight.bakery.shared.PurchaseOrderLineCorrectionInput> = emptyList(),
         onComplete: (String?) -> Unit,
     ) = ownerAction(onComplete) {
-        repository.ownerUpdatePurchaseOrder(purchaseOrderId, orderDate, expectedDate, notes)
+        repository.ownerUpdatePurchaseOrder(purchaseOrderId, orderDate, expectedDate, notes, lines)
     }
 
     // -----------------------------------------------------------------------
@@ -1171,20 +1172,55 @@ class BakeryAppState(private val scope: CoroutineScope) {
     fun updatePurchaseOrderDetails(
         purchaseOrderId: String,
         orderDate: String,
-        expectedDate: String?,
-        notes: String?,
+        expectedDate: String? = null,
+        notes: String? = null,
+        quantity: Double? = null,
+        unitCost: Double? = null,
         onComplete: (String?) -> Unit,
     ) = editAction(onComplete) {
-        repository.updatePurchaseOrderDetails(purchaseOrderId, orderDate, expectedDate, notes)
+        repository.updatePurchaseOrderDetails(
+            purchaseOrderId = purchaseOrderId,
+            orderDate = orderDate,
+            expectedDate = expectedDate,
+            notes = notes,
+        )
+    }
+
+    /**
+     * Owner or purchasing-grant holder can correct a purchase-order line's
+     * whole physical quantity and unit price. The SQL RPC reconciles receipts,
+     * supplier-derived totals, stock balances, unit cost and the ledger.
+     */
+    fun updatePurchaseOrderLine(
+        purchaseOrderItemId: String,
+        quantityOrdered: Double,
+        unitCost: Double,
+        reason: String? = null,
+        onComplete: (String?) -> Unit,
+    ) = editAction(onComplete) {
+        repository.updatePurchaseOrderLine(
+            purchaseOrderItemId = purchaseOrderItemId,
+            quantityOrdered = quantityOrdered,
+            unitCost = unitCost,
+            reason = reason,
+        )
     }
 
     fun updateGoodsReceiptDetails(
         goodsReceiptId: String,
         receiptDate: String,
-        notes: String?,
+        quantity: Double? = null,
+        unitCost: Double? = null,
+        notes: String? = null,
         onComplete: (String?) -> Unit,
     ) = editAction(onComplete) {
-        repository.updateGoodsReceiptDetails(goodsReceiptId, receiptDate, notes)
+        repository.updateGoodsReceiptDetails(
+            goodsReceiptId = goodsReceiptId,
+            receiptDate = receiptDate,
+            quantity = quantity,
+            unitCost = unitCost,
+            notes = notes,
+        )
     }
 
     private fun editAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {

@@ -27,9 +27,11 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.ReceiptLineInput
 import com.whitelight.bakery.shared.formatWholeQuantity
 import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.stockBalanceText
+import kotlin.math.floor
 
 /** Partial receipts post stock via Phase 3; SQL rejects over-receiving and duplicates. */
 @Composable
@@ -280,6 +282,7 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
                             DesktopGoodsReceiptEditForm(
                                 state = state,
                                 receipt = receipt,
+                                item = state.items.firstOrNull { it.id == line?.itemId },
                                 onSaved = {
                                     editingReceiptId = null
                                     actionSuccess = "Receipt ${receipt.receiptNumber} updated; " +
@@ -294,15 +297,33 @@ fun DesktopGoodsReceiptsScreen(state: DesktopAppState) {
         }
 }
 
-/** Correct only the receipt date and notes; quantities and costs stay immutable. */
+/**
+ * Correct a receipt's date, whole physical quantity, unit price and notes.
+ * Quantity and price are converted back to base stock units before saving; the
+ * SQL RPC reconciles stock movements, supplier balances and the ledger.
+ */
 @Composable
 private fun DesktopGoodsReceiptEditForm(
     state: DesktopAppState,
     receipt: com.whitelight.bakery.shared.GoodsReceipt,
+    item: com.whitelight.bakery.shared.Item?,
     onSaved: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val spec = item?.let { packagingSpecFor(it) }
+    val initialPhysicalQty = if (spec != null && spec.unitsPerPack > 0.0) {
+        receipt.quantity / spec.unitsPerPack
+    } else {
+        receipt.quantity
+    }
+    val initialPhysicalPrice = if (spec != null) {
+        spec.unitsPerPack * receipt.unitCost
+    } else {
+        receipt.unitCost
+    }
     var editReceiptDate by remember(receipt.id) { mutableStateOf(receipt.receiptDate) }
+    var editQuantity by remember(receipt.id) { mutableStateOf(formatWholeQuantity(initialPhysicalQty)) }
+    var editPrice by remember(receipt.id) { mutableStateOf(formatWholeQuantity(initialPhysicalPrice)) }
     var editNotes by remember(receipt.id) { mutableStateOf(receipt.notes ?: "") }
     var editError by remember(receipt.id) { mutableStateOf<String?>(null) }
 
@@ -321,6 +342,25 @@ private fun DesktopGoodsReceiptEditForm(
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
+            value = editQuantity,
+            onValueChange = { input ->
+                // Whole physical units only: digits, no decimal point.
+                if (input.all { it.isDigit() }) editQuantity = input
+            },
+            label = { Text("Quantity (whole ${spec?.packSizeLabel ?: "units"})") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = editPrice,
+            onValueChange = { editPrice = it },
+            label = { Text(spec?.unitPriceLabel ?: "Unit price") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
             value = editNotes,
             onValueChange = { editNotes = it },
             label = { Text("Notes (optional)") },
@@ -330,16 +370,29 @@ private fun DesktopGoodsReceiptEditForm(
         DesktopErrorCard(editError, onDismiss = { editError = null })
         Button(
             onClick = {
-                if (editReceiptDate.length != 10) {
-                    editError = "Choose a valid receipt date."
-                } else {
-                    state.updateGoodsReceiptDetails(
-                        goodsReceiptId = receipt.id,
-                        receiptDate = editReceiptDate,
-                        notes = editNotes.takeIf { it.isNotBlank() },
-                    ) { error ->
-                        editError = error
-                        if (error == null) onSaved()
+                val physicalCount = editQuantity.toDoubleOrNull()
+                val physicalPrice = editPrice.toDoubleOrNull()
+                when {
+                    editReceiptDate.length != 10 ->
+                        editError = "Choose a valid receipt date."
+                    physicalCount == null || physicalCount <= 0.0 ||
+                        physicalCount != floor(physicalCount) ->
+                        editError = "Enter a whole positive number of physical units."
+                    physicalPrice == null || physicalPrice <= 0.0 ->
+                        editError = "Enter a positive unit price."
+                    else -> {
+                        val baseQty = spec?.let { packagingBaseQuantity(it, physicalCount) } ?: physicalCount
+                        val baseCost = spec?.let { packagingBaseUnitCost(it, physicalPrice) } ?: physicalPrice
+                        state.updateGoodsReceiptDetails(
+                            goodsReceiptId = receipt.id,
+                            receiptDate = editReceiptDate,
+                            quantity = baseQty,
+                            unitCost = baseCost,
+                            notes = editNotes.takeIf { it.isNotBlank() },
+                        ) { error ->
+                            editError = error
+                            if (error == null) onSaved()
+                        }
                     }
                 }
             },

@@ -45,6 +45,7 @@ import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingTotal
+import kotlin.math.floor
 
 private val DESKTOP_PO_BAG_SIZE_OPTIONS = listOf(50.0, 100.0)
 private val DESKTOP_PO_GALLON_SIZE_OPTIONS = listOf(20.0, 25.0)
@@ -68,6 +69,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
     var actionError by remember { mutableStateOf<String?>(null) }
     var actionSuccess by remember { mutableStateOf<String?>(null) }
     var editingOrderId by remember { mutableStateOf<String?>(null) }
+    var editingLineId by remember { mutableStateOf<String?>(null) }
     var orderDateFilter by remember { mutableStateOf("") }
     val visibleOrders = state.purchaseOrders.filter { order ->
         orderDateFilter.isBlank() || order.orderDate == orderDateFilter
@@ -332,6 +334,34 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = DesktopPrimary,
                                 )
+                                if (lineItem != null && state.canEditRecord("purchasing")) {
+                                    TextButton(
+                                        onClick = {
+                                            editingLineId =
+                                                if (editingLineId == line.id) null else line.id
+                                        },
+                                    ) {
+                                        Text(
+                                            if (editingLineId == line.id) "Close line edit"
+                                            else "Edit quantity & price",
+                                            color = DesktopPrimary,
+                                        )
+                                    }
+                                }
+                                if (editingLineId == line.id && lineItem != null) {
+                                    Spacer(Modifier.height(4.dp))
+                                    DesktopPurchaseOrderLineEditForm(
+                                        state = state,
+                                        line = line,
+                                        item = lineItem,
+                                        onSaved = {
+                                            editingLineId = null
+                                            actionSuccess = "Line updated; totals, stock and " +
+                                                "supplier balances recalculated."
+                                        },
+                                        onCancel = { editingLineId = null },
+                                    )
+                                }
                             }
                             val balance = orderBalances[order.id]
                                 ?: PurchaseOrderBalance(0.0, 0.0, 0.0, 0.0)
@@ -519,6 +549,92 @@ private fun DesktopPurchaseOrderEditForm(
             enabled = !state.isSaving,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (state.isSaving) "Saving..." else "Update order") }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+    }
+}
+
+/**
+ * Inline correction form for one purchase-order line's whole physical quantity
+ * and unit price. The item, status and identity stay locked; only the quantity
+ * and price are editable. Saving posts to public.edit_purchase_order_line which
+ * reconciles receipts, supplier balances, stock and the ledger.
+ */
+@Composable
+private fun DesktopPurchaseOrderLineEditForm(
+    state: DesktopAppState,
+    line: com.whitelight.bakery.shared.PurchaseOrderItem,
+    item: com.whitelight.bakery.shared.Item,
+    onSaved: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val spec = packagingSpecFor(item)
+    val initialPhysicalQty = if (spec.unitsPerPack > 0.0) {
+        line.quantityOrdered / spec.unitsPerPack
+    } else {
+        line.quantityOrdered
+    }
+    val initialPhysicalPrice = spec.unitsPerPack * line.unitCost
+    var quantityText by remember(line.id) { mutableStateOf(formatWholeQuantity(initialPhysicalQty)) }
+    var priceText by remember(line.id) { mutableStateOf(formatWholeQuantity(initialPhysicalPrice)) }
+    var editError by remember(line.id) { mutableStateOf<String?>(null) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("Edit ${item.name}", style = MaterialTheme.typography.titleSmall, color = DesktopPrimary)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Physical unit: ${spec.packSizeLabel}  ·  ${spec.unitPriceLabel}",
+            style = MaterialTheme.typography.bodySmall,
+            color = DesktopPrimary,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = quantityText,
+            onValueChange = { input ->
+                // Whole physical units only: digits, no decimal point.
+                if (input.all { it.isDigit() }) quantityText = input
+            },
+            label = { Text("Quantity (whole ${spec.packSizeLabel} units)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = priceText,
+            onValueChange = { priceText = it },
+            label = { Text(spec.unitPriceLabel) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        DesktopErrorCard(editError, onDismiss = { editError = null })
+        Button(
+            onClick = {
+                val physicalCount = quantityText.toDoubleOrNull()
+                val physicalPrice = priceText.toDoubleOrNull()
+                when {
+                    physicalCount == null || physicalCount <= 0.0 ||
+                        physicalCount != floor(physicalCount) ->
+                        editError = "Enter a whole positive number of physical units."
+                    physicalPrice == null || physicalPrice <= 0.0 ->
+                        editError = "Enter a positive unit price."
+                    else -> {
+                        val baseQty = packagingBaseQuantity(spec, physicalCount)
+                        val baseCost = packagingBaseUnitCost(spec, physicalPrice)
+                        state.updatePurchaseOrderLine(
+                            purchaseOrderItemId = line.id,
+                            quantityOrdered = baseQty,
+                            unitCost = baseCost,
+                            reason = "Line quantity/unit price corrected",
+                        ) { error ->
+                            editError = error
+                            if (error == null) onSaved()
+                        }
+                    }
+                }
+            },
+            enabled = !state.isSaving,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (state.isSaving) "Saving..." else "Save line correction") }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
     }
 }

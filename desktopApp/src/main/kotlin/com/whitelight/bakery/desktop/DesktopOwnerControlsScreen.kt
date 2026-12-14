@@ -29,10 +29,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.shared.OwnerCorrectionRecord
+import com.whitelight.bakery.shared.PurchaseOrderLineCorrectionInput
 import com.whitelight.bakery.shared.RecordEditGrant
 import com.whitelight.bakery.shared.buildOwnerCorrectionRecords
+import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.isExpired
+import com.whitelight.bakery.shared.packagingBaseQuantity
+import com.whitelight.bakery.shared.packagingBaseUnitCost
+import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
+import kotlin.math.floor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,7 +110,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
     var grantUserId by remember { mutableStateOf<String?>(null) }
     var grantRecordType by remember { mutableStateOf("recipe") }
     var grantAllowOnce by remember { mutableStateOf(true) }
-    var grantExpiryHours by remember { mutableStateOf("24") }
+    var grantExpiryMinutes by remember { mutableStateOf("30") }
     var grantNotes by remember { mutableStateOf("") }
 
     var correctionType by remember { mutableStateOf("sales_payment") }
@@ -115,6 +122,8 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
     var correctionMethod by remember { mutableStateOf("bank_transfer") }
     var correctionReference by remember { mutableStateOf("") }
     var correctionNotes by remember { mutableStateOf("") }
+    var correctionLineQuantities by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var correctionLinePrices by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var correctionSuccess by remember { mutableStateOf<String?>(null) }
     var correctionError by remember { mutableStateOf<String?>(null) }
 
@@ -165,6 +174,8 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
         correctionId = id
         correctionSuccess = null
         correctionError = null
+        correctionLineQuantities = emptyMap()
+        correctionLinePrices = emptyMap()
         correctionRecords.firstOrNull { it.id == id }?.let { correctionFilterDate = it.recordDate }
         when (correctionType) {
             "sales_payment" -> state.salesPayments.firstOrNull { it.id == id }?.let {
@@ -408,9 +419,11 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
-                            value = grantExpiryHours,
-                            onValueChange = { grantExpiryHours = it },
-                            label = { Text("Expires after hours (blank = no expiry)") },
+                            value = grantExpiryMinutes,
+                            onValueChange = { input ->
+                                if (input.all { it.isDigit() }) grantExpiryMinutes = input
+                            },
+                            label = { Text("Expires after minutes (5-60)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -427,11 +440,12 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                             if (grantTarget == "user" && grantUserId == null) {
                                 error = "Choose a user for this permission."
                             } else {
-                                val hours = grantExpiryHours.toDoubleOrNull()
-                                val expiresAt = hours?.takeIf { it > 0 }?.let { value ->
+                                // Strict 5-60 minute window; blank defaults to 30 minutes.
+                                val minutes = (grantExpiryMinutes.toIntOrNull() ?: 30).coerceIn(5, 60)
+                                val expiresAt = run {
                                     val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
                                     formatter.timeZone = TimeZone.getTimeZone("UTC")
-                                    formatter.format(Date(System.currentTimeMillis() + (value * 3600_000).toLong()))
+                                    formatter.format(Date(System.currentTimeMillis() + minutes * 60_000L))
                                 }
                                 runOwnerAction { done ->
                                     state.grantEditPermission(
@@ -453,7 +467,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                     ) { Text(if (state.isSaving) "Granting..." else "Grant edit permission") }
                     Spacer(Modifier.height(12.dp))
                     val activeGrantCount = state.recordEditGrants.count {
-                        it.isActive && it.consumedAt == null
+                        it.isActive && it.consumedAt == null && !it.isExpired()
                     }
                     Text(
                         "Issued staff edit permissions (${state.recordEditGrants.size})",
@@ -601,6 +615,66 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                             )
                         }
                     }
+                    if (correctionType == "purchase_order" && correctionId != null) {
+                        val poLines = state.purchaseOrderItems
+                            .filter { it.purchaseOrderId == correctionId }
+                        if (poLines.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Line quantities & unit prices (whole physical units)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = DesktopPrimary,
+                            )
+                            poLines.forEach { line ->
+                                val item = state.items.firstOrNull { it.id == line.itemId }
+                                val spec = item?.let { packagingSpecFor(it) }
+                                val defaultQty = if (spec != null && spec.unitsPerPack > 0.0) {
+                                    line.quantityOrdered / spec.unitsPerPack
+                                } else {
+                                    line.quantityOrdered
+                                }
+                                val defaultPrice = if (spec != null) {
+                                    spec.unitsPerPack * line.unitCost
+                                } else {
+                                    line.unitCost
+                                }
+                                val qtyValue = correctionLineQuantities[line.id]
+                                    ?: formatWholeQuantity(defaultQty)
+                                val priceValue = correctionLinePrices[line.id]
+                                    ?: formatWholeQuantity(defaultPrice)
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    item?.name ?: line.itemId,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DesktopPrimary,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    OutlinedTextField(
+                                        value = qtyValue,
+                                        onValueChange = { input ->
+                                            if (input.all { it.isDigit() }) {
+                                                correctionLineQuantities =
+                                                    correctionLineQuantities + (line.id to input)
+                                            }
+                                        },
+                                        label = { Text("Quantity (whole ${spec?.packSizeLabel ?: "units"})") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedTextField(
+                                        value = priceValue,
+                                        onValueChange = { input ->
+                                            correctionLinePrices =
+                                                correctionLinePrices + (line.id to input)
+                                        },
+                                        label = { Text(spec?.unitPriceLabel ?: "Unit price") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (correctionType == "sales_payment" || correctionType == "supplier_payment") {
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -724,13 +798,58 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                                                 onComplete = finish,
                                             )
                                         } else {
-                                            state.ownerUpdatePurchaseOrder(
-                                                purchaseOrderId = id,
-                                                orderDate = correctionDate,
-                                                expectedDate = correctionExpectedDate.takeIf { it.isNotBlank() },
-                                                notes = correctionNotes.takeIf { it.isNotBlank() },
-                                                onComplete = finish,
-                                            )
+                                            var lineError: String? = null
+                                            val poLines = state.purchaseOrderItems
+                                                .filter { it.purchaseOrderId == id }
+                                                .mapNotNull { line ->
+                                                    val item = state.items.firstOrNull { it.id == line.itemId }
+                                                    val spec = item?.let { packagingSpecFor(it) }
+                                                    val defaultQty = if (spec != null && spec.unitsPerPack > 0.0) {
+                                                        line.quantityOrdered / spec.unitsPerPack
+                                                    } else {
+                                                        line.quantityOrdered
+                                                    }
+                                                    val defaultPrice = if (spec != null) {
+                                                        spec.unitsPerPack * line.unitCost
+                                                    } else {
+                                                        line.unitCost
+                                                    }
+                                                    val physicalCount = correctionLineQuantities[line.id]
+                                                        ?.toDoubleOrNull() ?: defaultQty
+                                                    val physicalPrice = correctionLinePrices[line.id]
+                                                        ?.toDoubleOrNull() ?: defaultPrice
+                                                    if (physicalCount <= 0.0 ||
+                                                        physicalCount != floor(physicalCount) ||
+                                                        physicalPrice <= 0.0
+                                                    ) {
+                                                        lineError = "Enter whole positive quantities and " +
+                                                            "positive unit prices for every line."
+                                                        null
+                                                    } else {
+                                                        PurchaseOrderLineCorrectionInput(
+                                                            purchaseOrderItemId = line.id,
+                                                            quantityOrdered = spec
+                                                                ?.let { packagingBaseQuantity(it, physicalCount) }
+                                                                ?: physicalCount,
+                                                            unitCost = spec
+                                                                ?.let { packagingBaseUnitCost(it, physicalPrice) }
+                                                                ?: physicalPrice,
+                                                        )
+                                                    }
+                                                }
+                                            if (lineError != null) {
+                                                correctionError = lineError
+                                                error = lineError
+                                            } else {
+                                                state.ownerUpdatePurchaseOrder(
+                                                    purchaseOrderId = id,
+                                                    orderDate = correctionDate,
+                                                    expectedDate = correctionExpectedDate.takeIf { it.isNotBlank() },
+                                                    notes = correctionNotes.takeIf { it.isNotBlank() },
+                                                    lines = poLines,
+                                                    onComplete = finish,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -815,7 +934,8 @@ private fun DesktopGrantRow(
                     "$factory  |  " +
                         (if (grant.allowOnce) "one-time" else "until revoked") +
                         (grant.expiresAt?.let { "  |  expires ${it.take(16).replace('T', ' ')}" } ?: "") +
-                        (if (!grant.isActive || grant.consumedAt != null) "  |  locked" else "  |  active"),
+                        (if (!grant.isActive || grant.consumedAt != null) "  |  locked"
+                        else if (grant.isExpired()) "  |  expired" else "  |  active"),
                     style = MaterialTheme.typography.bodySmall,
                     color = DesktopMuted,
                 )
@@ -823,7 +943,7 @@ private fun DesktopGrantRow(
                     Text(it, style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                 }
             }
-            if (grant.isActive && grant.consumedAt == null) {
+            if (grant.isActive && grant.consumedAt == null && !grant.isExpired()) {
                 TextButton(onClick = onRevoke) { Text("Revoke") }
             } else {
                 Text("Locked", style = MaterialTheme.typography.labelSmall, color = DesktopMuted)
