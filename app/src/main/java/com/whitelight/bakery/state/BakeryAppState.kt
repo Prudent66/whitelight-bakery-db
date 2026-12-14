@@ -37,11 +37,13 @@ import com.whitelight.bakery.shared.PayrollRun
 import com.whitelight.bakery.shared.PoItemInput
 import com.whitelight.bakery.shared.PurchaseOrder
 import com.whitelight.bakery.shared.PurchaseOrderItem
+import com.whitelight.bakery.shared.PurchaseOrderLineCorrectionInput
 import com.whitelight.bakery.shared.ReceiptLineInput
 import com.whitelight.bakery.shared.Recipe
 import com.whitelight.bakery.shared.RecipeIngredient
 import com.whitelight.bakery.shared.RecipeIngredientInput
 import com.whitelight.bakery.shared.RecordEditGrant
+import com.whitelight.bakery.shared.RecordEditPermission
 import com.whitelight.bakery.shared.SalesOrder
 import com.whitelight.bakery.shared.SalesOrderItem
 import com.whitelight.bakery.shared.SalesOrderItemInput
@@ -55,6 +57,7 @@ import com.whitelight.bakery.shared.TopDistributor
 import com.whitelight.bakery.shared.WarehouseInfo
 import com.whitelight.bakery.shared.WasteLineInput
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,6 +68,35 @@ import java.util.Locale
 /** Holds UI state for the Android app; all network calls use the signed-in JWT. */
 class BakeryAppState(private val scope: CoroutineScope) {
     private val repository = BakeryAppContainer.repository
+
+    /**
+     * Ticking clock so Edit controls disappear exactly when a 5-60 minute grant
+     * expires. The same loop periodically re-reads permissions so an owner
+     * revoke reaches staff screens without a manual refresh.
+     */
+    var permissionClockMillis by mutableStateOf(System.currentTimeMillis())
+        private set
+
+    init {
+        scope.launch {
+            var tick = 0
+            while (true) {
+                delay(5_000)
+                permissionClockMillis = System.currentTimeMillis()
+                tick += 1
+                if (tick % 3 == 0 && isSignedIn && isApproved && !isRemoved) {
+                    try {
+                        val refreshed = repository.myRecordEditPermissions(selectedFactoryId)
+                        if (isSignedIn && isApproved && !isRemoved) {
+                            myRecordEditPermissions = refreshed
+                        }
+                    } catch (_: Exception) {
+                        // Keep the last known permissions if the background refresh fails.
+                    }
+                }
+            }
+        }
+    }
 
     val hasConfig: Boolean get() = BakeryAppContainer.hasConfig
 
@@ -215,12 +247,17 @@ class BakeryAppState(private val scope: CoroutineScope) {
         private set
 
     /** Active temporary edit permissions for the signed-in user, keyed by record type. */
-    var myRecordEditPermissions by mutableStateOf<Map<String, Boolean>>(emptyMap())
+    var myRecordEditPermissions by mutableStateOf<Map<String, RecordEditPermission>>(emptyMap())
         private set
 
-    /** Owner or an active temporary grant for this record type. */
-    fun canEditRecord(recordType: String): Boolean =
-        isOwner || myRecordEditPermissions[recordType] == true
+    /** Owner, or an active unexpired temporary grant for this record type. */
+    fun canEditRecord(recordType: String): Boolean {
+        if (isOwner) return true
+        val permission = myRecordEditPermissions[recordType] ?: return false
+        if (!permission.allowed) return false
+        val expiresAt = permission.expiresAtMs ?: return true
+        return permissionClockMillis < expiresAt
+    }
 
     fun isModuleAllowed(module: String): Boolean =
         isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)

@@ -308,6 +308,18 @@ data class ReceiptLineInput(
     val quantity: Double,
 )
 
+/**
+ * One purchase-order line correction sent to
+ * public.edit_purchase_order_line / public.owner_update_purchase_order.
+ * Quantities and costs are stored in the item's base stock unit.
+ */
+@Serializable
+data class PurchaseOrderLineCorrectionInput(
+    @SerialName("purchase_order_item_id") val purchaseOrderItemId: String,
+    @SerialName("quantity_ordered") val quantityOrdered: Double,
+    @SerialName("unit_cost") val unitCost: Double,
+)
+
 /** Derived from public.supplier_balances(uuid); no stored paid flag. */
 @Serializable
 data class SupplierBalance(
@@ -618,6 +630,17 @@ data class RecordEditGrant(
     @SerialName("consumed_at") val consumedAt: String? = null,
     @SerialName("is_active") val isActive: Boolean = true,
     val notes: String? = null,
+)
+
+/**
+ * Mirrors the JSON returned by public.my_record_edit_permissions (021).
+ * [expiresAtMs] lets the client hide Edit controls the moment a 5-60 minute
+ * grant expires instead of waiting for a full data refresh.
+ */
+@Serializable
+data class RecordEditPermission(
+    val allowed: Boolean = false,
+    @SerialName("expires_at_ms") val expiresAtMs: Long? = null,
 )
 
 /** Mirrors a capped row from public.recent_audit_logs(integer, uuid). */

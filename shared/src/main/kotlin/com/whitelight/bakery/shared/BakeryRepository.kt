@@ -1100,9 +1100,16 @@ class BakeryRepository(
         orderDate: String,
         expectedDate: String? = null,
         notes: String? = null,
+        lines: List<PurchaseOrderLineCorrectionInput> = emptyList(),
     ) = rpc(
         "owner_update_purchase_order",
-        OwnerPurchaseOrderCorrectionRequest(purchaseOrderId, orderDate, expectedDate, notes),
+        OwnerPurchaseOrderCorrectionRequest(
+            purchaseOrderId = purchaseOrderId,
+            orderDate = orderDate,
+            expectedDate = expectedDate,
+            notes = notes,
+            lines = lines.takeIf { it.isNotEmpty() },
+        ),
     )
 
     // -----------------------------------------------------------------------
@@ -1642,6 +1649,7 @@ class BakeryRepository(
         @SerialName("p_order_date") val orderDate: String,
         @SerialName("p_expected_date") val expectedDate: String? = null,
         @SerialName("p_notes") val notes: String? = null,
+        @SerialName("p_lines") val lines: List<PurchaseOrderLineCorrectionInput>? = null,
     )
 
     @Serializable
@@ -1661,7 +1669,17 @@ class BakeryRepository(
     private data class UpdateGoodsReceiptDetailsRequest(
         @SerialName("p_goods_receipt_id") val goodsReceiptId: String,
         @SerialName("p_receipt_date") val receiptDate: String,
+        @SerialName("p_quantity") val quantity: Double? = null,
+        @SerialName("p_unit_cost") val unitCost: Double? = null,
         @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class EditPurchaseOrderLineRequest(
+        @SerialName("p_purchase_order_item_id") val purchaseOrderItemId: String,
+        @SerialName("p_quantity_ordered") val quantityOrdered: Double,
+        @SerialName("p_unit_cost") val unitCost: Double,
+        @SerialName("p_reason") val reason: String? = null,
     )
 
     @Serializable
@@ -1798,7 +1816,7 @@ class BakeryRepository(
     )
 
     /** Read the signed-in user's active edit permissions for the selected factory. */
-    suspend fun myRecordEditPermissions(factoryId: String?): Map<String, Boolean> = rpcReturning(
+    suspend fun myRecordEditPermissions(factoryId: String?): Map<String, RecordEditPermission> = rpcReturning(
         "my_record_edit_permissions",
         MyRecordEditPermissionsRequest(factoryId),
     )
@@ -1814,13 +1832,33 @@ class BakeryRepository(
         UpdatePurchaseOrderDetailsRequest(purchaseOrderId, orderDate, expectedDate, notes),
     )
 
-    /** Owner or purchasing-grant holder can correct receipt date and notes. */
+    /**
+     * Owner or purchasing-grant holder can correct a purchase-order line's
+     * whole physical quantity and unit price. The SQL RPC reconciles receipts,
+     * supplier-derived totals, stock balances, unit cost and the ledger.
+     */
+    suspend fun updatePurchaseOrderLine(
+        purchaseOrderItemId: String,
+        quantityOrdered: Double,
+        unitCost: Double,
+        reason: String? = null,
+    ) = rpc(
+        "edit_purchase_order_line",
+        EditPurchaseOrderLineRequest(purchaseOrderItemId, quantityOrdered, unitCost, reason),
+    )
+
+    /**
+     * Owner or purchasing-grant holder can correct receipt date, whole physical
+     * quantity, unit price and notes in one atomic RPC.
+     */
     suspend fun updateGoodsReceiptDetails(
         goodsReceiptId: String,
         receiptDate: String,
+        quantity: Double? = null,
+        unitCost: Double? = null,
         notes: String? = null,
     ) = rpc(
         "update_goods_receipt_details",
-        UpdateGoodsReceiptDetailsRequest(goodsReceiptId, receiptDate, notes),
+        UpdateGoodsReceiptDetailsRequest(goodsReceiptId, receiptDate, quantity, unitCost, notes),
     )
 }
