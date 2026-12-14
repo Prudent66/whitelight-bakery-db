@@ -111,9 +111,22 @@ fun SuppliersScreen(state: BakeryAppState) {
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
-                                    text = "Received ${money(balance?.receivedTotal ?: 0.0)}",
+                                    text = "Total ${money(balance?.totalValue ?: 0.0)}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
+                                Text(
+                                    text = "Paid ${money(balance?.paidTotal ?: 0.0)}  |  " +
+                                        "Received ${money(balance?.receivedTotal ?: 0.0)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                val credit = balance?.overpaid ?: 0.0
+                                if (credit > 0.0) {
+                                    Text(
+                                        text = "Credit ${money(credit)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                    )
+                                }
                             }
                         }
                         if (state.canEditRecord("supplier")) {

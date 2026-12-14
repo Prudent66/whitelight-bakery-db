@@ -81,14 +81,20 @@ class BakeryAppState(private val scope: CoroutineScope) {
         scope.launch {
             var tick = 0
             while (true) {
-                delay(5_000)
+                // The clock ticks every second so an expiring 5-60 minute grant
+                // hides Edit controls within a second. Permissions are re-read
+                // every five seconds so an owner revoke reaches staff screens
+                // almost immediately; the backend rejects revoked grants too.
+                delay(1_000)
                 permissionClockMillis = System.currentTimeMillis()
                 tick += 1
-                if (tick % 3 == 0 && isSignedIn && isApproved && !isRemoved) {
+                if (tick % 5 == 0 && isSignedIn && isApproved && !isRemoved) {
                     try {
                         val refreshed = repository.myRecordEditPermissions(selectedFactoryId)
+                        val refreshedModules = repository.listModulePermissions()
                         if (isSignedIn && isApproved && !isRemoved) {
                             myRecordEditPermissions = refreshed
+                            modulePermissions = refreshedModules
                         }
                     } catch (_: Exception) {
                         // Keep the last known permissions if the background refresh fails.
@@ -261,6 +267,25 @@ class BakeryAppState(private val scope: CoroutineScope) {
 
     fun isModuleAllowed(module: String): Boolean =
         isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
+
+    /** True when the owner explicitly set this module to `allowed` for this user. */
+    fun isModuleGranted(module: String): Boolean =
+        isOwner || (modulePermissions.firstOrNull { it.module == module }?.granted ?: false)
+
+    /** A blocked module stays hidden and inaccessible even when granted. */
+    fun isModuleBlocked(module: String): Boolean =
+        !isOwner && modulePermissions.firstOrNull { it.module == module }?.allowed == false
+
+    /**
+     * Visibility/access rule for a navigation module (Issue 3): blocked always
+     * wins, otherwise the role default or an explicit owner `allowed` override
+     * makes the destination visible and usable.
+     */
+    fun canAccessModule(module: String, roleAllows: Boolean): Boolean {
+        if (isOwner) return true
+        if (isModuleBlocked(module)) return false
+        return roleAllows || isModuleGranted(module)
+    }
 
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
@@ -452,16 +477,24 @@ class BakeryAppState(private val scope: CoroutineScope) {
             }
             // Every operational role needs the item/warehouse catalogues and live
             // balances for the pickers in stock, purchasing, sales and production.
-            if (canUseStockTools || canUsePurchasing || canUseSales || canUseProduction) {
+            // Explicit owner `allowed` overrides (022) surface a module the role
+            // would not normally see, so load its data whenever it is accessible.
+            val stockVisible = canAccessModule(AppModules.STOCK, canUseStockTools)
+            val purchasingVisible = canAccessModule(AppModules.PURCHASING, canUsePurchasing)
+            val salesVisible = canAccessModule(AppModules.SALES, canUseSales)
+            val productionVisible = canAccessModule(AppModules.PRODUCTION, canUseProduction)
+            if (stockVisible || purchasingVisible || salesVisible || productionVisible ||
+                canUseStockTools || canUsePurchasing || canUseSales || canUseProduction
+            ) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
                 balances = repository.listInventoryBalances(selectedFactoryId)
             }
-            if (canUseStockTools && isModuleAllowed(AppModules.STOCK)) {
+            if (stockVisible) {
                 ledger = repository.listStockLedger(selectedFactoryId)
                 transfers = repository.listTransfers()
             }
-            if (canUsePurchasing && isModuleAllowed(AppModules.PURCHASING)) {
+            if (purchasingVisible) {
                 suppliers = repository.listSuppliers(selectedFactoryId)
                 purchaseOrders = repository.listPurchaseOrders(selectedFactoryId)
                 purchaseOrderItems = repository.listPurchaseOrderItems(selectedFactoryId)
@@ -469,7 +502,7 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 supplierPayments = repository.listSupplierPayments(selectedFactoryId)
                 supplierBalances = repository.listSupplierBalances(selectedFactoryId)
             }
-            if (canUseSales && isModuleAllowed(AppModules.SALES)) {
+            if (salesVisible) {
                 customers = repository.listCustomers(selectedFactoryId)
                 salesOrders = repository.listSalesOrders(selectedFactoryId)
                 salesOrderItems = repository.listSalesOrderItems(selectedFactoryId)
@@ -478,7 +511,7 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 customerBalances = repository.listCustomerBalances(selectedFactoryId)
                 topDistributors = repository.listTopDistributors(selectedFactoryId)
             }
-            if (canUseProduction && isModuleAllowed(AppModules.PRODUCTION)) {
+            if (productionVisible) {
                 recipes = repository.listRecipes(selectedFactoryId)
                 recipeIngredients = repository.listRecipeIngredients(selectedFactoryId)
                 productionBatches = repository.listProductionBatches(selectedFactoryId)

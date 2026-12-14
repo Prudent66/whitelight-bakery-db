@@ -98,8 +98,13 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
                             }
                             Column {
                                 Text(money(balance?.outstanding ?: 0.0), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                                Text("Received ${money(balance?.receivedTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                Text("Total ${money(balance?.totalValue ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                                 Text("Paid ${money(balance?.paidTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                Text("Received ${money(balance?.receivedTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                val credit = balance?.overpaid ?: 0.0
+                                if (credit > 0.0) {
+                                    Text("Credit ${money(credit)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                }
                             }
                         }
                         if (state.canEditRecord("supplier")) {

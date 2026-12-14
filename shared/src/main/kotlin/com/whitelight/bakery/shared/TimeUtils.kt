@@ -33,3 +33,18 @@ fun RecordEditGrant.isExpired(nowMillis: Long = System.currentTimeMillis()): Boo
     expiresAt?.let { value ->
         parseIsoTimestampMillis(value)?.let { expiry -> nowMillis >= expiry } ?: false
     } ?: false
+
+/** True when the owner revoked the grant; usable even before expiry. */
+fun RecordEditGrant.isRevoked(): Boolean = revokedAt != null
+
+/**
+ * Single status label for grant rows, used by both Android and desktop so a
+ * revoked or expired grant is shown immediately instead of as "active".
+ */
+fun RecordEditGrant.statusLabel(nowMillis: Long = System.currentTimeMillis()): String = when {
+    isRevoked() -> "revoked"
+    !isActive -> if (consumedAt != null) "used" else "locked"
+    consumedAt != null -> "used"
+    isExpired(nowMillis) -> "expired"
+    else -> "active"
+}

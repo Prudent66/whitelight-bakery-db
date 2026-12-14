@@ -213,14 +213,18 @@ class DesktopAppState(private val scope: CoroutineScope) {
         scope.launch {
             var tick = 0
             while (true) {
-                delay(5_000)
+                // Second-level clock hides expired grants immediately; a
+                // five-second refresh picks up owner revocation promptly.
+                delay(1_000)
                 permissionClockMillis = System.currentTimeMillis()
                 tick += 1
-                if (tick % 3 == 0 && isSignedIn && isApproved && !isRemoved) {
+                if (tick % 5 == 0 && isSignedIn && isApproved && !isRemoved) {
                     try {
                         val refreshed = repository.myRecordEditPermissions(selectedFactoryId)
+                        val refreshedModules = repository.listModulePermissions()
                         if (isSignedIn && isApproved && !isRemoved) {
                             myRecordEditPermissions = refreshed
+                            modulePermissions = refreshedModules
                         }
                     } catch (_: Exception) {
                         // Keep the last known permissions if the background refresh fails.
@@ -232,6 +236,21 @@ class DesktopAppState(private val scope: CoroutineScope) {
 
     fun isModuleAllowed(module: String): Boolean =
         isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
+
+    /** True when the owner explicitly set this module to `allowed` for this user. */
+    fun isModuleGranted(module: String): Boolean =
+        isOwner || (modulePermissions.firstOrNull { it.module == module }?.granted ?: false)
+
+    /** A blocked module stays hidden and inaccessible even when granted. */
+    fun isModuleBlocked(module: String): Boolean =
+        !isOwner && modulePermissions.firstOrNull { it.module == module }?.allowed == false
+
+    /** Blocked always wins; otherwise role default or explicit `allowed` override. */
+    fun canAccessModule(module: String, roleAllows: Boolean): Boolean {
+        if (isOwner) return true
+        if (isModuleBlocked(module)) return false
+        return roleAllows || isModuleGranted(module)
+    }
 
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
@@ -332,16 +351,22 @@ class DesktopAppState(private val scope: CoroutineScope) {
             }
             // Every operational role needs the item/warehouse catalogues and live
             // balances for the pickers in stock, purchasing, sales and production.
-            if (isOwner || canUseStockTools || canUsePurchasing || canUseSales || canUseProduction) {
+            val stockVisible = canAccessModule(AppModules.STOCK, canUseStockTools)
+            val purchasingVisible = canAccessModule(AppModules.PURCHASING, canUsePurchasing)
+            val salesVisible = canAccessModule(AppModules.SALES, canUseSales)
+            val productionVisible = canAccessModule(AppModules.PRODUCTION, canUseProduction)
+            if (isOwner || stockVisible || purchasingVisible || salesVisible || productionVisible ||
+                canUseStockTools || canUsePurchasing || canUseSales || canUseProduction
+            ) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
                 balances = repository.listInventoryBalances(selectedFactoryId)
             }
-            if (isOwner) {
+            if (isOwner || stockVisible) {
                 ledger = repository.listStockLedger(selectedFactoryId)
                 transfers = repository.listTransfers()
             }
-            if (canUsePurchasing) {
+            if (purchasingVisible) {
                 suppliers = repository.listSuppliers(selectedFactoryId)
                 purchaseOrders = repository.listPurchaseOrders(selectedFactoryId)
                 purchaseOrderItems = repository.listPurchaseOrderItems(selectedFactoryId)
@@ -349,7 +374,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 supplierPayments = repository.listSupplierPayments(selectedFactoryId)
                 supplierBalances = repository.listSupplierBalances(selectedFactoryId)
             }
-            if (canUseSales) {
+            if (salesVisible) {
                 customers = repository.listCustomers(selectedFactoryId)
                 salesOrders = repository.listSalesOrders(selectedFactoryId)
                 salesOrderItems = repository.listSalesOrderItems(selectedFactoryId)
@@ -358,7 +383,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 customerBalances = repository.listCustomerBalances(selectedFactoryId)
                 topDistributors = repository.listTopDistributors(selectedFactoryId)
             }
-            if (canUseProduction) {
+            if (productionVisible) {
                 recipes = repository.listRecipes(selectedFactoryId)
                 recipeIngredients = repository.listRecipeIngredients(selectedFactoryId)
                 productionBatches = repository.listProductionBatches(selectedFactoryId)

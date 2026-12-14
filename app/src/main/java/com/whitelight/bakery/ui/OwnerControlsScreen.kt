@@ -36,6 +36,8 @@ import com.whitelight.bakery.shared.RecordEditGrant
 import com.whitelight.bakery.shared.buildOwnerCorrectionRecords
 import com.whitelight.bakery.shared.formatWholeQuantity
 import com.whitelight.bakery.shared.isExpired
+import com.whitelight.bakery.shared.isRevoked
+import com.whitelight.bakery.shared.statusLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingSpecFor
@@ -492,7 +494,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                     }
                     Spacer(Modifier.height(8.dp))
                     val activeGrantCount = state.recordEditGrants.count {
-                        it.isActive && it.consumedAt == null && !it.isExpired()
+                        it.isActive && it.consumedAt == null && !it.isRevoked() && !it.isExpired()
                     }
                     Text(
                         text = "Issued staff edit permissions (${state.recordEditGrants.size})",
@@ -513,8 +515,9 @@ fun OwnerControlsScreen(state: BakeryAppState) {
 
         items(
             state.recordEditGrants.sortedWith(
-                compareByDescending<RecordEditGrant> { it.isActive && it.consumedAt == null }
-                    .thenByDescending { it.grantedAt ?: "" },
+                compareByDescending<RecordEditGrant> {
+                    it.isActive && it.consumedAt == null && !it.isRevoked() && !it.isExpired()
+                }.thenByDescending { it.grantedAt ?: "" },
             ),
             key = { it.id },
         ) { grant ->
@@ -957,8 +960,7 @@ private fun GrantRow(
                     text = "$factory  |  " +
                         (if (grant.allowOnce) "one-time" else "until revoked") +
                         (grant.expiresAt?.let { "  |  expires ${it.take(16).replace('T', ' ')}" } ?: "") +
-                        (if (!grant.isActive || grant.consumedAt != null) "  |  locked"
-                        else if (grant.isExpired()) "  |  expired" else "  |  active"),
+                        "  |  ${grant.statusLabel()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -967,10 +969,10 @@ private fun GrantRow(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            if (grant.isActive && grant.consumedAt == null && !grant.isExpired()) {
+            if (grant.isActive && grant.consumedAt == null && !grant.isRevoked() && !grant.isExpired()) {
                 TextButton(onClick = onRevoke) { Text("Revoke") }
             } else {
-                Text("Locked", style = MaterialTheme.typography.labelSmall)
+                Text(grant.statusLabel(), style = MaterialTheme.typography.labelSmall)
             }
         }
     }

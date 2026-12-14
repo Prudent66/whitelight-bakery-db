@@ -105,16 +105,18 @@ private fun moduleIcon(title: String) = when (title) {
 @Composable
 private fun BakeryShell(state: BakeryAppState) {
     val modules = buildList {
-        if (state.canUseWorkforceTools && state.isModuleAllowed(AppModules.PAYROLL)) {
+        // A block always hides a module. Otherwise the role default OR an
+        // explicit per-user `allowed` module restriction shows it (Issue 3).
+        if (state.canAccessModule(AppModules.PAYROLL, state.canUseWorkforceTools)) {
             addAll(listOf("Staff", "Attendance", "Payroll"))
         }
-        if (state.canUseStockTools && state.isModuleAllowed(AppModules.STOCK)) {
+        if (state.canAccessModule(AppModules.STOCK, state.canUseStockTools)) {
             addAll(listOf("Stock", "Ledger", "Transfers"))
         }
-        if (state.canUsePurchasing && state.isModuleAllowed(AppModules.PURCHASING)) add("Purchasing")
-        if (state.canUseProduction && state.isModuleAllowed(AppModules.PRODUCTION)) add("Production")
-        if (state.canUseSales && state.isModuleAllowed(AppModules.SALES)) add("Sales")
-        if (state.isModuleAllowed(AppModules.REPORTS)) add("Reports")
+        if (state.canAccessModule(AppModules.PURCHASING, state.canUsePurchasing)) add("Purchasing")
+        if (state.canAccessModule(AppModules.PRODUCTION, state.canUseProduction)) add("Production")
+        if (state.canAccessModule(AppModules.SALES, state.canUseSales)) add("Sales")
+        if (state.canAccessModule(AppModules.REPORTS, true)) add("Reports")
         if (state.isOwner) {
             add("Users")
             add("Compliance")

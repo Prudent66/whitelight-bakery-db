@@ -103,6 +103,12 @@ data class ModuleRestriction(
 data class ModulePermission(
     val module: String,
     val allowed: Boolean = true,
+    /**
+     * True when the owner explicitly set this module to `allowed` for the
+     * signed-in user (022). Lets navigation surface a module the role would
+     * not normally see, while [allowed] still reflects an active block.
+     */
+    val granted: Boolean = false,
 )
 
 /** Mirrors public.employees (002). */
@@ -329,7 +335,14 @@ data class SupplierBalance(
     @SerialName("received_total") val receivedTotal: Double = 0.0,
     @SerialName("paid_total") val paidTotal: Double = 0.0,
     val outstanding: Double = 0.0,
-)
+    /** Non-cancelled purchase-order value (022); falls back to received value. */
+    @SerialName("ordered_total") val orderedTotal: Double = 0.0,
+    /** Portion of paid_total beyond the order/goods value, never hidden. */
+    val overpaid: Double = 0.0,
+) {
+    /** Authoritative Total / Goods total used by Purchasing, Payments and Suppliers. */
+    val totalValue: Double get() = if (orderedTotal > 0.0) orderedTotal else receivedTotal
+}
 
 /** Mirrors public.customers (005): distributors are flagged and typed. */
 @Serializable
@@ -629,6 +642,7 @@ data class RecordEditGrant(
     @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("consumed_at") val consumedAt: String? = null,
     @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("revoked_at") val revokedAt: String? = null,
     val notes: String? = null,
 )
 

@@ -103,10 +103,17 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                     selectedBalance?.let { balance ->
                         Text(
                             text = "Outstanding: ${money(balance.outstanding.coerceAtLeast(0.0))}  |  " +
-                                "Paid to date: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
+                                "Paid: ${money(balance.paidTotal)} of ${money(balance.totalValue)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        if (balance.overpaid > 0.0) {
+                            Text(
+                                text = "Credit with supplier: ${money(balance.overpaid)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     DecimalTextField(
@@ -228,7 +235,8 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                                 maxLines = 2,
                             )
                             Text(
-                                text = "Goods total: ${money(balance?.receivedTotal ?: 0.0)}  |  " +
+                                text = "Total: ${money(balance?.totalValue ?: 0.0)}  |  " +
+                                    "Paid: ${money(balance?.paidTotal ?: 0.0)}  |  " +
                                     "Outstanding: ${money((balance?.outstanding ?: 0.0).coerceAtLeast(0.0))}",
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.End,

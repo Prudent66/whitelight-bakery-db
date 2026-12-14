@@ -97,10 +97,17 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                     selectedBalance?.let { balance ->
                         Text(
                             "Outstanding: ${money(balance.outstanding.coerceAtLeast(0.0))}  |  " +
-                                "Paid to date: ${money(balance.paidTotal)} of ${money(balance.receivedTotal)}",
+                                "Paid: ${money(balance.paidTotal)} of ${money(balance.totalValue)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopPrimary,
                         )
+                        if (balance.overpaid > 0.0) {
+                            Text(
+                                "Credit with supplier: ${money(balance.overpaid)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     DesktopPickerMenu("Method", DESKTOP_PAYMENT_METHODS.map { it to it.replace('_', ' ') }, method) { method = it }
@@ -200,7 +207,8 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                                 maxLines = 2,
                             )
                             Text(
-                                "Goods total: ${money(balance?.receivedTotal ?: 0.0)}  |  " +
+                                "Total: ${money(balance?.totalValue ?: 0.0)}  |  " +
+                                    "Paid: ${money(balance?.paidTotal ?: 0.0)}  |  " +
                                     "Outstanding: ${money((balance?.outstanding ?: 0.0).coerceAtLeast(0.0))}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopPrimary,
