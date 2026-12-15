@@ -3,7 +3,8 @@
 - Last updated: 2026-12-16
 - Branch: `main`
 - Baseline before this work: `fba2be7`
-- Feature commit: `021ba7fbb8a2bf63ec07bffac9f00c8bd489709c`
+- Main feature commit: `021ba7fbb8a2bf63ec07bffac9f00c8bd489709c`
+- Security hardening commit: `23234c8d3ab45c89493d31067f72513d24e8c122`
 - Handoff commit: the commit that adds this file; use `git log -1 --format=%H -- .agent-drive/handoff.md`
 
 ## Completed in the feature commit
@@ -13,6 +14,7 @@
    - Pending issues do not reserve or deduct store stock. Approval deducts the store warehouse balance and credits the production balance.
    - Production batches now check and deduct only `production_material_balances`, with an append-only `production_material_ledger`.
    - Production Supervisors cannot read `inventory_balances` or `stock_ledger`; RLS and the stock helper RPCs return no store stock to them.
+   - `factory_snapshots` zeroes stock value/low-stock counts and `low_stock_alerts` returns no rows for Production Supervisors.
    - Store Keeper and Production Supervisor share one receipt view: serial number, item, whole physical quantity, factory, date, issuer and approver.
    - `Raw Materials` tab added under Production on Android and Desktop.
 
