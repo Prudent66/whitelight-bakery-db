@@ -80,20 +80,46 @@ fun SuppliersScreen(state: BakeryAppState) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Two clean columns: flexible supplier details on the
+                        // left, a right-aligned financial stack on the right.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${supplier.code}  -  ${supplier.name}",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                Text(
-                                    text = listOfNotNull(
-                                        supplier.contactPerson,
-                                        supplier.phone,
-                                        supplier.email,
-                                    ).joinToString("  |  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                                supplier.contactPerson?.takeIf { it.isNotBlank() }?.let { person ->
+                                    Text(
+                                        text = person,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                supplier.address?.takeIf { it.isNotBlank() }?.let { address ->
+                                    Text(
+                                        text = address,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                supplier.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                                    Text(
+                                        text = "Phone: $phone",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                supplier.email?.takeIf { it.isNotBlank() }?.let { email ->
+                                    Text(
+                                        text = email,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Text(
                                     text = "Terms: ${supplier.paymentTermsDays} days" +
                                         if (supplier.isActive) "" else "  |  Inactive",
@@ -101,28 +127,28 @@ fun SuppliersScreen(state: BakeryAppState) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Column {
+                            Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "Outstanding",
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                                Text(
-                                    text = money(balance?.outstanding ?: 0.0),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = "Total ${money(balance?.totalValue ?: 0.0)}",
+                                    text = "Total: ${money(balance?.totalValue ?: 0.0)}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 Text(
-                                    text = "Paid ${money(balance?.paidTotal ?: 0.0)}  |  " +
-                                        "Received ${money(balance?.receivedTotal ?: 0.0)}",
+                                    text = "Paid: ${money(balance?.paidTotal ?: 0.0)}",
                                     style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = "Received: ${money(balance?.receivedTotal ?: 0.0)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = "Outstanding: ${money(balance?.outstanding ?: 0.0)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 val credit = balance?.overpaid ?: 0.0
                                 if (credit > 0.0) {
                                     Text(
-                                        text = "Credit ${money(credit)}",
+                                        text = "Credit: ${money(credit)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.tertiary,
                                     )

@@ -82,28 +82,45 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row {
+                        // Two clean columns: flexible supplier details on the
+                        // left, a right-aligned financial stack on the right.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${supplier.code} - ${supplier.name}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                                Text(
-                                    text = listOfNotNull(supplier.contactPerson, supplier.phone, supplier.email).joinToString("  |  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopPrimary,
-                                )
+                                supplier.contactPerson?.takeIf { it.isNotBlank() }?.let { person ->
+                                    Text(person, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                                }
+                                supplier.address?.takeIf { it.isNotBlank() }?.let { address ->
+                                    Text(address, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                                }
+                                supplier.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                                    Text("Phone: $phone", style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                                }
+                                supplier.email?.takeIf { it.isNotBlank() }?.let { email ->
+                                    Text(email, style = MaterialTheme.typography.bodySmall, color = DesktopMuted)
+                                }
                                 Text(
                                     text = "Terms: ${supplier.paymentTermsDays} days" + if (supplier.isActive) "" else "  |  Inactive",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopPrimary,
+                                    color = DesktopMuted,
                                 )
                             }
-                            Column {
-                                Text(money(balance?.outstanding ?: 0.0), style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                                Text("Total ${money(balance?.totalValue ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
-                                Text("Paid ${money(balance?.paidTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
-                                Text("Received ${money(balance?.receivedTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Total: ${money(balance?.totalValue ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                Text("Paid: ${money(balance?.paidTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                Text("Received: ${money(balance?.receivedTotal ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                Text(
+                                    "Outstanding: ${money(balance?.outstanding ?: 0.0)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = DesktopPrimary,
+                                )
                                 val credit = balance?.overpaid ?: 0.0
                                 if (credit > 0.0) {
-                                    Text("Credit ${money(credit)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                    Text("Credit: ${money(credit)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                                 }
                             }
                         }
