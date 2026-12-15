@@ -822,6 +822,180 @@ as $$
       )
 $$;
 
+-- The reporting RPCs are security definer, so they must also hide store stock
+-- from a production supervisor. Production output/waste remain visible.
+create or replace function public.factory_snapshots(p_factory_id uuid default null)
+returns table (
+    factory_id uuid,
+    factory_code text,
+    factory_name text,
+    stock_value numeric,
+    low_stock_items bigint,
+    purchasing_spend numeric,
+    supplier_payables numeric,
+    sales_revenue numeric,
+    customer_receivables numeric,
+    production_output numeric,
+    production_waste numeric,
+    payroll_net numeric,
+    attendance_today bigint,
+    active_staff bigint
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    with stock as (
+        select b.factory_id,
+            pg_catalog.sum(b.quantity * b.weighted_avg_cost) as value,
+            pg_catalog.count(*) filter (
+                where i.reorder_threshold > 0 and b.quantity <= i.reorder_threshold
+            ) as low_count
+        from public.inventory_balances b
+        join public.items i on i.id = b.item_id
+        where not exists (
+            select 1 from public.profiles p
+            where p.id = auth.uid()
+              and p.is_active
+              and p.role = 'production_supervisor'
+        )
+        group by b.factory_id
+    ),
+    received_by_supplier as (
+        select gr.supplier_id, pg_catalog.sum(gr.quantity * gr.unit_cost) as total
+        from public.goods_receipts gr group by gr.supplier_id
+    ),
+    paid_by_supplier as (
+        select sp.supplier_id, pg_catalog.sum(sp.amount) as total
+        from public.supplier_payments sp group by sp.supplier_id
+    ),
+    purchasing as (
+        select s.factory_id,
+            coalesce(pg_catalog.sum(rb.total), 0) as spend,
+            coalesce(pg_catalog.sum(
+                greatest(coalesce(rb.total, 0) - coalesce(pb.total, 0), 0)
+            ), 0) as payables
+        from public.suppliers s
+        left join received_by_supplier rb on rb.supplier_id = s.id
+        left join paid_by_supplier pb on pb.supplier_id = s.id
+        group by s.factory_id
+    ),
+    delivered_by_customer as (
+        select d.customer_id, pg_catalog.sum(d.quantity * d.unit_price) as total
+        from public.deliveries d
+        where d.status = 'delivered'
+        group by d.customer_id
+    ),
+    paid_by_customer as (
+        select sp.customer_id, pg_catalog.sum(sp.amount) as total
+        from public.sales_payments sp group by sp.customer_id
+    ),
+    sales as (
+        select c.factory_id,
+            coalesce(pg_catalog.sum(db.total), 0) as revenue,
+            coalesce(pg_catalog.sum(
+                greatest(coalesce(db.total, 0) - coalesce(pb.total, 0), 0)
+            ), 0) as receivables
+        from public.customers c
+        left join delivered_by_customer db on db.customer_id = c.id
+        left join paid_by_customer pb on pb.customer_id = c.id
+        group by c.factory_id
+    ),
+    produced as (
+        select po.factory_id, pg_catalog.sum(po.produced_quantity) as qty
+        from public.production_outputs po
+        where po.status = 'posted'
+        group by po.factory_id
+    ),
+    wasted as (
+        select pw.factory_id, pg_catalog.sum(pw.quantity) as qty
+        from public.production_waste pw
+        where pw.status = 'posted'
+        group by pw.factory_id
+    ),
+    payroll as (
+        select pi.factory_id, pg_catalog.sum(pi.net_pay) as net
+        from public.payroll_items pi group by pi.factory_id
+    ),
+    attendance as (
+        select ar.factory_id,
+            pg_catalog.count(*) filter (where ar.status in ('present', 'late')) as present_count
+        from public.attendance_records ar
+        where ar.work_date = current_date
+        group by ar.factory_id
+    ),
+    staff as (
+        select e.factory_id,
+            pg_catalog.count(*) filter (where e.status = 'active') as active_count
+        from public.employees e group by e.factory_id
+    )
+    select f.id, f.code, f.name,
+        coalesce(stock.value, 0),
+        coalesce(stock.low_count, 0),
+        coalesce(purchasing.spend, 0),
+        coalesce(purchasing.payables, 0),
+        coalesce(sales.revenue, 0),
+        coalesce(sales.receivables, 0),
+        coalesce(produced.qty, 0),
+        coalesce(wasted.qty, 0),
+        coalesce(payroll.net, 0),
+        coalesce(attendance.present_count, 0),
+        coalesce(staff.active_count, 0)
+    from public.factories f
+    left join stock on stock.factory_id = f.id
+    left join purchasing on purchasing.factory_id = f.id
+    left join sales on sales.factory_id = f.id
+    left join produced on produced.factory_id = f.id
+    left join wasted on wasted.factory_id = f.id
+    left join payroll on payroll.factory_id = f.id
+    left join attendance on attendance.factory_id = f.id
+    left join staff on staff.factory_id = f.id
+    where public.can_access_factory(f.id)
+      and (p_factory_id is null or f.id = p_factory_id)
+    order by f.code
+$$;
+
+create or replace function public.low_stock_alerts(
+    p_factory_id uuid default null,
+    p_limit integer default 20
+)
+returns table (
+    factory_id uuid,
+    factory_code text,
+    item_id uuid,
+    item_code text,
+    item_name text,
+    warehouse_id uuid,
+    warehouse_code text,
+    quantity numeric,
+    reorder_threshold numeric
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select f.id, f.code, i.id, i.code, i.name, w.id, w.code,
+        b.quantity, i.reorder_threshold
+    from public.inventory_balances b
+    join public.items i on i.id = b.item_id
+    join public.warehouses w on w.id = b.warehouse_id
+    join public.factories f on f.id = b.factory_id
+    where i.reorder_threshold > 0
+      and b.quantity <= i.reorder_threshold
+      and public.can_access_factory(b.factory_id)
+      and not exists (
+          select 1 from public.profiles p
+          where p.id = auth.uid()
+            and p.is_active
+            and p.role = 'production_supervisor'
+      )
+      and (p_factory_id is null or b.factory_id = p_factory_id)
+    order by (i.reorder_threshold - b.quantity) desc, f.code, i.code
+    limit least(greatest(coalesce(p_limit, 20), 1), 100)
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 7. Unique receipt registry. Goods receipts and deliveries keep their
 --    per-receipt line rows (one receipt number per batch), while the registry
