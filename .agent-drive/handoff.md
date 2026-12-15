@@ -3,9 +3,10 @@
 - Last updated: 2026-12-16
 - Branch: `main`
 - Baseline before this work: `fba2be7`
-- This commit: `7d3ad780ffb76a447a2920f657f85ff208e01687`
+- Feature commit: `021ba7fbb8a2bf63ec07bffac9f00c8bd489709c`
+- Handoff commit: the commit that adds this file; use `git log -1 --format=%H -- .agent-drive/handoff.md`
 
-## Completed in this commit
+## Completed in the feature commit
 
 1. **Separate store vs production raw-material balances (Android + Windows Desktop)**
    - New store -> production issue flow: Owner/Store Keeper initiates; Production Supervisor/Owner approves.
