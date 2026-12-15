@@ -37,7 +37,6 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(DESKTOP_SALES_METHODS[0]) }
     var paymentDate by remember { mutableStateOf(desktopTodayIsoDate()) }
-    var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -96,13 +95,11 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text(
-                        text = "Bank transfer session ID, POS slip, or teller/receipt number " +
-                            "(leave blank for cash)",
+                        text = "Reference ID: generated automatically when saved " +
+                            "(REF-YYYYMM-######). No manual reference is required.",
                         style = MaterialTheme.typography.bodySmall,
                         color = DesktopMuted,
-                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -131,14 +128,13 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                                 paymentDate,
                                 value,
                                 method,
-                                reference.takeIf { it.isNotBlank() },
+                                null,
                                 notes.takeIf { it.isNotBlank() },
                             ) { error ->
                                 formError = error
                                 if (error == null) {
                                     amount = ""
                                     paymentDate = desktopTodayIsoDate()
-                                    reference = ""
                                     notes = ""
                                 }
                             }
@@ -187,7 +183,13 @@ fun DesktopSalesPaymentsScreen(state: DesktopAppState) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                        Text("Customer ${customerLabel(payment.customerId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                        Text(
+                            "Ref: ${payment.referenceCode ?: payment.paymentNumber}  |  " +
+                                "Customer ${customerLabel(payment.customerId)}  |  " +
+                                payment.method.replace('_', ' '),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DesktopPrimary,
+                        )
                         Text("Payment amount: ${money(payment.amount)}", style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
                         if (balance != null) {
                             Text(

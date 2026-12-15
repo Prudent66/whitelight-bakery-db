@@ -735,7 +735,7 @@ class BakeryRepository(
 
     suspend fun listSupplierPayments(factoryId: String?): List<SupplierPayment> {
         val filters = buildList {
-            add("select" to "id,factory_id,supplier_id,payment_number,payment_date,amount,method,reference,notes,created_at")
+            add("select" to "id,factory_id,supplier_id,payment_number,payment_date,amount,method,reference,reference_code,notes,created_at")
             add("order" to "payment_date.desc")
             if (factoryId != null) add("factory_id" to "eq.$factoryId")
         }
@@ -854,7 +854,7 @@ class BakeryRepository(
 
     suspend fun listSalesPayments(factoryId: String?): List<SalesPayment> {
         val filters = buildList {
-            add("select" to "id,factory_id,customer_id,payment_number,payment_date,amount,method,reference,notes,created_at")
+            add("select" to "id,factory_id,customer_id,payment_number,payment_date,amount,method,reference,reference_code,notes,created_at")
             add("order" to "payment_date.desc")
             if (factoryId != null) add("factory_id" to "eq.$factoryId")
         }
@@ -1168,6 +1168,39 @@ class BakeryRepository(
     suspend fun listBatchSummaries(factoryId: String?): List<BatchSummary> =
         rpcList("production_batch_summaries", ProductionFactoryRequest(factoryId))
 
+    // -----------------------------------------------------------------------
+    // Phase 23: separate store and production raw-material balances
+    // -----------------------------------------------------------------------
+    suspend fun listProductionMaterialBalances(factoryId: String?): List<ProductionMaterialBalance> =
+        rpcList("production_material_balances", ProductionFactoryRequest(factoryId))
+
+    suspend fun listProductionMaterialIssues(factoryId: String?): List<ProductionMaterialIssue> =
+        rpcList("production_material_issue_receipts", ProductionFactoryRequest(factoryId))
+
+    /** Issue store stock to production. It stays pending until the supervisor approves. */
+    suspend fun issueRawMaterialToProduction(
+        factoryId: String,
+        warehouseId: String,
+        itemId: String,
+        quantity: Double,
+        issueDate: String,
+        notes: String? = null,
+    ): String = rpcReturning(
+        "issue_raw_material_to_production",
+        IssueProductionMaterialRequest(factoryId, warehouseId, itemId, quantity, issueDate, notes),
+    )
+
+    suspend fun approveRawMaterialIssue(issueId: String): String = rpcReturning(
+        "approve_raw_material_issue",
+        ProductionMaterialIssueIdRequest(issueId),
+    )
+
+    suspend fun rejectRawMaterialIssue(issueId: String, reason: String? = null): String =
+        rpcReturning(
+            "reject_raw_material_issue",
+            RejectProductionMaterialRequest(issueId, reason),
+        )
+
     suspend fun createRecipe(
         factoryId: String,
         code: String,
@@ -1463,6 +1496,27 @@ class BakeryRepository(
     @Serializable
     private data class ProductionFactoryRequest(
         @SerialName("p_factory_id") val factoryId: String? = null,
+    )
+
+    @Serializable
+    private data class IssueProductionMaterialRequest(
+        @SerialName("p_factory_id") val factoryId: String,
+        @SerialName("p_warehouse_id") val warehouseId: String,
+        @SerialName("p_item_id") val itemId: String,
+        @SerialName("p_quantity") val quantity: Double,
+        @SerialName("p_issue_date") val issueDate: String,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class ProductionMaterialIssueIdRequest(
+        @SerialName("p_issue_id") val issueId: String,
+    )
+
+    @Serializable
+    private data class RejectProductionMaterialRequest(
+        @SerialName("p_issue_id") val issueId: String,
+        @SerialName("p_reason") val reason: String? = null,
     )
 
     @Serializable

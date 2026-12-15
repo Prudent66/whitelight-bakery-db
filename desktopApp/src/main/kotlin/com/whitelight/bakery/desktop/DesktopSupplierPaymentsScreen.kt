@@ -39,7 +39,6 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(DESKTOP_PAYMENT_METHODS[1]) }
     var paymentDate by remember { mutableStateOf(desktopTodayIsoDate()) }
-    var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -115,7 +114,12 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Reference ID: generated automatically when saved " +
+                            "(REF-YYYYMM-######). No manual reference is required.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopMuted,
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopDatePickerField(
@@ -139,14 +143,13 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                                 paymentDate,
                                 value,
                                 method,
-                                reference.takeIf { it.isNotBlank() },
+                                null,
                                 notes.takeIf { it.isNotBlank() },
                             ) { error ->
                                 formError = error
                                 if (error == null) {
                                     amount = ""
                                     paymentDate = desktopTodayIsoDate()
-                                    reference = ""
                                     notes = ""
                                 }
                             }
@@ -192,7 +195,13 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                            Text("Supplier ${supplierLabel(payment.supplierId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            Text(
+                                "Ref: ${payment.referenceCode ?: payment.paymentNumber}  |  " +
+                                    "Supplier ${supplierLabel(payment.supplierId)}  |  " +
+                                    payment.method.replace('_', ' '),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                            )
                         }
                         Column(
                             modifier = Modifier.weight(1f),

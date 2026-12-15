@@ -184,14 +184,14 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                 correctionDate = it.paymentDate
                 correctionAmount = it.amount.toString()
                 correctionMethod = it.method
-                correctionReference = it.reference.orEmpty()
+                correctionReference = it.referenceCode ?: it.reference.orEmpty()
                 correctionNotes = it.notes.orEmpty()
             }
             "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == id }?.let {
                 correctionDate = it.paymentDate
                 correctionAmount = it.amount.toString()
                 correctionMethod = it.method
-                correctionReference = it.reference.orEmpty()
+                correctionReference = it.referenceCode ?: it.reference.orEmpty()
                 correctionNotes = it.notes.orEmpty()
             }
             "sales_order" -> state.salesOrders.firstOrNull { it.id == id }?.let {
@@ -699,11 +699,13 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                                 correctionMethod,
                                 modifier = Modifier.weight(1f),
                             ) { correctionMethod = it }
-                            OutlinedTextField(
-                                value = correctionReference,
-                                onValueChange = { correctionReference = it },
-                                label = { Text("Reference (optional)") },
-                                singleLine = true,
+                            val referenceText = correctionReference
+                                .takeIf { it.isNotBlank() }
+                                ?: "generated automatically when saved"
+                            Text(
+                                text = "Reference ID: $referenceText",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopMuted,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -757,7 +759,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                                                     paymentDate = correctionDate,
                                                     amount = amount,
                                                     method = correctionMethod,
-                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    reference = null,
                                                     notes = correctionNotes.takeIf { it.isNotBlank() },
                                                     onComplete = finish,
                                                 )
@@ -767,7 +769,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                                                     paymentDate = correctionDate,
                                                     amount = amount,
                                                     method = correctionMethod,
-                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    reference = null,
                                                     notes = correctionNotes.takeIf { it.isNotBlank() },
                                                     onComplete = finish,
                                                 )

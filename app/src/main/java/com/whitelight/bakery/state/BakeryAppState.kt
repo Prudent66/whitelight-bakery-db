@@ -30,6 +30,8 @@ import com.whitelight.bakery.shared.ModuleRestriction
 import com.whitelight.bakery.shared.PenaltyRule
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.ProductionConsumption
+import com.whitelight.bakery.shared.ProductionMaterialBalance
+import com.whitelight.bakery.shared.ProductionMaterialIssue
 import com.whitelight.bakery.shared.ProductionOutput
 import com.whitelight.bakery.shared.ProductionWaste
 import com.whitelight.bakery.shared.PayrollItem
@@ -131,7 +133,6 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
     val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.PRODUCTION_SUPERVISOR ||
         role == BakeryRole.STORE_KEEPER
     val canApproveTransfers: Boolean get() = role == BakeryRole.OWNER
     val canUsePurchasing: Boolean get() = role == BakeryRole.OWNER ||
@@ -166,6 +167,12 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.STORE_KEEPER
     val canManageProduction: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR
+    /** Only the owner and store keeper may send store stock to production. */
+    val canIssueProductionMaterials: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.STORE_KEEPER
+    /** Only the production supervisor (or owner) may receive/approve that stock. */
+    val canApproveProductionMaterials: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
 
     /** Owners and approved all-factories staff may choose the factory scope. */
@@ -228,6 +235,12 @@ class BakeryAppState(private val scope: CoroutineScope) {
     var productionOutputs by mutableStateOf<List<ProductionOutput>>(emptyList())
         private set
     var productionWaste by mutableStateOf<List<ProductionWaste>>(emptyList())
+        private set
+    /** Production-only raw material balance, separate from the store balance (023). */
+    var productionMaterialBalances by mutableStateOf<List<ProductionMaterialBalance>>(emptyList())
+        private set
+    /** Store -> production issue receipts shared by the store keeper and supervisor. */
+    var productionMaterialIssues by mutableStateOf<List<ProductionMaterialIssue>>(emptyList())
         private set
     var batchSummaries by mutableStateOf<List<BatchSummary>>(emptyList())
         private set
@@ -519,6 +532,10 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 productionOutputs = repository.listProductionOutputs(selectedFactoryId)
                 productionWaste = repository.listProductionWaste(selectedFactoryId)
                 batchSummaries = repository.listBatchSummaries(selectedFactoryId)
+                productionMaterialBalances =
+                    repository.listProductionMaterialBalances(selectedFactoryId)
+                productionMaterialIssues =
+                    repository.listProductionMaterialIssues(selectedFactoryId)
             }
             // Reporting is scoped by RLS and hidden entirely when the reports module is blocked.
             if (isModuleAllowed(AppModules.REPORTS)) {
@@ -940,6 +957,31 @@ class BakeryAppState(private val scope: CoroutineScope) {
 
     fun cancelProductionBatch(batchId: String, onComplete: (String?) -> Unit) =
         productionAction(onComplete) { repository.cancelProductionBatch(batchId) }
+
+    fun issueRawMaterialToProduction(
+        factoryId: String,
+        warehouseId: String,
+        itemId: String,
+        quantity: Double,
+        issueDate: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.issueRawMaterialToProduction(
+            factoryId, warehouseId, itemId, quantity, issueDate, notes,
+        )
+    }
+
+    fun approveProductionMaterialIssue(issueId: String, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.approveRawMaterialIssue(issueId) }
+
+    fun rejectProductionMaterialIssue(
+        issueId: String,
+        reason: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.rejectRawMaterialIssue(issueId, reason)
+    }
 
     private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         if (isSaving) {

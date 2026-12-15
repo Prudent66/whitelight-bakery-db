@@ -29,6 +29,8 @@ import com.whitelight.bakery.shared.ModuleRestriction
 import com.whitelight.bakery.shared.PenaltyRule
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.ProductionConsumption
+import com.whitelight.bakery.shared.ProductionMaterialBalance
+import com.whitelight.bakery.shared.ProductionMaterialIssue
 import com.whitelight.bakery.shared.ProductionOutput
 import com.whitelight.bakery.shared.ProductionWaste
 import com.whitelight.bakery.shared.PayrollItem
@@ -102,6 +104,9 @@ class DesktopAppState(private val scope: CoroutineScope) {
         role == BakeryRole.STORE_KEEPER
     val canUseProduction: Boolean get() = isOwner
     val canManageProduction: Boolean get() = isOwner
+    /** The desktop app is owner-only, so the owner may issue and approve. */
+    val canIssueProductionMaterials: Boolean get() = isOwner
+    val canApproveProductionMaterials: Boolean get() = isOwner
 
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
         private set
@@ -169,6 +174,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
     var productionOutputs by mutableStateOf<List<ProductionOutput>>(emptyList())
         private set
     var productionWaste by mutableStateOf<List<ProductionWaste>>(emptyList())
+        private set
+    /** Production-only raw material balance, separate from the store balance (023). */
+    var productionMaterialBalances by mutableStateOf<List<ProductionMaterialBalance>>(emptyList())
+        private set
+    /** Store -> production issue receipts shared by the store keeper and supervisor. */
+    var productionMaterialIssues by mutableStateOf<List<ProductionMaterialIssue>>(emptyList())
         private set
     var batchSummaries by mutableStateOf<List<BatchSummary>>(emptyList())
         private set
@@ -391,6 +402,10 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 productionOutputs = repository.listProductionOutputs(selectedFactoryId)
                 productionWaste = repository.listProductionWaste(selectedFactoryId)
                 batchSummaries = repository.listBatchSummaries(selectedFactoryId)
+                productionMaterialBalances =
+                    repository.listProductionMaterialBalances(selectedFactoryId)
+                productionMaterialIssues =
+                    repository.listProductionMaterialIssues(selectedFactoryId)
             }
             if (isOwner) {
                 factorySnapshots = repository.listFactorySnapshots(selectedFactoryId)
@@ -934,6 +949,31 @@ class DesktopAppState(private val scope: CoroutineScope) {
 
     fun cancelProductionBatch(batchId: String, onComplete: (String?) -> Unit) =
         productionAction(onComplete) { repository.cancelProductionBatch(batchId) }
+
+    fun issueRawMaterialToProduction(
+        factoryId: String,
+        warehouseId: String,
+        itemId: String,
+        quantity: Double,
+        issueDate: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.issueRawMaterialToProduction(
+            factoryId, warehouseId, itemId, quantity, issueDate, notes,
+        )
+    }
+
+    fun approveProductionMaterialIssue(issueId: String, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.approveRawMaterialIssue(issueId) }
+
+    fun rejectProductionMaterialIssue(
+        issueId: String,
+        reason: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.rejectRawMaterialIssue(issueId, reason)
+    }
 
     private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         if (isSaving) {

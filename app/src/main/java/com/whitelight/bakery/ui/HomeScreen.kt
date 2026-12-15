@@ -119,6 +119,7 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("New purchase order", "Purchasing", "Orders", AppModules.PURCHASING),
         HomeQuickAction("Production batch", "Production", "Batches", AppModules.PRODUCTION),
         HomeQuickAction("New sales order", "Sales", "Orders", AppModules.SALES),
+        HomeQuickAction("Raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
         HomeQuickAction("Record attendance", "Attendance", permission = AppModules.PAYROLL),
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),
     )
@@ -140,13 +141,14 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("Stock entry / opening stock", "Stock", permission = AppModules.STOCK),
         HomeQuickAction("Stock ledger", "Ledger", permission = AppModules.STOCK),
         HomeQuickAction("Receive purchase goods", "Purchasing", "Receipts", AppModules.PURCHASING),
+        HomeQuickAction("Issue raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
     )
     BakeryRole.PRODUCTION_SUPERVISOR -> listOf(
         HomeQuickAction("New recipe", "Production", "Recipes", AppModules.PRODUCTION),
         HomeQuickAction("New production batch", "Production", "Batches", AppModules.PRODUCTION),
         HomeQuickAction("Record output", "Production", "Outputs", AppModules.PRODUCTION),
         HomeQuickAction("Record waste", "Production", "Waste", AppModules.PRODUCTION),
-        HomeQuickAction("Stock movement", "Stock", permission = AppModules.STOCK),
+        HomeQuickAction("Approve raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
     )
     BakeryRole.ACCOUNTS_PAYROLL_OFFICER -> listOf(
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),

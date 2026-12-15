@@ -46,11 +46,11 @@ from `BuildConfig` at build time; on Desktop they are read at runtime from
 `whitelight.supabaseAnonKey`). The desktop dashboard accepts only a signed-in
 `owner`; any other role is blocked with a message pointing to the Android app.
 
-Apply all fourteen migrations with the Supabase CLI or SQL editor:
+Apply all migrations with the Supabase CLI or SQL editor:
 
 ```sh
 supabase link --project-ref <your-project-ref>
-supabase db push   # 001 ... 013 + 014_phase14_user_recovery_and_access.sql
+supabase db push   # 001 ... 023 (run 023 after 022)
 ```
 
 After the first owner signs in, promote that account (see the bootstrap comment at
@@ -85,6 +85,7 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/009_phase9_compliance_penalties_restrictions.sql` | SLA/deduction rules, penalty evaluation/waiver/payroll application, module restrictions with RLS enforcement, complete app removal |
 | `supabase/migrations/010_phase10_registration_approval_hardening.sql` | Auto-confirms registration emails while keeping profiles pending, backfills existing accounts, and recreates the approval, delivery-dispatch and recipe RPCs with `btrim(text)` instead of the invalid `pg_catalog.trim(text)` |
 | `supabase/migrations/014_phase14_user_recovery_and_access.sql` | One-tap restore clears `is_removed` and the `'all'` module block; `manageable_profiles()` exposes removed users; approved role/factory reassignment including all factories; owner-only `set_user_password()` bcrypt RPC; auto-generated recipe code/name |
+| `supabase/migrations/023_phase23_store_production_stock_payment_refs_and_receipt_serials.sql` | Separate store vs production raw-material balances with issue/approval receipts, production-only batch consumption, automatic `REF-YYYYMM-000001` payment references and a unique receipt registry |
 
 ## Roles and platform access
 

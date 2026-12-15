@@ -40,7 +40,6 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(SALES_PAYMENT_METHODS[0]) }
     var paymentDate by remember { mutableStateOf(todayIsoDate()) }
-    var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -113,13 +112,11 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text(
-                        text = "Bank transfer session ID, POS slip, or teller/receipt number " +
-                            "(leave blank for cash)",
+                        text = "Reference ID: generated automatically when saved " +
+                            "(REF-YYYYMM-######). No manual reference is required.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -142,14 +139,13 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                                     paymentDate = paymentDate,
                                     amount = value,
                                     method = method,
-                                    reference = reference.takeIf { it.isNotBlank() },
+                                    reference = null,
                                     notes = notes.takeIf { it.isNotBlank() },
                                 ) { error ->
                                     formError = error
                                     if (error == null) {
                                         amount = ""
                                         paymentDate = todayIsoDate()
-                                        reference = ""
                                         notes = ""
                                     }
                                 }
@@ -204,7 +200,11 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium)
                             Text(customerLabel(payment.customerId), style = MaterialTheme.typography.bodyMedium)
-                            Text(payment.method + (payment.reference?.let { "  |  $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Ref: ${payment.referenceCode ?: payment.paymentNumber}  |  " +
+                                    payment.method.replace('_', ' '),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Text(
                                 text = "Payment amount: ${money(payment.amount)}",
                                 style = MaterialTheme.typography.bodyMedium,

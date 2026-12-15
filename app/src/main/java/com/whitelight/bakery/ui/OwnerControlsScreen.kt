@@ -192,14 +192,14 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                 correctionDate = it.paymentDate
                 correctionAmount = it.amount.toString()
                 correctionMethod = it.method
-                correctionReference = it.reference.orEmpty()
+                correctionReference = it.referenceCode ?: it.reference.orEmpty()
                 correctionNotes = it.notes.orEmpty()
             }
             "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == id }?.let {
                 correctionDate = it.paymentDate
                 correctionAmount = it.amount.toString()
                 correctionMethod = it.method
-                correctionReference = it.reference.orEmpty()
+                correctionReference = it.referenceCode ?: it.reference.orEmpty()
                 correctionNotes = it.notes.orEmpty()
             }
             "sales_order" -> state.salesOrders.firstOrNull { it.id == id }?.let {
@@ -722,12 +722,13 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                             onSelect = { correctionMethod = it },
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = correctionReference,
-                            onValueChange = { correctionReference = it },
-                            label = { Text("Reference (optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
+                        val referenceText = correctionReference
+                            .takeIf { it.isNotBlank() }
+                            ?: "generated automatically when the payment was saved"
+                        Text(
+                            text = "Reference ID: $referenceText",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -779,7 +780,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                                                     paymentDate = correctionDate,
                                                     amount = amount,
                                                     method = correctionMethod,
-                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    reference = null,
                                                     notes = correctionNotes.takeIf { it.isNotBlank() },
                                                     onComplete = finish,
                                                 )
@@ -789,7 +790,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                                                     paymentDate = correctionDate,
                                                     amount = amount,
                                                     method = correctionMethod,
-                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    reference = null,
                                                     notes = correctionNotes.takeIf { it.isNotBlank() },
                                                     onComplete = finish,
                                                 )

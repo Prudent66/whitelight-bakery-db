@@ -294,7 +294,10 @@ data class SupplierPayment(
     @SerialName("payment_date") val paymentDate: String,
     val amount: Double = 0.0,
     val method: String = "bank_transfer",
+    /** Legacy manual reference; kept nullable for old rows. New rows never set it. */
     val reference: String? = null,
+    /** Unique database-generated REF-YYYYMM-000001 (023). */
+    @SerialName("reference_code") val referenceCode: String? = null,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -396,7 +399,10 @@ data class SalesPayment(
     @SerialName("payment_date") val paymentDate: String,
     val amount: Double = 0.0,
     val method: String = "cash",
+    /** Legacy manual reference; kept nullable for old rows. New rows never set it. */
     val reference: String? = null,
+    /** Unique database-generated REF-YYYYMM-000001 (023). */
+    @SerialName("reference_code") val referenceCode: String? = null,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -545,6 +551,55 @@ data class ProductionWaste(
     val reason: String? = null,
     @SerialName("unit_cost") val unitCost: Double = 0.0,
     val status: String = "pending",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/**
+ * Mirrors public.production_material_balances() (023): raw materials that have
+ * been issued by the store and approved by the production supervisor. This is
+ * the only balance production batches may consume; it is separate from the
+ * store keeper's inventory_balances.
+ */
+@Serializable
+data class ProductionMaterialBalance(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("item_kind") val itemKind: String = "raw_material",
+    @SerialName("item_unit") val itemUnit: String = "pcs",
+    val quantity: Double = 0.0,
+    @SerialName("weighted_avg_cost") val weightedAvgCost: Double = 0.0,
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+/**
+ * Mirrors public.production_material_issue_receipts() (023). One row is one
+ * store->production receipt shared by the store keeper and the supervisor.
+ */
+@Serializable
+data class ProductionMaterialIssue(
+    @SerialName("issue_id") val issueId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("issue_number") val issueNumber: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("item_unit") val itemUnit: String,
+    @SerialName("warehouse_id") val warehouseId: String,
+    val quantity: Double = 0.0,
+    @SerialName("issue_date") val issueDate: String,
+    val status: String = "pending_approval",
+    val notes: String? = null,
+    @SerialName("issued_by") val issuedBy: String? = null,
+    @SerialName("issued_by_name") val issuedByName: String? = null,
+    @SerialName("issued_at") val issuedAt: String? = null,
+    @SerialName("approved_by") val approvedBy: String? = null,
+    @SerialName("approved_by_name") val approvedByName: String? = null,
+    @SerialName("approved_at") val approvedAt: String? = null,
+    @SerialName("rejected_by") val rejectedBy: String? = null,
+    @SerialName("rejected_by_name") val rejectedByName: String? = null,
+    @SerialName("rejected_at") val rejectedAt: String? = null,
+    @SerialName("rejection_reason") val rejectionReason: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 
