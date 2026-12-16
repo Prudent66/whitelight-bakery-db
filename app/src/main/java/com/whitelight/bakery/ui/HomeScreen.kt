@@ -57,10 +57,18 @@ fun HomeScreen(
         Spacer(Modifier.height(12.dp))
         SectionTitle("At a glance")
 
+        val transferCard: List<@Composable () -> Unit> =
+            if (state.canAccessModule(AppModules.STOCK, state.canUseTransfers)) {
+                listOf<@Composable () -> Unit>(
+                    { InfoCard("Transfers", "${state.transfers.size}", "inter-factory movements") },
+                )
+            } else {
+                emptyList()
+            }
         val overviewCards: List<@Composable () -> Unit> = listOf(
             { InfoCard("Staff", "${state.employees.size}", "employees in scope") },
             { InfoCard("Items", "${state.items.size}", "catalogue entries") },
-            { InfoCard("Transfers", "${state.transfers.size}", "inter-factory movements") },
+        ) + transferCard + listOf(
             { InfoCard("Sales orders", "${state.salesOrders.size}", "orders in scope") },
         )
         ResponsiveCardRow(cards = overviewCards)
@@ -124,7 +132,6 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),
     )
     BakeryRole.FACTORY_MANAGER -> listOf(
-        HomeQuickAction("New transfer", "Transfers", permission = AppModules.STOCK),
         HomeQuickAction("New purchase order", "Purchasing", "Orders", AppModules.PURCHASING),
         HomeQuickAction("New production batch", "Production", "Batches", AppModules.PRODUCTION),
         HomeQuickAction("New sales order", "Sales", "Orders", AppModules.SALES),

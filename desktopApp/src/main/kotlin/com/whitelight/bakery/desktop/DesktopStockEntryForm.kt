@@ -32,6 +32,7 @@ import com.whitelight.bakery.shared.packagingNote
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingTotal
 import com.whitelight.bakery.shared.withPackagingNote
+import kotlin.math.floor
 
 private data class DesktopStockMovementKind(
     val type: String,
@@ -78,6 +79,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
     val selectedItem = state.items.firstOrNull { it.id == itemId }
     val stockFactoryId = selectedWarehouse?.factoryId ?: state.selectedFactoryId
     val isRawMaterial = selectedItem?.isTransferableRawMaterial() == true
+    val isRawMaterialIssue = isRawMaterial && kind.type == "issue"
     val spec: PackagingSpec? = selectedItem
         ?.takeIf { isRawMaterial }
         ?.let { packagingSpecFor(it, bagSizeKg, litresPerGallon) }
@@ -180,6 +182,19 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                 },
                                 kindIndex.toString(),
                             ) { kindIndex = it.toIntOrNull() ?: 0 }
+                            if (isRawMaterialIssue) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = if (state.canIssueProductionMaterials) {
+                                        "Store stock is deducted now. A pending raw-material receipt is created for the " +
+                                            "Production Supervisor to approve into production."
+                                    } else {
+                                        "Only the owner or store keeper can issue raw materials to production."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (state.canIssueProductionMaterials) DesktopMuted else MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             OutlinedTextField(
@@ -223,6 +238,10 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                         quantity == null || quantity <= 0
                                     ) {
                                         formError = "Choose a warehouse and item, then enter a positive quantity."
+                                    } else if (isRawMaterialIssue && !state.canIssueProductionMaterials) {
+                                        formError = "Only the owner or store keeper can issue raw materials to production."
+                                    } else if (isRawMaterialIssue && quantity != floor(quantity)) {
+                                        formError = "Raw material issues must be a whole number of physical units."
                                     } else {
                                         val packaging = spec
                                         val baseQuantity = packaging
@@ -245,9 +264,14 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                         ) { error: String? ->
                                             formError = error
                                             if (error == null) {
-                                                formSuccess = "Stock movement posted: " +
-                                                    "${formatWholeQuantity(quantity)} x " +
-                                                    "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}."
+                                                val posted = "${formatWholeQuantity(quantity)} x " +
+                                                    "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}"
+                                                formSuccess = if (isRawMaterialIssue) {
+                                                    "Raw material issue posted: $posted. Store stock was deducted and " +
+                                                        "a pending receipt was sent to the Production Supervisor."
+                                                } else {
+                                                    "Stock movement posted: $posted."
+                                                }
                                                 quantityText = ""
                                                 unitCostText = ""
                                                 notes = ""

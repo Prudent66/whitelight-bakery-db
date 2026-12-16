@@ -111,7 +111,10 @@ private fun BakeryShell(state: BakeryAppState) {
             addAll(listOf("Staff", "Attendance", "Payroll"))
         }
         if (state.canAccessModule(AppModules.STOCK, state.canUseStockTools)) {
-            addAll(listOf("Stock", "Ledger", "Transfers"))
+            addAll(listOf("Stock", "Ledger"))
+        }
+        if (state.canAccessModule(AppModules.STOCK, state.canUseTransfers)) {
+            add("Transfers")
         }
         if (state.canAccessModule(AppModules.PURCHASING, state.canUsePurchasing)) add("Purchasing")
         if (state.canAccessModule(AppModules.PRODUCTION, state.canUseProduction)) add("Production")

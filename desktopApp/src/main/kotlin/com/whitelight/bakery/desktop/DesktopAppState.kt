@@ -100,7 +100,9 @@ class DesktopAppState(private val scope: CoroutineScope) {
     // Owner-only desktop: full stock and production control across every factory.
     val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.PRODUCTION_SUPERVISOR ||
+        role == BakeryRole.STORE_KEEPER
+    /** Transfers are strictly for the owner and store keeper unless the stock module is explicitly granted. */
+    val canUseTransfers: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.STORE_KEEPER
     val canUseProduction: Boolean get() = isOwner
     val canManageProduction: Boolean get() = isOwner

@@ -50,7 +50,7 @@ Apply all migrations with the Supabase CLI or SQL editor:
 
 ```sh
 supabase link --project-ref <your-project-ref>
-supabase db push   # 001 ... 023 (run 023 after 022)
+supabase db push   # 001 ... 024 (run 024 after 023)
 ```
 
 After the first owner signs in, promote that account (see the bootstrap comment at
@@ -86,6 +86,7 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/010_phase10_registration_approval_hardening.sql` | Auto-confirms registration emails while keeping profiles pending, backfills existing accounts, and recreates the approval, delivery-dispatch and recipe RPCs with `btrim(text)` instead of the invalid `pg_catalog.trim(text)` |
 | `supabase/migrations/014_phase14_user_recovery_and_access.sql` | One-tap restore clears `is_removed` and the `'all'` module block; `manageable_profiles()` exposes removed users; approved role/factory reassignment including all factories; owner-only `set_user_password()` bcrypt RPC; auto-generated recipe code/name |
 | `supabase/migrations/023_phase23_store_production_stock_payment_refs_and_receipt_serials.sql` | Separate store vs production raw-material balances with issue/approval receipts, production-only batch consumption, automatic `REF-YYYYMM-000001` payment references and a unique receipt registry |
+| `supabase/migrations/024_phase24_store_issue_linkage_transfers_and_account_approval.sql` | Link Stock/Ledger raw-material `Issue / stock out` to a pending Production Supervisor receipt (no double deduction; rejection restores store stock), restrict Transfers creation to owner/store keeper unless the stock module is explicitly granted, and confirm/unban approved accounts atomically so approved staff can sign in immediately |
 
 ## Roles and platform access
 
@@ -95,10 +96,10 @@ the Kotlin `UserRole` enum are kept in sync).
 
 | Role | Android app | Staff / Attendance / Payroll | Stock / Ledger / Transfers | Purchasing | Production | Sales | Reports | Desktop dashboard |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | allowed (all tabs) | yes; "All Factories" switcher | yes; approves/dispatch/receives transfers | yes; full access | yes; full control across all factories | yes; full access + top distributors | company + all factories + audit | allowed (all tabs) |
-| `factory_manager` | allowed | yes; own factory only | yes; raises transfer requests | yes; creates/approves POs | yes; recipes and batches in own factory | yes; confirms orders, dispatches deliveries | own factory summary | blocked — use Android app |
-| `production_supervisor` | allowed | no | yes; raises transfer requests | no | yes; recipes and batches in own factory | no | own factory stock + production | blocked — use Android app |
-| `store_keeper` | allowed | no | yes; raises transfer requests | yes; creates POs and posts receipts | read-only recipes, batches, outputs and waste | no | own factory stock + purchasing | blocked — use Android app |
+| `owner` | allowed (all tabs) | yes; "All Factories" switcher | yes; issues to production and approves/dispatches/receives transfers | yes; full access | yes; full control across all factories | yes; full access + top distributors | company + all factories + audit | allowed (all tabs) |
+| `factory_manager` | allowed | yes; own factory only | Stock / Ledger only; no Transfers by default | yes; creates/approves POs | yes; recipes and batches in own factory | yes; confirms orders, dispatches deliveries | own factory summary | blocked — use Android app |
+| `production_supervisor` | allowed | no | no — uses Production Raw Materials and Finished Goods only (explicit per-user module grant overrides Transfers visibility) | no | yes; approves store raw-material issues into production and runs recipes/batches in own factory | no | own factory stock + production | blocked — use Android app |
+| `store_keeper` | allowed | no | yes; issues raw materials to production and creates transfers | yes; creates POs and posts receipts | reads recipes/batches; issues raw materials to production | no | own factory stock + purchasing | blocked — use Android app |
 | `sales_delivery_officer` | allowed | no | no | no | no | yes; creates orders, dispatches/completes deliveries, records payments | own factory sales summary | blocked — use Android app |
 | `accounts_payroll_officer` | allowed | yes; own factory only | no | yes; records supplier payments | no | yes; records customer payments | own factory payroll + payables/receivables | blocked — use Android app |
 
@@ -107,9 +108,11 @@ sign-in is blocked. Android remains open to all six roles **after owner approval
 New registrations are unapproved/inactive and see "Awaiting Owner Approval" instead
 of operational data on both apps. Registration does not require email confirmation:
 Phase 10 auto-confirms the auth email while keeping the profile pending, so the
-owner-only Users tab (Android and Desktop) is the single approval gate. It approves
-accounts, assigns one of the six roles, and selects any factory from
-`public.factories`; owner accounts are never pinned to a factory.
+owner-only Users tab (Android and Desktop) is the single approval gate. Migration
+024 confirms/unbans the GoTrue account atomically when a profile is approved, so
+approved staff can sign in immediately. Approval assigns one of the six roles and
+selects any factory from `public.factories`; owner accounts are never pinned to a
+factory.
 
 ## Frozen factories and warehouses
 

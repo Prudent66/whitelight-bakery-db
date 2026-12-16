@@ -134,6 +134,9 @@ class BakeryAppState(private val scope: CoroutineScope) {
     val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.STORE_KEEPER
+    /** Transfers are strictly for the owner and store keeper unless the stock module is explicitly granted. */
+    val canUseTransfers: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.STORE_KEEPER
     val canApproveTransfers: Boolean get() = role == BakeryRole.OWNER
     val canUsePurchasing: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
@@ -505,6 +508,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
             }
             if (stockVisible) {
                 ledger = repository.listStockLedger(selectedFactoryId)
+            }
+            if (canAccessModule(AppModules.STOCK, canUseTransfers)) {
                 transfers = repository.listTransfers()
             }
             if (purchasingVisible) {

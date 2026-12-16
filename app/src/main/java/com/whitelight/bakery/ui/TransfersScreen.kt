@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.isTransferableRawMaterial
 import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
@@ -40,12 +41,18 @@ import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.White
 
-/** Site staff raise requests; only the owner can approve, dispatch and receive. */
+/** Owner/store keeper transfer requests; only the owner can approve, dispatch and receive. */
 @Composable
 fun TransfersScreen(
     state: BakeryAppState,
     onNavigate: ((String, String?) -> Unit)? = null,
 ) {
+    if (!state.canAccessModule(AppModules.STOCK, state.canUseTransfers)) {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            EmptyState("Transfers are available to the owner and store keeper.")
+        }
+        return
+    }
     var showForm by remember { mutableStateOf(false) }
     var itemId by remember { mutableStateOf<String?>(null) }
     var sourceWarehouseId by remember { mutableStateOf<String?>(null) }
