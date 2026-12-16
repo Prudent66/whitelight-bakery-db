@@ -65,12 +65,13 @@ fun HomeScreen(
             } else {
                 emptyList()
             }
-        val overviewCards: List<@Composable () -> Unit> = listOf(
-            { InfoCard("Staff", "${state.employees.size}", "employees in scope") },
-            { InfoCard("Items", "${state.items.size}", "catalogue entries") },
-        ) + transferCard + listOf(
-            { InfoCard("Sales orders", "${state.salesOrders.size}", "orders in scope") },
-        )
+        val overviewCards: List<@Composable () -> Unit> =
+            listOf<@Composable () -> Unit>(
+                { InfoCard("Staff", "${state.employees.size}", "employees in scope") },
+                { InfoCard("Items", "${state.items.size}", "catalogue entries") },
+            ) + transferCard + listOf<@Composable () -> Unit>(
+                { InfoCard("Sales orders", "${state.salesOrders.size}", "orders in scope") },
+            )
         ResponsiveCardRow(cards = overviewCards)
 
         val quickActions = homeQuickActions(state.role)
