@@ -1,12 +1,13 @@
 # Whitelight Bakery - Agent Handoff
 
-- Last updated: 2026-12-16
+- Last updated: 2026-12-17
 - Branch: `main`
 - Baseline before this work: `fba2be7`
 - Main feature commit: `021ba7fbb8a2bf63ec07bffac9f00c8bd489709c`
 - Security hardening commit: `23234c8d3ab45c89493d31067f72513d24e8c122`
 - Phase 24 feature commit: `318b77d87d7f096a1215fcd40c77a03fd309877a`
 - Phase 24 follow-up fix commit (Compose typing): `858cb4356f6c6ff9ad1a7659b972d5495673058f`
+- Phase 25 feature commit: `360b5e1ec7c4de75038f61f07f412b1d9ecafc00`
 - Handoff commit: the commit that updates this file; use `git log -1 --format=%H -- .agent-drive/handoff.md`
 
 ## Completed in the feature commit
@@ -55,27 +56,42 @@
    - Migration 024 also recreates the registration email-confirmation trigger, backfills existing unconfirmed accounts, clears bans on already-approved profiles, and adds a `profiles` trigger that confirms/unbans the auth account whenever a profile becomes approved/active/non-removed.
    - Approved staff can sign in immediately; no more stuck "Waiting for Owner Approval" state.
 
+## Completed in Phase 25 (`360b5e1`)
+
+1. **Save payment RPC signature mismatch fixed (Android + Windows Desktop)**
+   - Migration `025_fix_payment_rpc_signature.sql` recreates `public.record_supplier_payment` and `public.record_sales_payment` with `p_reference text default null` and `p_notes text default null` so PostgREST resolves the clients' named calls when optional arguments are omitted.
+   - `p_reference` remains ignored and the insert passes `reference = null`, so the existing trigger always generates `REF-YYYYMM-000001`.
+   - Both functions keep `security definer`, empty `search_path`, `authenticated`-only execute grants, `public`/`anon` revokes, and end with `notify pgrst, 'reload schema';`.
+   - The shared `BakeryRepository` is used by both Android and Desktop; no client payload change was needed. There is no `record_customer_payment` RPC (sales payments use `record_sales_payment`) and no payment RPC accepts `p_purchase_order_id`.
+
+2. **Production Supervisor nav/dashboard cleanup (Android + Windows Desktop)**
+   - Shared `canUseStockTools(role)` no longer includes `PRODUCTION_SUPERVISOR`; added shared `canUseTransfers(role)` for Owner/Store Keeper. Both Android and Desktop state use these helpers.
+   - Android navigation hides `Transfers`, `Stock` and `Ledger` for Production Supervisors by default; `Factories` is shown for them only when multiple factories are visible. The Home Transfers card and `TransfersScreen` guard use the module-aware helper, and warehouse balances/ledger/transfers are not loaded for Production Supervisors unless the stock module is accessible.
+   - Desktop sidebar and dashboard quick entries are role/module-aware through `canAccessDestination()`; a Production Supervisor default view is Overview (Home), Factories only if multi-factory, Production and Reports, never Transfers or warehouse Stock/Ledger. `OwnerAccessGate` remains Owner-only.
+   - An explicit per-user non-blocked `stock` module override still surfaces Stock/Ledger/Transfers visibility; blocked modules always win. `README.md` updated for migration 025 and role behavior.
+
 ## Database migrations to run in Supabase (Run without RLS)
 
 Run in order in the Supabase SQL Editor with **"Run without RLS"**:
 
 - `supabase/migrations/023_phase23_store_production_stock_payment_refs_and_receipt_serials.sql` (if not already applied)
-- `supabase/migrations/024_phase24_store_issue_linkage_transfers_and_account_approval.sql` **apply now, after 023**
+- `supabase/migrations/024_phase24_store_issue_linkage_transfers_and_account_approval.sql` (if not already applied)
+- `supabase/migrations/025_fix_payment_rpc_signature.sql` **apply now, after 024**
 
-Both are additive/idempotent and end with `notify pgrst, 'reload schema';`. Do not remove or rewrite migrations `001`-`023`; `024` is additive.
+All are additive/idempotent and end with `notify pgrst, 'reload schema';`. Do not remove or rewrite migrations `001`-`024`; `025` is additive.
 
-> Apply `023` before signing in with the phase 23 clients (payment lists select `reference_code`), and apply `024` before using these phase 24 builds.
+> Apply `023` before signing in with the phase 23 clients (payment lists select `reference_code`), apply `024` before using phase 24 features, and apply `025` before using Save payment with these phase 25 builds.
 
 ## Verification
 
 - GitHub Actions jobs: `Android debug APK` and `Windows desktop EXE` on push to `main`.
-- Final Phase 24 CI run `49875466003` on `858cb4356f6c6ff9ad1a7659b972d5495673058f`: **both `Android debug APK` and `Windows desktop EXE` passed**.
-- The first Phase 24 run `49873688336` on `318b77d` passed Windows desktop but failed Android compilation on the conditional Home overview card lambda typing; fixed by `858cb43` and re-verified.
+- Phase 25 CI run `50033908535` on `360b5e1ec7c4de75038f61f07f412b1d9ecafc00`: **both `Android debug APK` and `Windows desktop EXE` passed**.
+- Final Phase 24 CI run `49875466003` on `858cb4356f6c6ff9ad1a7659b972d5495673058f`: both `Android debug APK` and `Windows desktop EXE` passed.
 - Both jobs must pass before this handoff is considered complete.
 
 ## Next role
 
-**Sales Manager is next.** Build the Sales Manager role and features on top of Phase 24 (`858cb43`) after applying migration `024`.
+**Sales Manager is next.** Build the Sales Manager role and features on top of Phase 25 (`360b5e1`) after applying migrations `024` and `025`.
 
 ## Constraints preserved
 
