@@ -76,6 +76,13 @@ fun HomeScreen(
 
         val quickActions = homeQuickActions(state.role)
             .filter { it.permission == null || state.isModuleAllowed(it.permission) }
+            .filter { action ->
+                when (action.module) {
+                    "Stock", "Ledger" -> state.canUseStockModule
+                    "Transfers" -> state.canUseTransfersModule
+                    else -> true
+                }
+            }
         if (quickActions.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             SectionTitle("Quick entry")

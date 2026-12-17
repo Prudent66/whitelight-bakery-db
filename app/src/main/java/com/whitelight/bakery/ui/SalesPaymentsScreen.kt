@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.paymentOverpaymentError
+import com.whitelight.bakery.shared.remainingPaymentBalance
 import com.whitelight.bakery.state.BakeryAppState
 
 private val SALES_PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "pos", "other")
@@ -50,6 +52,16 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
         state.customerBalances.firstOrNull { it.customerId == customerId }
 
     val selectedBalance = balanceFor(customerId)
+    val selectedRemaining = if (customerId == null) {
+        null
+    } else {
+        selectedBalance?.let { remainingPaymentBalance(it.deliveredTotal, it.paidTotal) } ?: 0.0
+    }
+    val overpaymentWarning = if (selectedRemaining != null) {
+        paymentOverpaymentError(amount.toDoubleOrNull() ?: 0.0, selectedRemaining)
+    } else {
+        null
+    }
 
     BakeryLazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -127,31 +139,47 @@ fun SalesPaymentsScreen(state: BakeryAppState) {
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Spacer(Modifier.height(8.dp))
-                    ErrorBanner(formError, onDismiss = { formError = null })
+                    ErrorBanner(
+                        message = overpaymentWarning ?: formError,
+                        onDismiss = if (overpaymentWarning == null) {
+                            { formError = null }
+                        } else {
+                            null
+                        },
+                    )
                     Button(
                         onClick = {
                             val value = amount.toDoubleOrNull()
                             if (customerId == null || value == null || value <= 0) {
                                 formError = "Choose a customer and enter a positive amount."
                             } else {
-                                state.recordSalesPayment(
-                                    customerId = customerId!!,
-                                    paymentDate = paymentDate,
-                                    amount = value,
-                                    method = method,
-                                    reference = null,
-                                    notes = notes.takeIf { it.isNotBlank() },
-                                ) { error ->
-                                    formError = error
-                                    if (error == null) {
-                                        amount = ""
-                                        paymentDate = todayIsoDate()
-                                        notes = ""
+                                val remaining = selectedBalance?.let {
+                                    remainingPaymentBalance(it.deliveredTotal, it.paidTotal)
+                                } ?: 0.0
+                                val overpayment = paymentOverpaymentError(value, remaining)
+                                if (overpayment != null) {
+                                    formError = overpayment
+                                } else {
+                                    state.recordSalesPayment(
+                                        customerId = customerId!!,
+                                        paymentDate = paymentDate,
+                                        amount = value,
+                                        method = method,
+                                        reference = null,
+                                        notes = notes.takeIf { it.isNotBlank() },
+                                    ) { error ->
+                                        formError = error
+                                        if (error == null) {
+                                            amount = ""
+                                            paymentDate = todayIsoDate()
+                                            notes = ""
+                                        }
                                     }
                                 }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = !state.isSaving && overpaymentWarning == null,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(

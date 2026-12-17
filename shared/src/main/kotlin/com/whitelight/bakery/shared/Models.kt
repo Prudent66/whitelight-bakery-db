@@ -772,6 +772,33 @@ open class BakeryException(message: String) : Exception(message)
 /** A 401 from PostgREST/GoTrue; the repository attempts one token refresh and retry. */
 class BakeryAuthException(message: String) : BakeryException(message)
 
+/** Exact warning shown whenever a payment would push Total Paid past Total Balance. */
+const val TOTAL_PAID_EXCEEDS_BALANCE_MESSAGE =
+    "The Total Paid must not be greater than the Total Balance."
+
+/** Formats a payment amount/balance for user-facing overpayment messages. */
+fun formatPaymentBalance(value: Double): String {
+    val format = java.text.NumberFormat.getNumberInstance(java.util.Locale.US)
+    format.minimumFractionDigits = 2
+    format.maximumFractionDigits = 2
+    return format.format(value)
+}
+
+/** Remaining balance that can still be paid (never negative). */
+fun remainingPaymentBalance(totalBalance: Double, totalPaid: Double): Double =
+    (totalBalance - totalPaid).coerceAtLeast(0.0)
+
+/** Overpayment error with the remaining balance, or null when the amount fits. */
+fun paymentOverpaymentError(amount: Double, remainingBalance: Double): String? {
+    val remaining = remainingBalance.coerceAtLeast(0.0)
+    if (amount <= 0.0 || amount <= remaining) return null
+    return "$TOTAL_PAID_EXCEEDS_BALANCE_MESSAGE Remaining balance: ${formatPaymentBalance(remaining)}."
+}
+
+/** Stock, ledger and transfers are never available to Production Supervisors. */
+fun isStockForbiddenForRole(role: BakeryRole?): Boolean =
+    role == BakeryRole.PRODUCTION_SUPERVISOR
+
 /** The three roles allowed to use Staff / Attendance / Payroll tools on Android. */
 fun canUseWorkforceTools(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||

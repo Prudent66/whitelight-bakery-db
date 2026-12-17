@@ -9,6 +9,9 @@ import com.whitelight.bakery.shared.canUseProduction as roleCanUseProduction
 import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
 import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
 import com.whitelight.bakery.shared.canUseWorkforceTools as roleCanUseWorkforceTools
+import com.whitelight.bakery.shared.isStockForbiddenForRole
+import com.whitelight.bakery.shared.paymentOverpaymentError
+import com.whitelight.bakery.shared.remainingPaymentBalance
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.AuditLogEntry
 import com.whitelight.bakery.shared.CompliancePenalty
@@ -249,12 +252,18 @@ class DesktopAppState(private val scope: CoroutineScope) {
         }
     }
 
-    fun isModuleAllowed(module: String): Boolean =
-        isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
+    fun isModuleAllowed(module: String): Boolean {
+        if (isOwner) return true
+        if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
+        return modulePermissions.firstOrNull { it.module == module }?.allowed ?: true
+    }
 
     /** True when the owner explicitly set this module to `allowed` for this user. */
-    fun isModuleGranted(module: String): Boolean =
-        isOwner || (modulePermissions.firstOrNull { it.module == module }?.granted ?: false)
+    fun isModuleGranted(module: String): Boolean {
+        if (isOwner) return true
+        if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
+        return modulePermissions.firstOrNull { it.module == module }?.granted ?: false
+    }
 
     /** A blocked module stays hidden and inaccessible even when granted. */
     fun isModuleBlocked(module: String): Boolean =
@@ -263,31 +272,35 @@ class DesktopAppState(private val scope: CoroutineScope) {
     /** Blocked always wins; otherwise role default or explicit `allowed` override. */
     fun canAccessModule(module: String, roleAllows: Boolean): Boolean {
         if (isOwner) return true
+        if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
         if (isModuleBlocked(module)) return false
         return roleAllows || isModuleGranted(module)
     }
 
-    /** Warehouse Stock/Ledger visibility, including explicit per-user stock grants. */
+    /** Warehouse Stock/Ledger visibility; Production Supervisors are always excluded. */
     val canUseStockModule: Boolean
-        get() = canAccessModule(AppModules.STOCK, canUseStockTools)
+        get() = !isStockForbiddenForRole(role) &&
+            canAccessModule(AppModules.STOCK, canUseStockTools)
 
-    /** Transfers visibility, including explicit per-user stock grants. */
+    /** Transfers visibility; Production Supervisors are always excluded. */
     val canUseTransfersModule: Boolean
-        get() = canAccessModule(AppModules.STOCK, canUseTransfers)
+        get() = !isStockForbiddenForRole(role) &&
+            canAccessModule(AppModules.STOCK, canUseTransfers)
 
     /**
      * Sidebar/dashboard destination visibility. Production Supervisors only
      * get Overview, Production, Reports and Factories when multi-factory;
-     * Transfers/Stock/Ledger stay hidden unless the owner explicitly grants
-     * the stock module.
+     * Transfers/Stock/Ledger are always hidden regardless of module overrides.
      */
     fun canAccessDestination(title: String): Boolean = when (title) {
         "Overview", "Home" -> true
         "Factories" -> role != BakeryRole.PRODUCTION_SUPERVISOR || factories.size > 1
         "Staff", "Attendance", "Payroll" ->
             canAccessModule(AppModules.PAYROLL, canUseWorkforceTools)
-        "Stock", "Ledger" -> canUseStockModule
-        "Transfers" -> canUseTransfersModule
+        "Stock", "Ledger" ->
+            !isStockForbiddenForRole(role) && canUseStockModule
+        "Transfers" ->
+            !isStockForbiddenForRole(role) && canUseTransfersModule
         "Purchasing" -> canAccessModule(AppModules.PURCHASING, canUsePurchasing)
         "Production" -> canAccessModule(AppModules.PRODUCTION, canUseProduction)
         "Sales" -> canAccessModule(AppModules.SALES, canUseSales)
@@ -409,10 +422,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 items = emptyList()
                 warehouses = emptyList()
             }
-            // Production Supervisors never load the store warehouse balance
-            // unless the stock module is explicitly granted.
-            val loadWarehouseBalances = isOwner || stockVisible || purchasingVisible || salesVisible ||
-                (productionVisible && role != BakeryRole.PRODUCTION_SUPERVISOR)
+            // Production Supervisors never load the store warehouse balance.
+            val loadWarehouseBalances = if (isStockForbiddenForRole(role)) {
+                false
+            } else {
+                isOwner || stockVisible || purchasingVisible || salesVisible || productionVisible
+            }
             if (loadWarehouseBalances) {
                 balances = repository.listInventoryBalances(selectedFactoryId)
             } else {
@@ -863,8 +878,16 @@ class DesktopAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = purchasingAction(onComplete) {
-        repository.recordSupplierPayment(supplierId, paymentDate, amount, method, reference, notes)
+    ) {
+        val balance = supplierBalances.firstOrNull { it.supplierId == supplierId }
+        val remaining = balance?.let { remainingPaymentBalance(it.totalValue, it.paidTotal) } ?: 0.0
+        paymentOverpaymentError(amount, remaining)?.let { message ->
+            onComplete(message)
+            return
+        }
+        purchasingAction(onComplete) {
+            repository.recordSupplierPayment(supplierId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     private fun purchasingAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
@@ -931,8 +954,16 @@ class DesktopAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = salesAction(onComplete) {
-        repository.recordSalesPayment(customerId, paymentDate, amount, method, reference, notes)
+    ) {
+        val balance = customerBalances.firstOrNull { it.customerId == customerId }
+        val remaining = balance?.let { remainingPaymentBalance(it.deliveredTotal, it.paidTotal) } ?: 0.0
+        paymentOverpaymentError(amount, remaining)?.let { message ->
+            onComplete(message)
+            return
+        }
+        salesAction(onComplete) {
+            repository.recordSalesPayment(customerId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     private fun salesAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
@@ -1193,8 +1224,21 @@ class DesktopAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = ownerAction(onComplete) {
-        repository.ownerUpdateSalesPayment(paymentId, paymentDate, amount, method, reference, notes)
+    ) {
+        val payment = salesPayments.firstOrNull { it.id == paymentId }
+        val balance = payment?.let { row ->
+            customerBalances.firstOrNull { it.customerId == row.customerId }
+        }
+        if (payment != null && balance != null) {
+            val remaining = balance.deliveredTotal - balance.paidTotal + payment.amount
+            paymentOverpaymentError(amount, remaining)?.let { message ->
+                onComplete(message)
+                return
+            }
+        }
+        ownerAction(onComplete) {
+            repository.ownerUpdateSalesPayment(paymentId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     fun ownerUpdateSupplierPayment(
@@ -1205,8 +1249,21 @@ class DesktopAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = ownerAction(onComplete) {
-        repository.ownerUpdateSupplierPayment(paymentId, paymentDate, amount, method, reference, notes)
+    ) {
+        val payment = supplierPayments.firstOrNull { it.id == paymentId }
+        val balance = payment?.let { row ->
+            supplierBalances.firstOrNull { it.supplierId == row.supplierId }
+        }
+        if (payment != null && balance != null) {
+            val remaining = balance.totalValue - balance.paidTotal + payment.amount
+            paymentOverpaymentError(amount, remaining)?.let { message ->
+                onComplete(message)
+                return
+            }
+        }
+        ownerAction(onComplete) {
+            repository.ownerUpdateSupplierPayment(paymentId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     fun ownerUpdateSalesOrder(
