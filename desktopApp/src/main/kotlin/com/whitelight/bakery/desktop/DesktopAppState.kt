@@ -5,6 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.shared.AppModules
+import com.whitelight.bakery.shared.canUseProduction as roleCanUseProduction
+import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
+import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
+import com.whitelight.bakery.shared.canUseWorkforceTools as roleCanUseWorkforceTools
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.AuditLogEntry
 import com.whitelight.bakery.shared.CompliancePenalty
@@ -97,14 +101,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
     val canConfirmSalesOrders: Boolean get() = isOwner
     val canRecordSalesPayments: Boolean get() = isOwner
     val canCreatePayrollRun: Boolean get() = isOwner
+    val canUseWorkforceTools: Boolean get() = roleCanUseWorkforceTools(role)
     // Owner-only desktop: full stock and production control across every factory.
-    val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.STORE_KEEPER
+    val canUseStockTools: Boolean get() = roleCanUseStockTools(role)
     /** Transfers are strictly for the owner and store keeper unless the stock module is explicitly granted. */
-    val canUseTransfers: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.STORE_KEEPER
-    val canUseProduction: Boolean get() = isOwner
+    val canUseTransfers: Boolean get() = roleCanUseTransfers(role)
+    val canUseProduction: Boolean get() = roleCanUseProduction(role)
     val canManageProduction: Boolean get() = isOwner
     /** The desktop app is owner-only, so the owner may issue and approve. */
     val canIssueProductionMaterials: Boolean get() = isOwner
@@ -265,6 +267,35 @@ class DesktopAppState(private val scope: CoroutineScope) {
         return roleAllows || isModuleGranted(module)
     }
 
+    /** Warehouse Stock/Ledger visibility, including explicit per-user stock grants. */
+    val canUseStockModule: Boolean
+        get() = canAccessModule(AppModules.STOCK, canUseStockTools)
+
+    /** Transfers visibility, including explicit per-user stock grants. */
+    val canUseTransfersModule: Boolean
+        get() = canAccessModule(AppModules.STOCK, canUseTransfers)
+
+    /**
+     * Sidebar/dashboard destination visibility. Production Supervisors only
+     * get Overview, Production, Reports and Factories when multi-factory;
+     * Transfers/Stock/Ledger stay hidden unless the owner explicitly grants
+     * the stock module.
+     */
+    fun canAccessDestination(title: String): Boolean = when (title) {
+        "Overview", "Home" -> true
+        "Factories" -> role != BakeryRole.PRODUCTION_SUPERVISOR || factories.size > 1
+        "Staff", "Attendance", "Payroll" ->
+            canAccessModule(AppModules.PAYROLL, canUseWorkforceTools)
+        "Stock", "Ledger" -> canUseStockModule
+        "Transfers" -> canUseTransfersModule
+        "Purchasing" -> canAccessModule(AppModules.PURCHASING, canUsePurchasing)
+        "Production" -> canAccessModule(AppModules.PRODUCTION, canUseProduction)
+        "Sales" -> canAccessModule(AppModules.SALES, canUseSales)
+        "Reports" -> canAccessModule(AppModules.REPORTS, true)
+        "Users", "Compliance", "Owner Controls" -> isOwner
+        else -> false
+    }
+
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
     var attendanceDate by mutableStateOf(today())
@@ -364,7 +395,8 @@ class DesktopAppState(private val scope: CoroutineScope) {
             }
             // Every operational role needs the item/warehouse catalogues and live
             // balances for the pickers in stock, purchasing, sales and production.
-            val stockVisible = canAccessModule(AppModules.STOCK, canUseStockTools)
+            val stockVisible = canUseStockModule
+            val transfersVisible = canUseTransfersModule
             val purchasingVisible = canAccessModule(AppModules.PURCHASING, canUsePurchasing)
             val salesVisible = canAccessModule(AppModules.SALES, canUseSales)
             val productionVisible = canAccessModule(AppModules.PRODUCTION, canUseProduction)
@@ -373,11 +405,28 @@ class DesktopAppState(private val scope: CoroutineScope) {
             ) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
+            } else {
+                items = emptyList()
+                warehouses = emptyList()
+            }
+            // Production Supervisors never load the store warehouse balance
+            // unless the stock module is explicitly granted.
+            val loadWarehouseBalances = isOwner || stockVisible || purchasingVisible || salesVisible ||
+                (productionVisible && role != BakeryRole.PRODUCTION_SUPERVISOR)
+            if (loadWarehouseBalances) {
                 balances = repository.listInventoryBalances(selectedFactoryId)
+            } else {
+                balances = emptyList()
             }
             if (isOwner || stockVisible) {
                 ledger = repository.listStockLedger(selectedFactoryId)
+            } else {
+                ledger = emptyList()
+            }
+            if (isOwner || transfersVisible) {
                 transfers = repository.listTransfers()
+            } else {
+                transfers = emptyList()
             }
             if (purchasingVisible) {
                 suppliers = repository.listSuppliers(selectedFactoryId)

@@ -50,7 +50,7 @@ Apply all migrations with the Supabase CLI or SQL editor:
 
 ```sh
 supabase link --project-ref <your-project-ref>
-supabase db push   # 001 ... 024 (run 024 after 023)
+supabase db push   # 001 ... 025 (run 025 after 024)
 ```
 
 After the first owner signs in, promote that account (see the bootstrap comment at
@@ -87,6 +87,7 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/014_phase14_user_recovery_and_access.sql` | One-tap restore clears `is_removed` and the `'all'` module block; `manageable_profiles()` exposes removed users; approved role/factory reassignment including all factories; owner-only `set_user_password()` bcrypt RPC; auto-generated recipe code/name |
 | `supabase/migrations/023_phase23_store_production_stock_payment_refs_and_receipt_serials.sql` | Separate store vs production raw-material balances with issue/approval receipts, production-only batch consumption, automatic `REF-YYYYMM-000001` payment references and a unique receipt registry |
 | `supabase/migrations/024_phase24_store_issue_linkage_transfers_and_account_approval.sql` | Link Stock/Ledger raw-material `Issue / stock out` to a pending Production Supervisor receipt (no double deduction; rejection restores store stock), restrict Transfers creation to owner/store keeper unless the stock module is explicitly granted, and confirm/unban approved accounts atomically so approved staff can sign in immediately |
+| `supabase/migrations/025_fix_payment_rpc_signature.sql` | Default the optional `p_reference` / `p_notes` payment RPC arguments so PostgREST resolves `record_supplier_payment` and `record_sales_payment` when the clients omit them, while keeping `p_reference` ignored and `REF-YYYYMM-000001` auto-generated |
 
 ## Roles and platform access
 
@@ -98,7 +99,7 @@ the Kotlin `UserRole` enum are kept in sync).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `owner` | allowed (all tabs) | yes; "All Factories" switcher | yes; issues to production and approves/dispatches/receives transfers | yes; full access | yes; full control across all factories | yes; full access + top distributors | company + all factories + audit | allowed (all tabs) |
 | `factory_manager` | allowed | yes; own factory only | Stock / Ledger only; no Transfers by default | yes; creates/approves POs | yes; recipes and batches in own factory | yes; confirms orders, dispatches deliveries | own factory summary | blocked — use Android app |
-| `production_supervisor` | allowed | no | no — uses Production Raw Materials and Finished Goods only (explicit per-user module grant overrides Transfers visibility) | no | yes; approves store raw-material issues into production and runs recipes/batches in own factory | no | own factory stock + production | blocked — use Android app |
+| `production_supervisor` | allowed | no | no — uses Production Raw Materials and Finished Goods only (an explicit per-user non-blocked stock grant overrides Stock / Ledger / Transfers visibility) | no | yes; approves store raw-material issues into production and runs recipes/batches in own factory | no | own factory stock + production | blocked — use Android app |
 | `store_keeper` | allowed | no | yes; issues raw materials to production and creates transfers | yes; creates POs and posts receipts | reads recipes/batches; issues raw materials to production | no | own factory stock + purchasing | blocked — use Android app |
 | `sales_delivery_officer` | allowed | no | no | no | no | yes; creates orders, dispatches/completes deliveries, records payments | own factory sales summary | blocked — use Android app |
 | `accounts_payroll_officer` | allowed | yes; own factory only | no | yes; records supplier payments | no | yes; records customer payments | own factory payroll + payables/receivables | blocked — use Android app |

@@ -58,7 +58,7 @@ fun HomeScreen(
         SectionTitle("At a glance")
 
         val transferCard: List<@Composable () -> Unit> =
-            if (state.canAccessModule(AppModules.STOCK, state.canUseTransfers)) {
+            if (state.canUseTransfersModule) {
                 listOf<@Composable () -> Unit>(
                     { InfoCard("Transfers", "${state.transfers.size}", "inter-factory movements") },
                 )

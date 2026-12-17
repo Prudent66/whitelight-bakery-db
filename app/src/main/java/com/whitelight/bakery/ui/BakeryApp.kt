@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.shared.AppModules
+import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.AppBackground
 import com.whitelight.bakery.theme.BakeryHeadingStyle
@@ -110,10 +111,10 @@ private fun BakeryShell(state: BakeryAppState) {
         if (state.canAccessModule(AppModules.PAYROLL, state.canUseWorkforceTools)) {
             addAll(listOf("Staff", "Attendance", "Payroll"))
         }
-        if (state.canAccessModule(AppModules.STOCK, state.canUseStockTools)) {
+        if (state.canUseStockModule) {
             addAll(listOf("Stock", "Ledger"))
         }
-        if (state.canAccessModule(AppModules.STOCK, state.canUseTransfers)) {
+        if (state.canUseTransfersModule) {
             add("Transfers")
         }
         if (state.canAccessModule(AppModules.PURCHASING, state.canUsePurchasing)) add("Purchasing")
@@ -128,7 +129,10 @@ private fun BakeryShell(state: BakeryAppState) {
     }
     val destinations = buildList {
         add("Home")
-        add("Factories")
+        // Production Supervisors only get Factories when they cover multiple sites.
+        if (state.role != BakeryRole.PRODUCTION_SUPERVISOR || state.factories.size > 1) {
+            add("Factories")
+        }
         addAll(modules)
         add("Settings")
     }

@@ -95,13 +95,17 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
     var salesInitialTab by remember { mutableStateOf<String?>(null) }
     var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
     var productionInitialTab by remember { mutableStateOf<String?>(null) }
+    val visibleModules = DESKTOP_MODULES.filter { state.canAccessDestination(it.title) }
+    LaunchedEffect(visibleModules.size) {
+        if (tab >= visibleModules.size) tab = 0
+    }
     val navigateToModule: (String, String?) -> Unit = { module, subTab ->
         when (module) {
             "Sales" -> salesInitialTab = subTab
             "Purchasing" -> purchasingInitialTab = subTab
             "Production" -> productionInitialTab = subTab
         }
-        val index = DESKTOP_MODULES.indexOfFirst { it.title == module }
+        val index = visibleModules.indexOfFirst { it.title == module }
         if (index >= 0) tab = index
     }
 
@@ -114,7 +118,8 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
         // autoCollapse only seeds the initial state; the toggle always wins so the
         // user can expand the sidebar again on a narrow window.
         val isCollapsed = collapsed
-        val selectedTitle = DESKTOP_MODULES.getOrNull(tab)?.title ?: "Overview"
+        val selectedModule = visibleModules.getOrNull(tab) ?: visibleModules.firstOrNull()
+        val selectedTitle = selectedModule?.title ?: "Overview"
         val expandedSidebarWidth = when {
             maxWidth < 560.dp -> 200.dp
             compactWindow -> 220.dp
@@ -133,6 +138,7 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
             )
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 DesktopSidebar(
+                    modules = visibleModules,
                     selectedTab = tab,
                     collapsed = isCollapsed,
                     expandedWidth = expandedSidebarWidth,
@@ -156,8 +162,22 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                     CompositionLocalProvider(
                         LocalDesktopContentInsets provides (if (compactWindow) 16.dp else 24.dp),
                     ) {
-                        when (tab) {
-                            0 -> OwnerDashboardScreen(
+                        when (selectedModule?.title) {
+                            "Factories" -> DesktopFactoriesScreen(state)
+                            "Staff" -> DesktopStaffScreen(state, onNavigate = navigateToModule)
+                            "Attendance" -> DesktopAttendanceScreen(state, onNavigate = navigateToModule)
+                            "Payroll" -> DesktopPayrollScreen(state, onNavigate = navigateToModule)
+                            "Stock" -> DesktopStockScreen(state, onNavigate = navigateToModule)
+                            "Ledger" -> DesktopLedgerScreen(state)
+                            "Transfers" -> DesktopTransferScreen(state, onNavigate = navigateToModule)
+                            "Purchasing" -> DesktopPurchasingScreen(state, initialTab = purchasingInitialTab)
+                            "Production" -> DesktopProductionScreen(state, initialTab = productionInitialTab)
+                            "Sales" -> DesktopSalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
+                            "Reports" -> DesktopReportsScreen(state)
+                            "Users" -> DesktopUsersScreen(state)
+                            "Compliance" -> DesktopComplianceScreen(state)
+                            "Owner Controls" -> DesktopOwnerControlsScreen(state)
+                            else -> OwnerDashboardScreen(
                                 state = state,
                                 onOpenModule = { module, subTab ->
                                     when (module) {
@@ -165,24 +185,10 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                                         "Purchasing" -> purchasingInitialTab = subTab
                                         "Production" -> productionInitialTab = subTab
                                     }
-                                    val index = DESKTOP_MODULES.indexOfFirst { it.title == module }
+                                    val index = visibleModules.indexOfFirst { it.title == module }
                                     if (index >= 0) tab = index
                                 },
                             )
-                            1 -> DesktopFactoriesScreen(state)
-                            2 -> DesktopStaffScreen(state, onNavigate = navigateToModule)
-                            3 -> DesktopAttendanceScreen(state, onNavigate = navigateToModule)
-                            4 -> DesktopPayrollScreen(state, onNavigate = navigateToModule)
-                            5 -> DesktopStockScreen(state, onNavigate = navigateToModule)
-                            6 -> DesktopLedgerScreen(state)
-                            7 -> DesktopTransferScreen(state, onNavigate = navigateToModule)
-                            8 -> DesktopPurchasingScreen(state, initialTab = purchasingInitialTab)
-                            9 -> DesktopProductionScreen(state, initialTab = productionInitialTab)
-                            10 -> DesktopSalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
-                            11 -> DesktopReportsScreen(state)
-                            12 -> DesktopUsersScreen(state)
-                            13 -> DesktopComplianceScreen(state)
-                            14 -> DesktopOwnerControlsScreen(state)
                         }
                     }
                 }
@@ -283,6 +289,7 @@ private fun DesktopOwnerTopBar(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DesktopSidebar(
+    modules: List<DesktopModule>,
     selectedTab: Int,
     collapsed: Boolean,
     expandedWidth: Dp,
@@ -360,7 +367,7 @@ private fun DesktopSidebar(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            DESKTOP_MODULES.forEachIndexed { index, module ->
+            modules.forEachIndexed { index, module ->
                 val selected = index == selectedTab
                 val itemContent: @Composable () -> Unit = {
                     Row(

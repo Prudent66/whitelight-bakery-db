@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.BakeryAppContainer
 import com.whitelight.bakery.shared.AppModules
+import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
+import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.AuditLogEntry
 import com.whitelight.bakery.shared.BakeryException
@@ -131,12 +133,9 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
     val canCreatePayrollRun: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
-    val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.STORE_KEEPER
+    val canUseStockTools: Boolean get() = roleCanUseStockTools(role)
     /** Transfers are strictly for the owner and store keeper unless the stock module is explicitly granted. */
-    val canUseTransfers: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.STORE_KEEPER
+    val canUseTransfers: Boolean get() = roleCanUseTransfers(role)
     val canApproveTransfers: Boolean get() = role == BakeryRole.OWNER
     val canUsePurchasing: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
@@ -302,6 +301,21 @@ class BakeryAppState(private val scope: CoroutineScope) {
         if (isModuleBlocked(module)) return false
         return roleAllows || isModuleGranted(module)
     }
+
+    /**
+     * Warehouse Stock/Ledger visibility: owner/factory manager/store keeper by
+     * default, or an explicit non-blocked stock module grant for another role.
+     * Production Supervisors are excluded by default.
+     */
+    val canUseStockModule: Boolean
+        get() = canAccessModule(AppModules.STOCK, canUseStockTools)
+
+    /**
+     * Transfers visibility: owner/store keeper by default, or an explicit
+     * non-blocked stock module grant for another role.
+     */
+    val canUseTransfersModule: Boolean
+        get() = canAccessModule(AppModules.STOCK, canUseTransfers)
 
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
@@ -495,7 +509,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
             // balances for the pickers in stock, purchasing, sales and production.
             // Explicit owner `allowed` overrides (022) surface a module the role
             // would not normally see, so load its data whenever it is accessible.
-            val stockVisible = canAccessModule(AppModules.STOCK, canUseStockTools)
+            val stockVisible = canUseStockModule
+            val transfersVisible = canUseTransfersModule
             val purchasingVisible = canAccessModule(AppModules.PURCHASING, canUsePurchasing)
             val salesVisible = canAccessModule(AppModules.SALES, canUseSales)
             val productionVisible = canAccessModule(AppModules.PRODUCTION, canUseProduction)
@@ -504,13 +519,25 @@ class BakeryAppState(private val scope: CoroutineScope) {
             ) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
+            }
+            // Production Supervisors never read the store warehouse balance
+            // unless the stock module is explicitly granted to them.
+            val loadWarehouseBalances = stockVisible || purchasingVisible || salesVisible ||
+                (productionVisible && role != BakeryRole.PRODUCTION_SUPERVISOR)
+            if (loadWarehouseBalances) {
                 balances = repository.listInventoryBalances(selectedFactoryId)
+            } else {
+                balances = emptyList()
             }
             if (stockVisible) {
                 ledger = repository.listStockLedger(selectedFactoryId)
+            } else {
+                ledger = emptyList()
             }
-            if (canAccessModule(AppModules.STOCK, canUseTransfers)) {
+            if (transfersVisible) {
                 transfers = repository.listTransfers()
+            } else {
+                transfers = emptyList()
             }
             if (purchasingVisible) {
                 suppliers = repository.listSuppliers(selectedFactoryId)

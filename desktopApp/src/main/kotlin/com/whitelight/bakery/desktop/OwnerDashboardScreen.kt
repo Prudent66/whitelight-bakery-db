@@ -155,7 +155,7 @@ fun OwnerDashboardScreen(
                 Triple("Record attendance", "Attendance", null),
                 Triple("Post stock movement", "Stock", null),
                 Triple("Open stock ledger", "Ledger", null),
-            )
+            ).filter { (_, module, _) -> state.canAccessDestination(module) }
             quickEntries.chunked(3).forEach { rowEntries ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),

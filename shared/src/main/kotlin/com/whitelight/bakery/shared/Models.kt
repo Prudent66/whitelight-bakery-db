@@ -778,11 +778,18 @@ fun canUseWorkforceTools(role: BakeryRole?): Boolean =
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
 
-/** Roles allowed to see stock and raise inter-factory transfer requests. */
+/** Roles allowed to see warehouse stock / ledger and post stock movements. */
 fun canUseStockTools(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.PRODUCTION_SUPERVISOR ||
+        role == BakeryRole.STORE_KEEPER
+
+/**
+ * Roles allowed to see and create inter-factory transfers by default. The UI
+ * also honours an explicit non-blocked per-user stock module grant.
+ */
+fun canUseTransfers(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
         role == BakeryRole.STORE_KEEPER
 
 /** Only the owner may move stock across factories. */
