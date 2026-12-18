@@ -1,147 +1,198 @@
-# Whitelight Bakery — pass 1 handoff (lamp login experiment)
+# Whitelight Bakery — lamp UI experiment handoff (pass 2)
 
-Branch: `ux/lamp-theme-experiment` (created from `main`, never pushed to `main`).
-Scope of pass 1: **login / sign-in views only** — Android staff app and Windows
-owner desktop app. No dashboards were touched, and no top-bar lamp was added
-anywhere yet.
+Branch: `ux/lamp-theme-experiment` (created from `main` at `f8b23a6`; never
+pushed to `main`).
 
-## What changed
+Pass 2 builds on the pass 1 dark-room lamp login and the pass 1.1 launch crash
+fix. It keeps the same auth wiring, role/module visibility, and shared/database
+boundaries, and adds:
 
-### New lamp theme layer (mirrored per module, following the existing
-per-platform theme convention)
-Android — `app/src/main/java/com/whitelight/bakery/ui/lamp/`
+- Blackout-first login start, floating motion with reduced-motion support,
+  responsive in-app top-header lamp + `WHITE LIGHT BAKERY` emblem, and
+  lamp-reactive accents throughout both apps.
+- No changes to `supabase/migrations/`, RLS, RPCs, auth logic, role permissions,
+  or stock / payment / financial calculations.
 
-- `LampPalette.kt` — the six-shade cycle (blue → white → amber → cyan → pink →
-  green) plus the brass "off" colour, `nextLampStage()` and the dark-room palette.
-- `WhitelightLampEmblem.kt` — the `WHITE LIGHT BAKERY` emblem redrawn from the
-  prototype SVG on a Canvas (disc, rings, curved lettering, laurel wreaths,
-  shopfront, rays/steam, roller + whisk, `BAKERY` ribbon, `EST. 2019` plate).
-  Everything is recoloured by the current lamp shade.
-- `PullCordLamp.kt` — desk lamp with a clickable pull cord, knob, pulse ring,
-  bulb, cone of light and floor pool; the cord follows the spring animation.
-- `LampRoomBackdrop.kt` — near-black room, accent wash on the left, dust motes.
-- `LampLoginControls.kt` — glass card, Login / Sign Up tabs, dark text fields,
-  password visibility toggle, Remember me checkbox, primary button, notices.
-- `LampLoginDemo.kt` — the scripted cursor / auto-typing demo, gated off.
-- `RememberedSignIn.kt` — local "last email" memory for Remember me.
+## Pass 2 changes
 
-Desktop — the same six files under
-`desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/lamp/`, plus
-`LampScrollBar.kt` (Compose Desktop has no built-in scrollbar) and a
-`RememberedSignIn.kt` backed by `java.util.prefs` instead of SharedPreferences.
+### Lamp state, pull cycle, and blackout start
 
-### Rewritten screens
-- `app/src/main/java/com/whitelight/bakery/ui/SignInScreen.kt`
-- `desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/DesktopSignInScreen.kt`
+Both platforms (`app/.../ui/lamp/LampPalette.kt` and
+`desktopApp/.../desktop/lamp/LampPalette.kt`):
 
-Both keep the previous behaviour and wiring:
+- `LAMP_OFF_STAGE = -1`, `LAMP_DEFAULT_STAGE = 0` (blue, in-app fallback when
+  no local preference exists), and `LAMP_START_STAGE = LAMP_OFF_STAGE`.
+- `nextLampStage` implements the full cycle:
+  `off -> blue -> white -> amber -> cyan -> pink -> green -> off`.
+- `lampIsLit` / `lampAccent` centralize lit-state checks and stage → colour.
 
-- Pull-cord spring (quick tug via `tween(110)`, then `spring(dampingRatio = 0.28)`
-  return). Each pull advances the shade; one pull past green switches the lamp
-  off and the next pull returns to blue.
-- The current shade drives the lamp bulb/glow, the cone, the card accent, the
-  tabs, the field focus ring and the primary button.
-- Login / Sign Up tabs, the "Forgot?" notice ("Ask the owner to reset your
-  password."), the password visibility toggle and Remember me are all present.
-- Auth calls are **unchanged**: `state.signIn(email, password)` and
-  `state.registerStaff(name, email, password)` with the same validation,
-  pending-approval notice and error surfaces. Nothing in `shared/`,
-  `supabase/migrations/`, RLS, RPCs, roles or stock/payment maths was modified.
+Login screens (`SignInScreen.kt`, `DesktopSignInScreen.kt`) now start in the
+blackout stage:
 
-### Deliberate deviations from the HTML prototype
-- The screen starts **lit on blue** instead of dark, and the "off" state keeps
-  the card readable at reduced accent, so a user can always sign in without
-  discovering the cord first.
-- The scripted cursor / auto-typing demo is **disabled by default**:
-  `LampLoginDemo.ENABLED_BY_DEFAULT = false` and each screen ANDs that with
-  `BuildConfig.DEBUG` (Android) or a `whitelight.lampDemo` system property
-  (desktop). Release and CI builds never run it.
-- "Remember me" persists **only the email address** locally; sessions were and
-  remain in-memory (`Session` is never persisted), so no auth logic changed.
+- The light cone, bulb, floor glow and room accent wash are off.
+- The emblem is dimmed in muted brass/off-gold (`alpha = 0.55f` with dark ink).
+- The login card is hidden/collapsed and does not intercept taps while off.
+- The pull hint (`"Pull the cord to light up"`) stays visible until the cord is
+  pulled; the first pull lights blue and reveals the card.
 
-## Android launch crash fix (pass 1.1)
+Pass 1 pull-cord feel and login controls are preserved:
 
-Reported: the debug APK built from `04fc816` installed cleanly but crashed
-immediately on launch on a Tecno Pova Android device.
+- Quick tug + spring return cord animation.
+- `Login` / `Sign Up` tabs are strictly single-line (`maxLines = 1`,
+  `softWrap = false`).
+- `Welcome` / `Sign Up` use the serif heading; the card top-edge accent line
+  and primary-button top highlight remain.
+- `Remember me` still stores only the email locally (existing
+  `RememberedSignIn`); password visibility toggle and `Forgot?` notice remain.
+- Auth calls and validation are unchanged:
+  `state.signIn(email, password)` and
+  `state.registerStaff(name, email, password)`.
 
-Root cause: the compact lamp sign-in layout nested the card's
-`Column(...verticalScroll(scrollState))` inside an outer page
-`Column(...verticalScroll(...))`. The outer scroll measures its children with
-unbounded maximum height, so the inner `verticalScroll` received an infinite
-height constraint and Compose threw on first measure:
+### Emblem proportions / spacing
 
-`IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints...`
+`WhitelightLampEmblem.kt` on both platforms now sizes text with density-correct
+`toSp()` values and adjusted geometry so the curved `WHITE LIGHT`, shopfront and
+laurels, `BAKERY` banner, and `EST. 2019` plate no longer overlap or clip. The
+same emblem is reused at compact size in the in-app header.
 
-Android phones always use the compact layout; desktop hits the same path when
-the window is narrower than 780dp.
+### Floating motion
 
-Fix (`65db5a0`):
+New `LampMotion.kt` on both platforms (mirrored package layout):
 
-- Bound the compact glass card with `.heightIn(max = maxContentHeight)` on both
-  Android and Desktop, matching the wide layout. The inner card scroll always has
-  a finite viewport while the outer page still scrolls the lamp/emblem and card.
-- Added explicit zero-size guards before `LampRoomBackdrop` Canvas gradients and
-  dust on both platforms. `PullCordLamp` and `WhitelightLampEmblem` already
-  guarded zero-scale / zero-unit draws.
-- Audited `RememberedSignIn` (`applicationContext` SharedPreferences),
-  `BuildConfig.DEBUG`-gated demo, and the spring/tween specs; no changes needed.
-  Lamp appearance and auth wiring were left unchanged.
+- Drifting background dust motes and a breathing radial glow in
+  `LampRoomBackdrop`.
+- Staggered vertical float on login card content via `Modifier.lampFloat`.
+- Form items settle to zero on field focus / typing, button press, and during
+  the error shake; the button gets a `keyframes` horizontal shake on submit
+  error.
+- Reduced motion is honored:
+  - Android reads `Settings.Global.ANIMATOR_DURATION_SCALE` /
+    `TRANSITION_ANIMATION_SCALE`.
+  - Desktop checks the `whitelight.reduceMotion` system property or
+    `REDUCE_MOTION` environment variable, then falls back to the AWT desktop
+    animation property.
+  - When reduced motion is set, all floats stay at rest and the retired loop
+    does not animate.
+
+### In-app top header + reactive accent theme
+
+- New `LampHeader.kt` (`LampHeaderControl`) combines the emblem and a compact
+  clickable pull-cord lamp. The current stage is shown via the lamp glow, emblem
+  tint and an accent line.
+- Android: `BakeryApp.kt` reads/persists the lamp stage, passes the accent into
+  `WhitelightTheme`, and adds the header control to the top bar of the signed-in
+  shell for all role dashboards/screens.
+- Desktop: `Main.kt` reads/persists the stage and passes the accent into
+  `WhitelightDesktopTheme`; `DesktopOwnerScreen.kt` adds the control to the
+  owner top bar/sidebar shell and responds to narrow windows (compact and
+  very-compact layouts).
+- Local UI preference storage (UI only, never auth/session state):
+  - Android SharedPreferences file `whitelight.lamp.ui`, key `stage`.
+  - Desktop `java.util.prefs.Preferences` node `com/whitelight/bakery/lamp`,
+    key `lamp_stage`.
+- `Theme.kt` / `DesktopTheme.kt` now build dynamic Material 3 schemes from the
+  active lamp accent (`accent` parameter, default brand accent). Bright shades
+  are tone-mapped for readable interactive contrast; the white shade mixes in a
+  little ink for containers/borders so controls stay visible on light surfaces.
+- Common UI and screen/date-picker accents were converted from hard-coded blues
+  to live `MaterialTheme.colorScheme` values: primary buttons, tabs, section
+  dots, badges/status pills, borders, selected/today date states, attendance
+  pills, empty-state illustration, owner shell accent lines and subtle glows.
+- Role/module visibility is untouched, including Production Supervisor still
+  hiding `Stock`, `Ledger`, and `Transfers`; module lists and permission gates
+  were not edited.
+
+### Pass 1.1 launch crash fix retained
+
+The compact layout nested a vertical scroll inside another vertical scroll.
+The inner card is still bounded with `.heightIn(max = maxContentHeight)` on
+Android and Desktop, and `LampRoomBackdrop` still guards zero-size canvases.
+
+## Files added / main touch points
+
+Android (`app/src/main/java/com/whitelight/bakery/`):
+
+- `ui/lamp/LampPalette.kt`, `LampMotion.kt`, `LampUiPreferences.kt`,
+  `LampHeader.kt`, `LampRoomBackdrop.kt`, `WhitelightLampEmblem.kt`,
+  `PullCordLamp.kt`, `LampLoginControls.kt`, plus pass 1 files
+  `LampLoginDemo.kt`, `RememberedSignIn.kt`
+- `ui/SignInScreen.kt`, `ui/BakeryApp.kt`, `ui/CommonUi.kt`,
+  `ui/BakeryDatePicker.kt`, `ui/AttendanceScreen.kt`, `ui/FactorySwitcher.kt`,
+  and the module screens whose button/badge/border accents now use the theme
+- `theme/Theme.kt`
+
+Desktop (`desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/`):
+
+- Mirror of the lamp files in `lamp/`, including `LampScrollBar.kt`
+- `DesktopSignInScreen.kt`, `Main.kt`, `DesktopOwnerScreen.kt`,
+  `DesktopThemeKit.kt`, `DesktopDatePicker.kt`, `DesktopAttendanceScreen.kt`,
+  `DesktopOwnerControlsScreen.kt`, and module screens using theme accents
+- `DesktopTheme.kt`
+
+Shared/database directories were not modified.
 
 ## Rollback
 
-Nothing outside the login views is touched, so rollback is a branch reset:
+The experiment is isolated to `ux/lamp-theme-experiment`. `main` remains at
+`f8b23a6`.
 
-```sh
-git checkout main          # leave the experiment entirely
-```
+1. Abandon the experiment entirely:
 
-Delete the branch locally and (if pushed) on the remote:
+   ```sh
+   git checkout main
+   git branch -D ux/lamp-theme-experiment
+   git push origin --delete ux/lamp-theme-experiment
+   ```
 
-```sh
-git branch -D ux/lamp-theme-experiment
-git push origin --delete ux/lamp-theme-experiment
-```
+2. Keep pass 1 (lamp login + crash fix) and drop pass 2 only. Revert the pass 2
+   commits (replace the range end with the current branch head if handoff-only
+   commits were added later):
 
-If the branch was already merged/reviewed and only the screens should revert:
+   ```sh
+   git checkout ux/lamp-theme-experiment
+   git revert --no-edit 30034f1..d36e4a1
+   ```
 
-```sh
-git checkout main
-git revert --no-commit <merge-or-range>
-```
+   Pass 1 state is `30034f1` (`feat(login)` `04fc816`, crash fix `65db5a0`,
+   pass 1 handoff `dff85ff` / `30034f1`).
+
+3. Optional local preference cleanup after rolling back to `main`/pass 1 (pass 1
+   ignores these keys):
+   - Android: clear SharedPreferences file `whitelight.lamp.ui`.
+   - Desktop: clear Preferences node `com/whitelight/bakery/lamp`.
+
+No Supabase migration, RLS policy, RPC, role change or stored financial data
+needs rollback for this branch.
 
 ## CI verification
 
 Workflow: `.github/workflows/build-artifacts.yml`
-(`Android debug APK` + `Windows desktop EXE`). It triggers on pushes to `main`
-and on `workflow_dispatch`, so branch builds are started explicitly:
+(`Android debug APK` + `Windows desktop EXE`). It runs on pushes to `main` and
+on `workflow_dispatch`; branch builds are dispatched explicitly:
 
 ```sh
 gh workflow run build-artifacts.yml --ref ux/lamp-theme-experiment
 gh run list --workflow=build-artifacts.yml --limit 5
 ```
 
-Results are recorded below (update on every re-run).
-
 | Run | Commit | Android debug APK | Windows desktop EXE |
 | --- | --- | --- | --- |
-| [50322677117](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50322677117) | `04fc816` | ✅ success (`BUILD SUCCESSFUL`, `:androidApp:assembleDebug`, 3m 57s) | ✅ success (`BUILD SUCCESSFUL`, `:desktopApp:packageExe`, 3m 43s) |
-| [50330104006](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50330104006) | `65db5a0` | ✅ success (`Android debug APK`, 2m 51s) | ✅ success (`Windows desktop EXE`, 3m 52s) |
+| [50322677117](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50322677117) | `04fc816` | ✅ success | ✅ success |
+| [50330104006](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50330104006) | `65db5a0` | ✅ success | ✅ success |
+| [50347991328](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50347991328) | `94ece34` | ❌ failed — `Theme.kt` color-scheme return type (`Unit` vs `ColorScheme`) and missing `animateFloat` import | ❌ failed — same compile errors in `DesktopTheme.kt` and desktop `LampMotion.kt` |
+| [50349180165](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50349180165) | `d36e4a1` | ✅ success (`Android debug APK`, 4m 24s) | ✅ success (`Windows desktop EXE`, 3m 57s) |
 
-The `65db5a0` run includes the compact scroll-viewport crash fix and the
-zero-size backdrop guards on both platforms.
+`d36e4a1` fixes the failed `94ece34` compile errors by adding explicit
+`ColorScheme` return types to the dynamic theme builders and importing
+`androidx.compose.animation.core.animateFloat` in both `LampMotion.kt` files.
+Run `50349180165` is the final green pass 2 build for `ux/lamp-theme-experiment`.
+Any later handoff-only commit does not change compiled sources; re-run the
+workflow after any further code change and add a new row.
 
-Verified on 2026-12-18 for `ux/lamp-theme-experiment`. Later commits on this
-branch that only touch this handoff do not change the compiled sources; re-run
-the command above after any further code change and add a new row.
+Verified on 2026-12-18 for `ux/lamp-theme-experiment`. `main` remains untouched
+at `f8b23a6`.
 
-Local `./gradlew` builds were intentionally not run for this pass, per the
-instruction to rely on GitHub Actions CI. What CI proves: both modules compile
-and package (Android debug APK, Windows EXE installer). What it does **not**
-prove: on-device / on-desktop visual appearance and the cord animation feel —
-that still needs a manual run of the installed APK and EXE.
-
-## Not done in pass 1 (explicitly out of scope)
-
-- No lamp in any dashboard top bar or app shell — only the login screens.
-- No change to `supabase/migrations/`, RLS, RPCs, auth logic, role permissions,
-  or any stock / payment / financial calculation.
+Local `./gradlew` builds were intentionally not run, per instruction to use
+GitHub Actions only. CI proves both modules compile and package; on-device /
+on-desktop visual review of blackout start, emblem spacing, float feel, reduced
+motion and header layout still needs a manual run of the produced APK/EXE.
