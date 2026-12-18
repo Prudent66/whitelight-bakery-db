@@ -1,0 +1,102 @@
+# Whitelight Bakery — pass 1 handoff (lamp login experiment)
+
+Branch: `ux/lamp-theme-experiment` (created from `main`, never pushed to `main`).
+Scope of pass 1: **login / sign-in views only** — Android staff app and Windows
+owner desktop app. No dashboards were touched, and no top-bar lamp was added
+anywhere yet.
+
+## What changed
+
+### New lamp theme layer (mirrored per module, following the existing
+per-platform theme convention)
+Android — `app/src/main/java/com/whitelight/bakery/ui/lamp/`
+
+- `LampPalette.kt` — the six-shade cycle (blue → white → amber → cyan → pink →
+  green) plus the brass "off" colour, `nextLampStage()` and the dark-room palette.
+- `WhitelightLampEmblem.kt` — the `WHITE LIGHT BAKERY` emblem redrawn from the
+  prototype SVG on a Canvas (disc, rings, curved lettering, laurel wreaths,
+  shopfront, rays/steam, roller + whisk, `BAKERY` ribbon, `EST. 2019` plate).
+  Everything is recoloured by the current lamp shade.
+- `PullCordLamp.kt` — desk lamp with a clickable pull cord, knob, pulse ring,
+  bulb, cone of light and floor pool; the cord follows the spring animation.
+- `LampRoomBackdrop.kt` — near-black room, accent wash on the left, dust motes.
+- `LampLoginControls.kt` — glass card, Login / Sign Up tabs, dark text fields,
+  password visibility toggle, Remember me checkbox, primary button, notices.
+- `LampLoginDemo.kt` — the scripted cursor / auto-typing demo, gated off.
+- `RememberedSignIn.kt` — local "last email" memory for Remember me.
+
+Desktop — the same six files under
+`desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/lamp/`, plus
+`LampScrollBar.kt` (Compose Desktop has no built-in scrollbar) and a
+`RememberedSignIn.kt` backed by `java.util.prefs` instead of SharedPreferences.
+
+### Rewritten screens
+- `app/src/main/java/com/whitelight/bakery/ui/SignInScreen.kt`
+- `desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/DesktopSignInScreen.kt`
+
+Both keep the previous behaviour and wiring:
+
+- Pull-cord spring (quick tug via `tween(110)`, then `spring(dampingRatio = 0.28)`
+  return). Each pull advances the shade; one pull past green switches the lamp
+  off and the next pull returns to blue.
+- The current shade drives the lamp bulb/glow, the cone, the card accent, the
+  tabs, the field focus ring and the primary button.
+- Login / Sign Up tabs, the "Forgot?" notice ("Ask the owner to reset your
+  password."), the password visibility toggle and Remember me are all present.
+- Auth calls are **unchanged**: `state.signIn(email, password)` and
+  `state.registerStaff(name, email, password)` with the same validation,
+  pending-approval notice and error surfaces. Nothing in `shared/`,
+  `supabase/migrations/`, RLS, RPCs, roles or stock/payment maths was modified.
+
+### Deliberate deviations from the HTML prototype
+- The screen starts **lit on blue** instead of dark, and the "off" state keeps
+  the card readable at reduced accent, so a user can always sign in without
+  discovering the cord first.
+- The scripted cursor / auto-typing demo is **disabled by default**:
+  `LampLoginDemo.ENABLED_BY_DEFAULT = false` and each screen ANDs that with
+  `BuildConfig.DEBUG` (Android) or a `whitelight.lampDemo` system property
+  (desktop). Release and CI builds never run it.
+- "Remember me" persists **only the email address** locally; sessions were and
+  remain in-memory (`Session` is never persisted), so no auth logic changed.
+
+## Rollback
+
+Nothing outside the login views is touched, so rollback is a branch reset:
+
+```sh
+git checkout main          # leave the experiment entirely
+```
+
+Delete the branch locally and (if pushed) on the remote:
+
+```sh
+git branch -D ux/lamp-theme-experiment
+git push origin --delete ux/lamp-theme-experiment
+```
+
+If the branch was already merged/reviewed and only the screens should revert:
+
+```sh
+git checkout main
+git revert --no-commit <merge-or-range>
+```
+
+## CI verification
+
+Workflow: `.github/workflows/build-artifacts.yml`
+(`Android debug APK` + `Windows desktop EXE`). It triggers on pushes to `main`
+and on `workflow_dispatch`, so branch builds are started explicitly:
+
+```sh
+gh workflow run build-artifacts.yml --ref ux/lamp-theme-experiment
+gh run list --workflow=build-artifacts.yml --limit 5
+```
+
+Results are recorded below (update on every re-run).
+
+| Run | Commit | Android debug APK | Windows desktop EXE |
+| --- | --- | --- | --- |
+| pending | — | not run yet | not run yet |
+
+Local `./gradlew` builds were intentionally not run for this pass, per the
+instruction to rely on GitHub Actions CI.

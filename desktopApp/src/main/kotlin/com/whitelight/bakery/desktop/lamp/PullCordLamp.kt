@@ -1,0 +1,258 @@
+package com.whitelight.bakery.desktop.lamp
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.min
+
+/** Full pull distance in the prototype's viewBox units. */
+private const val CORD_TRAVEL = 52f
+
+/**
+ * Desk lamp with a clickable pull cord, ported from the prototype SVG.
+ *
+ * [pull] is the 0..1 spring progress of the cord: it yanks down quickly and
+ * springs back, so the knob and the cord stretch follow it. [lit] turns on the
+ * bulb, the glow and the cone of light; [accent] colours the metalwork trim,
+ * the bulb halo and the light cone.
+ */
+@Composable
+fun PullCordLamp(
+    accent: Color,
+    lit: Boolean,
+    pull: Float,
+    onPull: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
+    val pulsePhase by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Restart),
+        label = "lamp-cord-pulse-phase",
+    )
+
+    Box(
+        modifier = modifier
+            .clickable(role = Role.Button, onClickLabel = "Pull the lamp cord", onClick = onPull)
+            .semantics { contentDescription = "Desk lamp with a pull cord" },
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val scale = min(size.width / 180f, size.height / 268f)
+            if (scale <= 0f) return@Canvas
+            val offsetX = (size.width - 180f * scale) / 2f
+            val offsetY = (size.height - 268f * scale) / 2f
+            val travel = CORD_TRAVEL * pull
+
+            withTransform({
+                translate(offsetX, offsetY)
+                scale(scale, scale, Offset.Zero)
+                translate(0f, -92f)
+            }) {
+                // Floor pool of light.
+                if (lit) {
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.42f), Color.Transparent),
+                            center = Offset(82f, 352f),
+                            radius = 100f,
+                        ),
+                        topLeft = Offset(-18f, 336f),
+                        size = Size(200f, 32f),
+                    )
+                }
+
+                // Cone of light.
+                if (lit) {
+                    val coneA = Path().apply {
+                        moveTo(62f, 153f)
+                        lineTo(129f, 153f)
+                        lineTo(125f, 352f)
+                        lineTo(-34f, 352f)
+                        close()
+                    }
+                    drawPath(
+                        coneA,
+                        Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0f to accent.copy(alpha = 0.78f),
+                                0.55f to accent.copy(alpha = 0.5f),
+                                1f to accent.copy(alpha = 0.16f),
+                            ),
+                            start = Offset(0f, 153f),
+                            end = Offset(0f, 352f),
+                        ),
+                    )
+                    val coneB = Path().apply {
+                        moveTo(80f, 153f)
+                        lineTo(122f, 153f)
+                        lineTo(120f, 352f)
+                        lineTo(14f, 352f)
+                        close()
+                    }
+                    drawPath(
+                        coneB,
+                        Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0f to accent.copy(alpha = 0.55f),
+                                1f to accent.copy(alpha = 0.05f),
+                            ),
+                            start = Offset(0f, 153f),
+                            end = Offset(0f, 352f),
+                        ),
+                    )
+                }
+
+                // Base, arms and joints.
+                val metal = Brush.linearGradient(
+                    colors = listOf(LampRoom.MetalLight, LampRoom.MetalMid, LampRoom.MetalDark),
+                    start = Offset(52f, 105f),
+                    end = Offset(132f, 151f),
+                )
+                drawOval(metal, topLeft = Offset(34f, 343f), size = Size(92f, 16f))
+                drawOval(
+                    accent,
+                    topLeft = Offset(71f, 346.9f),
+                    size = Size(18f, 5.2f),
+                    style = Stroke(2f),
+                )
+                drawLine(
+                    LampRoom.ArmDark,
+                    Offset(80f, 346f),
+                    Offset(58f, 256f),
+                    strokeWidth = 6f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    Color.White.copy(alpha = 0.08f),
+                    Offset(78.5f, 344f),
+                    Offset(56.8f, 256f),
+                    strokeWidth = 1.2f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    LampRoom.ArmDark,
+                    Offset(58f, 256f),
+                    Offset(92f, 154f),
+                    strokeWidth = 6f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    Color.White.copy(alpha = 0.08f),
+                    Offset(56.5f, 254f),
+                    Offset(90.5f, 152f),
+                    strokeWidth = 1.2f,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(LampRoom.JointFill, radius = 5.5f, center = Offset(58f, 256f))
+                drawCircle(
+                    accent,
+                    radius = 5.5f,
+                    center = Offset(58f, 256f),
+                    style = Stroke(2f),
+                )
+
+                // Lamp head.
+                val head = Path().apply {
+                    moveTo(52f, 151f)
+                    cubicTo(52f, 121f, 66f, 105f, 92f, 105f)
+                    cubicTo(118f, 105f, 132f, 121f, 132f, 151f)
+                    close()
+                }
+                drawPath(head, metal)
+                val highlight = Path().apply {
+                    moveTo(62f, 128f)
+                    cubicTo(66f, 116f, 76f, 110f, 88f, 108f)
+                }
+                drawPath(
+                    highlight,
+                    Color.White.copy(alpha = 0.1f),
+                    style = Stroke(2f, cap = StrokeCap.Round),
+                )
+
+                // Rim, bulb and head joint.
+                drawOval(LampRoom.JointFill, topLeft = Offset(52f, 144.5f), size = Size(80f, 15f))
+                drawOval(
+                    accent,
+                    topLeft = Offset(52f, 144.5f),
+                    size = Size(80f, 15f),
+                    style = Stroke(2f),
+                )
+                if (lit) {
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White, Color.White.copy(alpha = 0.9f), Color.Transparent),
+                            center = Offset(92f, 152f),
+                            radius = 30f,
+                        ),
+                        topLeft = Offset(60f, 146f),
+                        size = Size(64f, 12f),
+                    )
+                    drawOval(
+                        accent.copy(alpha = 0.35f),
+                        topLeft = Offset(44f, 141.5f),
+                        size = Size(96f, 21f),
+                    )
+                }
+                drawCircle(LampRoom.JointFill, radius = 3.6f, center = Offset(92f, 154f))
+                drawCircle(
+                    accent,
+                    radius = 3.6f,
+                    center = Offset(92f, 154f),
+                    style = Stroke(1.6f),
+                )
+
+                // Pull cord: stretches down, then springs back.
+                drawLine(
+                    accent,
+                    Offset(115f, 155f),
+                    Offset(115f, 155f + 57f * (1f + travel / 59f)),
+                    strokeWidth = 1.6f,
+                    cap = StrokeCap.Round,
+                )
+                val knob = Offset(115f, 212f + travel)
+                if (!lit) {
+                    drawCircle(
+                        accent.copy(alpha = (1f - pulsePhase) * 0.7f),
+                        radius = 7f + 11f * pulsePhase,
+                        center = knob,
+                        style = Stroke(1f),
+                    )
+                }
+                drawCircle(LampRoom.KnobFill, radius = 6.5f, center = knob)
+                drawCircle(accent, radius = 6.5f, center = knob, style = Stroke(2f))
+                drawCircle(accent, radius = 2f, center = knob)
+
+                // Metal rim highlight on the cone opening.
+                if (lit) {
+                    drawOval(
+                        accent.copy(alpha = 0.5f),
+                        topLeft = Offset(52f, 149f),
+                        size = Size(80f, 8f),
+                        style = Stroke(1f, join = StrokeJoin.Round),
+                    )
+                }
+            }
+        }
+    }
+}
