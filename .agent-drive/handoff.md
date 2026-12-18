@@ -1,19 +1,103 @@
-# Whitelight Bakery — lamp UI experiment handoff (pass 2)
+# Whitelight Bakery — lamp UI experiment handoff (pass 3)
 
 Branch: `ux/lamp-theme-experiment` (work started from `fba2be7` and was synced
 with current `main` at `f8b23a6`; never pushed to `main`).
 
-Pass 2 builds on the pass 1 dark-room lamp login and the pass 1.1 launch crash
-fix. It keeps the same auth wiring, role/module visibility, and shared/database
-boundaries, and adds:
+Pass 3 builds on the pass 1 dark-room lamp login, the pass 1.1 launch crash fix
+and pass 2's floating/header/theme work. It keeps the same auth wiring,
+role/module visibility, and shared/database boundaries. Across pass 2 + pass 3
+the branch adds:
 
 - Blackout-first login start, floating motion with reduced-motion support,
   responsive in-app top-header lamp + `WHITE LIGHT BAKERY` emblem, and
   lamp-reactive accents throughout both apps.
+- Pass 3's larger serif brand heading, full-width tabs, enlarged animated
+  emblem replacement, eased 1000ms pull-cord reveal, twinkling blackout stars,
+  richer accent glow/tints, and stronger pausing float/breathing motion.
 - No changes to `supabase/migrations/`, RLS, RPCs, auth logic, role permissions,
   or stock / payment / financial calculations.
 
-## Pass 2 changes
+## Pass 3 changes (latest)
+
+### Login heading, layout, and tabs
+
+- `SignInScreen.kt` / `DesktopSignInScreen.kt`: the login heading is now
+  `"WHITE LIGHT BAKERY"` in crisp serif semibold `headlineSmall` styling
+  (`fontFamily = FontFamily.Serif`, `fontWeight = SemiBold`, `letterSpacing =
+  0.2.sp`). Register mode keeps the `"Sign Up"` heading.
+- `"STAFF ACCESS"` and its glowing accent dot now sit directly below
+  `"WHITE LIGHT BAKERY"`; the subtitle follows.
+- Login emblem enlarged to `240dp` wide / `128dp` compact cap on Android and
+  `250dp` wide / `132dp` compact cap on Desktop.
+- `"BAKERY MANAGEMENT"` increased to `titleSmall` semibold with `3.2.sp`
+  letter-spacing and given noticeable `lampFloat` (`5.2f` phase, `4.5dp`) plus
+  `lampBreathe` (up to ~4% breathing scale/opacity) on both wide and compact
+  layouts. It eases back to rest on busy/error and reduced motion.
+- Increased login float amplitudes on the brand heading, staff row, subtitle,
+  tabs, config notice, field labels, fields, remember row, submit button and
+  footer. All still settle to zero on focus, typing, press or error.
+- `LampTabs` / `LampTab` in `LampLoginControls.kt` (both platforms) now use a
+  full-width row with `Modifier.weight(1f)` on each tab, centered single-line
+  text and full-width underlines. `IntrinsicSize.Min` was removed, fixing the
+  `"Login"` / `"Sign Up"` tab clipping.
+
+### Animated emblem replacement and headers
+
+- `ui/WhitelightLogo.kt` and `DesktopWhitelightLogo.kt` now render
+  `WhitelightLampEmblem` with the active raw lamp accent from `LocalLampAccent`
+  (`lit = true`) instead of the old blue PNG. Header, desktop sidebar and owner
+  dashboard now use the same animated emblem; the old `whitelight_emblem`
+  resource is no longer referenced (left in place).
+- Increased in-app animated emblem sizes for legibility:
+  - Android top bar: `46dp` emblem with `titleMedium` brand text.
+  - Desktop top bar: responsive `44dp` / `56dp` / `72dp` emblem.
+  - Desktop sidebar: `48dp` collapsed / `54dp` expanded.
+  - Desktop `OwnerDashboardScreen`: `44dp`.
+- `LampHeaderControl` gained `showEmblem: Boolean = true`; header call sites in
+  `BakeryApp.kt` and `DesktopOwnerScreen.kt` pass `showEmblem = false`, so only
+  the new emblem on the left + lamp remain in the header (no duplicate emblem).
+
+### Pull-cord reveal and blackout stars
+
+- Both login screens add a shared `reveal` `Animatable` (`0f -> 1f` when lit,
+  `1f -> 0f` on blackout) using `tween(1000, easing = FastOutSlowInEasing)`;
+  reduced motion snaps to the target.
+- `LampRoomBackdrop.kt` on both platforms now draws 58 fixed-seed stars with
+  larger radii (`1.2dp–3.6dp`), layered soft halos and gentle drift/twinkle.
+  `starVisibility = 1 - reveal * 0.94` fades them smoothly as the lamp light
+  rises and brings them smoothly back on blackout. Lit radial wash and dust
+  motes also scale with `reveal`.
+- `LampRoomBackdrop`, `PullCordLamp` and `WhitelightLampEmblem` accept a
+  `reveal: Float = 1f` parameter. The light cone, floor pool, bulb and rim fade
+  in with reveal; emblem tint, rays, steam, windows and a breathing radial
+  glow/scale illuminate with reveal; the login card fades, rises `28dp` and
+  scales `0.97 -> 1.0` over the same eased transition.
+
+### Vivid in-app lamp accents with preserved contrast
+
+- `Theme.kt` / `DesktopTheme.kt` now distinguish:
+  - `vividAccent`: richer saturated colour for filled buttons, borders, dots,
+    selected/today states and progress. Bright amber/green/cyan/blue stay vivid
+    with dark ink `onPrimary`; pink keeps white; the white shade uses a cool
+    slate-tinted vivid tone.
+  - `readableAccent`: deeper hue assigned to `secondary` for accent-coloured
+    text/icons on white. Screen amounts, eyebrow labels, outlined buttons,
+    date-picker outlined content and attendance chip text now use `secondary`.
+  - Stronger tint alphas: `primaryContainer 0.24`, `secondaryContainer 0.34`,
+    `surfaceVariant 0.12`, `outline 0.58`, `outlineVariant 0.34`; the white
+    shade mixes a cool slate tone into its tint so borders/containers remain
+    visible.
+- Added `LocalLampAccent` composition local (provided by `WhitelightTheme` /
+  `WhitelightDesktopTheme`) exposing the raw active accent for the in-app
+  emblem.
+- Header surfaces use `primaryContainer` with `4dp` elevation/shadow and a
+  `2dp` full-alpha accent line; Desktop's top bar switched from `surfaceVariant`
+  to `primaryContainer`. Android header spacing was tightened to fit the larger
+  emblem and text alongside the lamp.
+- Role/module visibility was not touched; Production Supervisor still hides
+  `Stock`, `Ledger`, and `Transfers`.
+
+## Pass 2 changes (retained)
 
 ### Lamp state, pull cycle, and blackout start
 
@@ -41,7 +125,9 @@ Pass 1 pull-cord feel and login controls are preserved:
 - `Login` / `Sign Up` tabs are strictly single-line (`maxLines = 1`,
   `softWrap = false`).
 - `Welcome` / `Sign Up` use the serif heading; the card top-edge accent line
-  and primary-button top highlight remain.
+  and primary-button top highlight remain. (Pass 3 supersedes the login
+  `"Welcome"` heading with `"WHITE LIGHT BAKERY"` while keeping `"Sign Up"`
+  for registration mode.)
 - `Remember me` still stores only the email locally (existing
   `RememberedSignIn`); password visibility toggle and `Forgot?` notice remain.
 - Auth calls and validation are unchanged:
@@ -118,14 +204,16 @@ Android (`app/src/main/java/com/whitelight/bakery/`):
   `LampLoginDemo.kt`, `RememberedSignIn.kt`
 - `ui/SignInScreen.kt`, `ui/BakeryApp.kt`, `ui/CommonUi.kt`,
   `ui/BakeryDatePicker.kt`, `ui/AttendanceScreen.kt`, `ui/FactorySwitcher.kt`,
-  and the module screens whose button/badge/border accents now use the theme
+  `ui/WhitelightLogo.kt`, and the module screens whose button/badge/border
+  accents now use the theme
 - `theme/Theme.kt`
 
 Desktop (`desktopApp/src/main/kotlin/com/whitelight/bakery/desktop/`):
 
 - Mirror of the lamp files in `lamp/`, including `LampScrollBar.kt`
-- `DesktopSignInScreen.kt`, `Main.kt`, `DesktopOwnerScreen.kt`,
-  `DesktopThemeKit.kt`, `DesktopDatePicker.kt`, `DesktopAttendanceScreen.kt`,
+- `DesktopSignInScreen.kt`, `DesktopWhitelightLogo.kt`, `Main.kt`,
+  `DesktopOwnerScreen.kt`, `OwnerDashboardScreen.kt`, `DesktopThemeKit.kt`,
+  `DesktopDatePicker.kt`, `DesktopAttendanceScreen.kt`,
   `DesktopOwnerControlsScreen.kt`, and module screens using theme accents
 - `DesktopTheme.kt`
 
@@ -134,8 +222,9 @@ Shared/database directories were not modified.
 ## Rollback
 
 The experiment is isolated to `ux/lamp-theme-experiment`. `main` remains
-untouched at `f8b23a6`; the branch now includes that commit via a sync merge,
-so its diff against `main` is the lamp UI change plus this handoff.
+untouched at `f8b23a6`; the branch includes that commit via merge `7dcff71`, so
+its diff against `main` is the lamp UI changes plus this handoff. The pass 3
+code commit is `cb5cadd` (on top of the pass 2 post-merge state `08254f2`).
 
 1. Abandon the experiment entirely:
 
@@ -146,18 +235,27 @@ so its diff against `main` is the lamp UI change plus this handoff.
    ```
 
 2. Drop the whole experiment while keeping current `main`: reset the branch to
-   `f8b23a6` (or delete/recreate it from `main`). To keep pass 1 (lamp login +
-   crash fix) while dropping pass 2 with `main`'s phase 26 changes retained,
-   revert the pass 2 code commits `94ece34` and `d36e4a1` on a branch containing
-   current `main` and resolve any handoff conflicts:
+   `f8b23a6` (or delete/recreate it from `main`).
 
-   ```sh
-   git checkout ux/lamp-theme-experiment
-   git revert --no-edit 94ece34 d36e4a1
-   ```
+   - To return to the green post-merge pass 2 state (dropping only pass 3 and
+     this handoff), reset to `7dcff71` or revert `cb5cadd` and the subsequent
+     handoff-only commit.
+   - To keep pass 2 while dropping pass 3: `git revert --no-edit cb5cadd`.
+   - To keep pass 1 (lamp login + crash fix) while dropping pass 2 + pass 3
+     with `main`'s phase 26 changes retained, revert the pass 3 and pass 2 code
+     commits on a branch containing current `main` and resolve handoff
+     conflicts:
 
-   Pass 1 commits are `04fc816` (`feat(login)`), `65db5a0` (crash fix),
-   `dff85ff` / `30034f1` (pass 1 handoff).
+     ```sh
+     git checkout ux/lamp-theme-experiment
+     git revert --no-edit cb5cadd 94ece34 d36e4a1
+     ```
+
+   Do not revert `7dcff71`; it is the sync merge bringing `main`'s phase 26
+   role/module changes into the branch. Pass 1 commits are `04fc816`
+   (`feat(login)`), `65db5a0` (crash fix), `dff85ff` / `30034f1` (pass 1
+   handoff). Pass 2 commits are `94ece34` and `d36e4a1`, followed by handoff
+   commits `020cecb` / `08254f2`.
 
 3. Optional local preference cleanup after rolling back to `main`/pass 1 (pass 1
    ignores these keys):
@@ -186,6 +284,7 @@ gh run list --workflow=build-artifacts.yml --limit 5
 | [50347991328](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50347991328) | `94ece34` | ❌ failed — `Theme.kt` color-scheme return type (`Unit` vs `ColorScheme`) and missing `animateFloat` import | ❌ failed — same compile errors in `DesktopTheme.kt` and desktop `LampMotion.kt` |
 | [50349180165](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50349180165) | `d36e4a1` | ✅ success (`Android debug APK`, 4m 24s) | ✅ success (`Windows desktop EXE`, 3m 57s) |
 | [50350765300](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50350765300) | `7dcff71` (merged with `main` `f8b23a6`) | ✅ success (`Android debug APK`, 3m 25s) | ✅ success (`Windows desktop EXE`, 4m 7s) |
+| [50373697846](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50373697846) | `cb5cadd` (pass 3) | ✅ success (`Android debug APK`, 4m 26s) | ✅ success (`Windows desktop EXE`, 3m 44s) |
 
 `d36e4a1` fixes the failed `94ece34` compile errors by adding explicit
 `ColorScheme` return types to the dynamic theme builders and importing
@@ -193,7 +292,10 @@ gh run list --workflow=build-artifacts.yml --limit 5
 Run `50349180165` was green for the pre-sync branch. The branch was then merged
 with `main` (`f8b23a6`) so role/module visibility fixes (including Production
 Supervisor hiding Stock, Ledger and Transfers) are present. Run `50350765300`
-is the final green post-merge build at `7dcff71`; the subsequent handoff-only
+was the green post-merge pass 2 build at `7dcff71`.
+
+Run `50373697846` is the final green pass 3 build at `cb5cadd`; both the Android
+debug APK and Windows desktop EXE jobs succeeded. Any subsequent handoff-only
 commit does not change compiled sources. Re-run the workflow after any further
 code change and add a new row.
 
@@ -202,5 +304,7 @@ at `f8b23a6`.
 
 Local `./gradlew` builds were intentionally not run, per instruction to use
 GitHub Actions only. CI proves both modules compile and package; on-device /
-on-desktop visual review of blackout start, emblem spacing, float feel, reduced
-motion and header layout still needs a manual run of the produced APK/EXE.
+on-desktop visual review of blackout stars, the 1000ms reveal, larger serif
+brand heading, tab layout, enlarged animated emblem in the header, vivid accent
+contrast, pausing float/breathing motion and reduced motion still needs a manual
+run of the produced APK/EXE.
