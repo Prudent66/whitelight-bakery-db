@@ -100,11 +100,11 @@ fun DesktopAttendanceScreen(
                                         enabled = recorded == null,
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             containerColor = if (recorded?.status == status) {
-                                                DesktopLightBlue
+                                                MaterialTheme.colorScheme.secondaryContainer
                                             } else {
                                                 Color.Transparent
                                             },
-                                            contentColor = DesktopPrimary,
+                                            contentColor = if (recorded?.status == status) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
                                         ),
                                         modifier = Modifier.weight(1f),
                                     ) {

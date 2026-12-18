@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.desktop.DesktopDanger
 
@@ -128,6 +131,9 @@ private fun LampTab(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) LampRoom.Foreground else LampRoom.Muted,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
         )
         Spacer(Modifier.height(7.dp))
         Box(
@@ -237,25 +243,47 @@ fun LampPrimaryButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = accent,
-            contentColor = LampRoom.InkOnButton,
-            disabledContainerColor = accent.copy(alpha = 0.32f),
-            disabledContentColor = LampRoom.InkOnButton.copy(alpha = 0.65f),
-        ),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    Box(modifier.fillMaxWidth().height(46.dp)) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = RoundedCornerShape(10.dp),
+            interactionSource = source,
+            modifier = Modifier.matchParentSize(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accent,
+                contentColor = LampRoom.InkOnButton,
+                disabledContainerColor = accent.copy(alpha = 0.32f),
+                disabledContentColor = LampRoom.InkOnButton.copy(alpha = 0.65f),
+            ),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        // Subtle top highlight that survives the rounded button shape.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 1.dp, start = 12.dp, end = 12.dp)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.46f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
         )
     }
 }
@@ -266,9 +294,10 @@ fun LampRememberRow(
     checked: Boolean,
     accent: Color,
     onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
             .padding(vertical = 6.dp),

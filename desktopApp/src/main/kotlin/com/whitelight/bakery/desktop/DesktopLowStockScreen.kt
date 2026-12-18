@@ -36,7 +36,7 @@ fun DesktopLowStockScreen(state: DesktopAppState) {
             items(state.lowStockAlerts, key = { "${it.factoryId}-${it.warehouseId}-${it.itemId}" }) { alert ->
                 DesktopSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = DesktopPrimary),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

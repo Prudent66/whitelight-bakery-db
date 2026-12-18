@@ -274,8 +274,8 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DesktopPrimary,
-                            contentColor = DesktopWhite,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text(if (state.isSaving) "Saving..." else "Create order", maxLines = 1, softWrap = false)
@@ -400,25 +400,25 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 Text(
                                     "Total: ${money(balance.orderedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Received: ${money(balance.receivedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Paid: ${money(balance.paid)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Outstanding: ${money(balance.outstanding)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                 )
                             }

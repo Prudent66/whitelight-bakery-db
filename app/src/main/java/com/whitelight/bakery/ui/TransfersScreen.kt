@@ -228,8 +228,8 @@ fun TransfersScreen(
                             shape = RoundedCornerShape(12.dp),
                             enabled = !state.isSaving,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandPrimary,
-                                contentColor = White,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
                             Text(if (state.isSaving) "Saving..." else "Create request", maxLines = 1, softWrap = false)

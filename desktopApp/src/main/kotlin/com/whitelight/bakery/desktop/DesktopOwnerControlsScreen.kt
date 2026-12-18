@@ -875,7 +875,7 @@ private fun DesktopCorrectionRecordCard(
     DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
         colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = if (selected) DesktopHighlight else DesktopWhite,
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else DesktopWhite,
             contentColor = DesktopPrimary,
         ),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -892,7 +892,7 @@ private fun DesktopCorrectionRecordCard(
                 Text(
                     if (selected) "Selected" else "Select",
                     style = MaterialTheme.typography.labelMedium,
-                    color = DesktopAccent,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -922,7 +922,7 @@ private fun DesktopGrantRow(
     DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = DesktopHighlight,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = DesktopPrimary,
         ),
     ) {

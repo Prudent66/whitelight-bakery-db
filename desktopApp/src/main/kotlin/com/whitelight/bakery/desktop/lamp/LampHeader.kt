@@ -1,0 +1,77 @@
+package com.whitelight.bakery.desktop.lamp
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+/**
+ * Compact top-header lamp control + fixed WHITE LIGHT BAKERY emblem. Pulling
+ * the cord cycles the same shade order as the login screen and updates the
+ * local UI preference owned by the app shell.
+ */
+@Composable
+fun LampHeaderControl(
+    stage: Int,
+    onStageChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = true,
+) {
+    val accent = lampAccent(stage)
+    val lit = lampIsLit(stage)
+    val pull = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val lampHeight = if (compact) 42.dp else 54.dp
+    val lampWidth = lampHeight * (180f / 268f)
+    val emblemSize = if (compact) 32.dp else 40.dp
+
+    fun pullCord() {
+        onStageChange(nextLampStage(stage))
+        scope.launch {
+            pull.animateTo(1f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
+            pull.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.28f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
+    ) {
+        WhitelightLampEmblem(
+            accent = accent,
+            lit = lit,
+            modifier = Modifier.size(emblemSize),
+        )
+        PullCordLamp(
+            accent = accent,
+            lit = lit,
+            pull = pull.value,
+            onPull = { pullCord() },
+            description = "Header lamp control",
+            onClickLabel = "Cycle lamp accent",
+            modifier = Modifier
+                .height(lampHeight)
+                .width(lampWidth),
+        )
+    }
+}

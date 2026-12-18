@@ -37,7 +37,7 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             DesktopSurfaceCard(
-                colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = DesktopPrimary),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Column(

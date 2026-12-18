@@ -108,7 +108,7 @@ fun DesktopSurfaceCard(
         colors = colors,
         elevation = elevation,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, DesktopBorder),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         content = content,
     )
 }
@@ -170,7 +170,7 @@ private fun DesktopPageHeaderText(
         Text(
             text = eyebrow.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = DesktopAccent,
+            color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -204,7 +204,7 @@ private fun DesktopPageHeaderText(
 fun DesktopSectionTitle(text: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(DesktopAccent))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
             Spacer(Modifier.width(8.dp))
             Text(
                 text.uppercase(),
@@ -213,7 +213,7 @@ fun DesktopSectionTitle(text: String, modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(DesktopBorder))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
     }
 }
 
@@ -227,14 +227,21 @@ fun DesktopInfoCard(
 ) {
     DesktopSurfaceCard(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = DesktopHighlight, contentColor = DesktopPrimary),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = DesktopPrimary,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .background(Brush.horizontalGradient(listOf(DesktopPrimary, DesktopAccent))),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(DesktopPrimary, MaterialTheme.colorScheme.primary),
+                    ),
+                ),
         )
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
@@ -262,8 +269,8 @@ fun DesktopStatusPill(text: String, tone: DesktopStatusTone = DesktopStatusTone.
         DesktopStatusTone.POSITIVE -> DesktopSuccessContainer to DesktopSuccess
         DesktopStatusTone.WARNING -> DesktopWarningContainer to DesktopWarning
         DesktopStatusTone.DANGER -> DesktopDangerContainer to DesktopDanger
-        DesktopStatusTone.INFO -> DesktopLightBlue to DesktopPrimary
-        DesktopStatusTone.NEUTRAL -> DesktopHighlight to DesktopPrimary
+        DesktopStatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to DesktopPrimary
+        DesktopStatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to DesktopPrimary
     }
     Surface(
         color = container,
@@ -332,7 +339,10 @@ fun DesktopSuccessCard(
 fun DesktopEmptyState(text: String) {
     DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = DesktopHighlight, contentColor = DesktopPrimary),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = DesktopPrimary,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -349,24 +359,26 @@ fun DesktopEmptyState(text: String) {
 /** Tray-and-spark illustration shared by every desktop empty state. */
 @Composable
 private fun DesktopEmptyStateIllustration() {
+    val soft = MaterialTheme.colorScheme.secondaryContainer
+    val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.size(64.dp)) {
         val s = size.minDimension
-        drawCircle(color = DesktopLightBlue, radius = s * 0.48f)
+        drawCircle(color = soft, radius = s * 0.48f)
         drawRoundRect(
-            color = DesktopPrimary,
+            color = accent,
             topLeft = Offset(s * 0.22f, s * 0.34f),
             size = Size(s * 0.56f, s * 0.34f),
             cornerRadius = CornerRadius(s * 0.06f, s * 0.06f),
             style = Stroke(width = s * 0.045f),
         )
         drawLine(
-            color = DesktopGolden,
+            color = accent,
             start = Offset(s * 0.30f, s * 0.26f),
             end = Offset(s * 0.70f, s * 0.26f),
             strokeWidth = s * 0.05f,
         )
         drawCircle(
-            color = DesktopGoldenDark,
+            color = accent,
             radius = s * 0.055f,
             center = Offset(s * 0.50f, s * 0.51f),
         )
@@ -405,7 +417,7 @@ fun DesktopLoadingState(message: String = "Loading bakery data...") {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = DesktopAccent,
+                color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.width(12.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
@@ -559,7 +571,7 @@ fun BakeryScrollableColumn(
 fun DesktopFormCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = DesktopWhite,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = DesktopPrimary,
     ),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -598,7 +610,9 @@ fun DesktopPickerMenu(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
             ) {
                 Text(labelText, maxLines = 1)
             }
@@ -671,14 +685,14 @@ fun DesktopTwoPane(
                 Box(
                     Modifier
                         .width(240.dp)
-                        .background(DesktopHighlight)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(16.dp),
                 ) { navigation() }
                 Box(Modifier.weight(1f).padding(24.dp)) { content() }
             }
         } else {
             Column {
-                Box(Modifier.fillMaxWidth().background(DesktopHighlight).padding(12.dp)) { navigation() }
+                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)) { navigation() }
                 Box(Modifier.weight(1f).padding(16.dp)) { content() }
             }
         }

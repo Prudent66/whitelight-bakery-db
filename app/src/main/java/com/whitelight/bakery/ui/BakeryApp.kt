@@ -52,7 +52,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,18 +67,36 @@ import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.MutedText
 import com.whitelight.bakery.theme.WhitelightTheme
+import com.whitelight.bakery.ui.lamp.LampHeaderControl
+import com.whitelight.bakery.ui.lamp.LampUiPreferences
+import com.whitelight.bakery.ui.lamp.lampAccent
 
 @Composable
 fun BakeryApp() {
     val scope = rememberCoroutineScope()
     val state = remember(scope) { BakeryAppState(scope) }
-    WhitelightTheme {
+    val context = LocalContext.current
+    var lampStage by remember(context) {
+        mutableStateOf(LampUiPreferences.readStage(context))
+    }
+    val updateLampStage: (Int) -> Unit = { stage ->
+        lampStage = stage
+        LampUiPreferences.writeStage(context, stage)
+    }
+    WhitelightTheme(accent = lampAccent(lampStage)) {
         Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
             when {
-                !state.isSignedIn -> SignInScreen(state)
+                !state.isSignedIn -> SignInScreen(
+                    state = state,
+                    onLampStageChanged = updateLampStage,
+                )
                 state.isRemoved -> RemovedFromAppScreen(state)
                 !state.isApproved -> AwaitingApprovalScreen(state)
-                else -> BakeryShell(state)
+                else -> BakeryShell(
+                    state = state,
+                    lampStage = lampStage,
+                    onLampStageChanged = updateLampStage,
+                )
             }
         }
     }
@@ -103,7 +123,11 @@ private fun moduleIcon(title: String) = when (title) {
 }
 
 @Composable
-private fun BakeryShell(state: BakeryAppState) {
+private fun BakeryShell(
+    state: BakeryAppState,
+    lampStage: Int,
+    onLampStageChanged: (Int) -> Unit,
+) {
     val modules = buildList {
         // A block always hides a module. Otherwise the role default OR an
         // explicit per-user `allowed` module restriction shows it (Issue 3).
@@ -149,104 +173,126 @@ private fun BakeryShell(state: BakeryAppState) {
 
     Scaffold(
         topBar = {
-            Surface(color = Highlight, shadowElevation = 2.dp) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp)
-                        .padding(horizontal = 8.dp),
-                ) {
-                    // Menu sits at the top-left; the brand stays centered and clean.
-                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = "Open module menu",
-                                tint = BrandPrimary,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            properties = PopupProperties(focusable = false),
-                        ) {
-                            Text(
-                                text = "DESTINATIONS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MutedText,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                            destinations.forEach { title ->
-                                val active = title == currentModule
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = title,
-                                            color = if (active) BrandPrimary else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = moduleIcon(title),
-                                            contentDescription = null,
-                                            tint = if (active) BrandPrimary else MutedText,
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (active) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = "Active destination",
-                                                tint = BrandPrimary,
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 2.dp) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(68.dp)
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        // Menu sits at the top-left; the brand stays centered and clean.
+                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Menu,
+                                    contentDescription = "Open module menu",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                properties = PopupProperties(focusable = false),
+                            ) {
+                                Text(
+                                    text = "DESTINATIONS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedText,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                                destinations.forEach { title ->
+                                    val active = title == currentModule
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = title,
+                                                color = if (active) BrandPrimary else MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                             )
-                                        }
-                                    },
-                                    modifier = Modifier.background(
-                                        if (active) Highlight else Color.Transparent,
-                                    ),
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = moduleIcon(title),
+                                                contentDescription = null,
+                                                tint = if (active) MaterialTheme.colorScheme.primary else MutedText,
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            if (active) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Active destination",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.background(
+                                            if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                                        ),
+                                        onClick = {
+                                            salesInitialTab = null
+                                            purchasingInitialTab = null
+                                            productionInitialTab = null
+                                            selectedDestination = title
+                                            menuExpanded = false
+                                        },
+                                    )
+                                }
+                                Text(
+                                    text = "ACCOUNT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedText,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Sign out") },
                                     onClick = {
-                                        salesInitialTab = null
-                                        purchasingInitialTab = null
-                                        productionInitialTab = null
-                                        selectedDestination = title
                                         menuExpanded = false
+                                        state.signOut {}
                                     },
                                 )
                             }
+                        }
+                        Row(
+                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 72.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // Keep the signed-in header as clear as the sign-in screen.
+                            WhitelightLogo(size = 34.dp, showMonogram = false)
+                            Spacer(Modifier.width(7.dp))
                             Text(
-                                text = "ACCOUNT",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MutedText,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sign out") },
-                                onClick = {
-                                    menuExpanded = false
-                                    state.signOut {}
-                                },
+                                text = "Whitelight Bakery",
+                                style = BakeryHeadingStyle(
+                                    base = MaterialTheme.typography.titleLarge,
+                                    color = BrandPrimary,
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                    Row(
-                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Keep the signed-in header as clear as the sign-in screen.
-                        WhitelightLogo(size = 40.dp, showMonogram = false)
-                        Spacer(Modifier.width(9.dp))
-                        Text(
-                            text = "Whitelight Bakery",
-                            style = BakeryHeadingStyle(
-                                base = MaterialTheme.typography.titleLarge,
-                                color = BrandPrimary,
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChanged,
+                            compact = true,
+                            modifier = Modifier.align(Alignment.CenterEnd),
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        lampAccent(lampStage).copy(alpha = 0.72f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
                 }
             }
         },
@@ -269,8 +315,16 @@ private fun BakeryShell(state: BakeryAppState) {
                                 selectedDestination = title
                             },
                             colors = ButtonDefaults.textButtonColors(
-                                containerColor = if (active) Highlight else Color.Transparent,
-                                contentColor = if (active) BrandPrimary else MutedText,
+                                containerColor = if (active) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
+                                contentColor = if (active) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MutedText
+                                },
                             ),
                             modifier = Modifier.padding(horizontal = 2.dp),
                         ) {

@@ -43,6 +43,8 @@ fun PullCordLamp(
     pull: Float,
     onPull: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String = "Desk lamp with a pull cord",
+    onClickLabel: String = "Pull the lamp cord",
 ) {
     val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
     val pulsePhase by pulse.animateFloat(
@@ -54,8 +56,8 @@ fun PullCordLamp(
 
     Box(
         modifier = modifier
-            .clickable(role = Role.Button, onClickLabel = "Pull the lamp cord", onClick = onPull)
-            .semantics { contentDescription = "Desk lamp with a pull cord" },
+            .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onPull)
+            .semantics { contentDescription = description },
     ) {
         Canvas(Modifier.matchParentSize()) {
             val scale = min(size.width / 180f, size.height / 268f)

@@ -293,8 +293,8 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandPrimary,
-                            contentColor = White,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text(if (state.isSaving) "Saving..." else "Create order", maxLines = 1, softWrap = false)

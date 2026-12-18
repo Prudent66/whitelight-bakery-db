@@ -3,10 +3,13 @@ package com.whitelight.bakery.desktop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +76,10 @@ import com.whitelight.bakery.desktop.lamp.PullCordLamp
 import com.whitelight.bakery.desktop.lamp.RememberedSignIn
 import com.whitelight.bakery.desktop.lamp.WhitelightLampEmblem
 import com.whitelight.bakery.desktop.lamp.lampAccent
+import com.whitelight.bakery.desktop.lamp.lampFloat
 import com.whitelight.bakery.desktop.lamp.nextLampStage
+import com.whitelight.bakery.desktop.lamp.rememberLampFloatPhase
+import com.whitelight.bakery.desktop.lamp.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -85,7 +93,10 @@ import kotlinx.coroutines.launch
  * [DesktopAppState] Supabase auth calls unchanged.
  */
 @Composable
-fun DesktopSignInScreen(state: DesktopAppState) {
+fun DesktopSignInScreen(
+    state: DesktopAppState,
+    onLampStageChanged: (Int) -> Unit = {},
+) {
     var registerMode by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(RememberedSignIn.email()) }
@@ -106,6 +117,16 @@ fun DesktopSignInScreen(state: DesktopAppState) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
+    val reducedMotion = rememberReducedMotion()
+    val floatPhase = rememberLampFloatPhase()
+    var nameFocused by remember { mutableStateOf(false) }
+    var emailFocused by remember { mutableStateOf(false) }
+    var passwordFocused by remember { mutableStateOf(false) }
+    val submitInteraction = remember { MutableInteractionSource() }
+    val submitPressed by submitInteraction.collectIsPressedAsState()
+    val shake = remember { Animatable(0f) }
+    val busyOrError = busy || error != null
+
     LaunchedEffect(toast) {
         if (toast != null) {
             delay(2600)
@@ -113,8 +134,30 @@ fun DesktopSignInScreen(state: DesktopAppState) {
         }
     }
 
+    LaunchedEffect(error, reducedMotion) {
+        if (error != null && !reducedMotion) {
+            shake.snapTo(0f)
+            shake.animateTo(
+                targetValue = 0f,
+                animationSpec = keyframes {
+                    durationMillis = 340
+                    -6f at 45
+                    6f at 95
+                    -4f at 145
+                    4f at 195
+                    -2f at 245
+                    0f at 295
+                },
+            )
+        } else {
+            shake.snapTo(0f)
+        }
+    }
+
     fun pullCord() {
-        stage = nextLampStage(stage)
+        val next = nextLampStage(stage)
+        stage = next
+        onLampStageChanged(next)
         scope.launch {
             cordPull.animateTo(1f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
             cordPull.animateTo(
@@ -200,7 +243,9 @@ fun DesktopSignInScreen(state: DesktopAppState) {
 
     val formContent: @Composable ColumnScope.() -> Unit = {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .lampFloat(floatPhase, 0f, 2f.dp, busyOrError),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -220,6 +265,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                 fontWeight = FontWeight.SemiBold,
             ),
             color = LampRoom.Foreground,
+            modifier = Modifier.lampFloat(floatPhase, 0.55f, 2.5f.dp, busyOrError),
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -230,6 +276,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             },
             style = MaterialTheme.typography.bodySmall,
             color = LampRoom.Muted,
+            modifier = Modifier.lampFloat(floatPhase, 1.0f, 2f.dp, busyOrError),
         )
         Spacer(Modifier.height(14.dp))
         LampTabs(
@@ -237,6 +284,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             accent = accent,
             onSelectLogin = { switchMode(false) },
             onSelectSignUp = { switchMode(true) },
+            modifier = Modifier.lampFloat(floatPhase, 1.35f, 1.3f.dp, busyOrError),
         )
         Spacer(Modifier.height(14.dp))
 
@@ -248,6 +296,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                 color = LampRoom.Foreground,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .lampFloat(floatPhase, 1.55f, 1.2f.dp, busyOrError)
                     .background(LampRoom.Field, RoundedCornerShape(10.dp))
                     .padding(12.dp),
             )
@@ -255,13 +304,19 @@ fun DesktopSignInScreen(state: DesktopAppState) {
         }
 
         if (registerMode) {
-            LampFieldLabel("Name")
+            LampFieldLabel(
+                "Name",
+                modifier = Modifier.lampFloat(floatPhase, 1.7f, 2f.dp, busyOrError),
+            )
             Spacer(Modifier.height(6.dp))
             LampTextField(
                 value = fullName,
                 onValueChange = { fullName = it },
                 placeholder = "Your name",
                 accent = accent,
+                modifier = Modifier
+                    .onFocusChanged { nameFocused = it.isFocused }
+                    .lampFloat(floatPhase, 2.0f, 1.2f.dp, busyOrError || nameFocused),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) },
@@ -270,13 +325,19 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             Spacer(Modifier.height(10.dp))
         }
 
-        LampFieldLabel("Email")
+        LampFieldLabel(
+            "Email",
+            modifier = Modifier.lampFloat(floatPhase, 2.35f, 2f.dp, busyOrError),
+        )
         Spacer(Modifier.height(6.dp))
         LampTextField(
             value = email,
             onValueChange = { email = it },
             placeholder = "Enter your email",
             accent = accent,
+            modifier = Modifier
+                .onFocusChanged { emailFocused = it.isFocused }
+                .lampFloat(floatPhase, 2.65f, 1.2f.dp, busyOrError || emailFocused),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -289,6 +350,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
 
         LampFieldLabel(
             text = "Password",
+            modifier = Modifier.lampFloat(floatPhase, 3.0f, 2f.dp, busyOrError),
             trailing = {
                 if (!registerMode) {
                     Text(
@@ -308,6 +370,9 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             onValueChange = { password = it },
             placeholder = if (registerMode) "Create password" else "Enter password",
             accent = accent,
+            modifier = Modifier
+                .onFocusChanged { passwordFocused = it.isFocused }
+                .lampFloat(floatPhase, 3.3f, 1.2f.dp, busyOrError || passwordFocused),
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
             } else {
@@ -338,6 +403,7 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                 checked = rememberMe,
                 accent = accent,
                 onCheckedChange = { rememberMe = it },
+                modifier = Modifier.lampFloat(floatPhase, 3.85f, 1.2f.dp, busyOrError),
             )
         }
 
@@ -374,6 +440,13 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             accent = accent,
             enabled = !busy && state.hasConfig,
             onClick = { if (registerMode) attemptRegister() else attemptSignIn() },
+            modifier = Modifier.lampFloat(
+                floatPhase,
+                4.55f,
+                3f.dp,
+                busyOrError || submitPressed,
+            ),
+            interactionSource = submitInteraction,
         )
         Spacer(Modifier.height(10.dp))
         Text(
@@ -385,7 +458,9 @@ fun DesktopSignInScreen(state: DesktopAppState) {
             style = MaterialTheme.typography.labelSmall,
             letterSpacing = 2.2.sp,
             color = LampRoom.Placeholder,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .lampFloat(floatPhase, 5.0f, 1.5f.dp, busyOrError),
         )
         Spacer(Modifier.height(6.dp))
         LampNoticePill(text = toast, accent = accent)
@@ -460,14 +535,23 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                                 .width(lampHeight * (180f / 268f)),
                         )
                         Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = if (lit) "Pull the cord" else "Pull the cord to light up",
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 1.2.sp,
-                            color = LampRoom.Hint,
+                        if (!lit) {
+                            Text(
+                                text = "Pull the cord to light up",
+                                style = MaterialTheme.typography.labelSmall,
+                                letterSpacing = 1.2.sp,
+                                color = LampRoom.Hint,
+                            )
+                        }
+                    }
+                    if (lit) {
+                        card(
+                            Modifier
+                                .width(cardWidth)
+                                .heightIn(max = maxContentHeight)
+                                .graphicsLayer { translationX = shake.value },
                         )
                     }
-                    card(Modifier.width(cardWidth).heightIn(max = maxContentHeight))
                 }
             } else {
                 Column(
@@ -497,10 +581,25 @@ fun DesktopSignInScreen(state: DesktopAppState) {
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    // The compact layout scrolls the whole page, which measures its
-                    // children with unbounded height. Bound the card here so the
-                    // inner verticalScroll always has a finite viewport constraint.
-                    card(Modifier.width(cardWidth).heightIn(max = maxContentHeight))
+                    if (lit) {
+                        // The compact layout scrolls the whole page, which measures its
+                        // children with unbounded height. Bound the card here so the
+                        // inner verticalScroll always has a finite viewport constraint.
+                        card(
+                            Modifier
+                                .width(cardWidth)
+                                .heightIn(max = maxContentHeight)
+                                .graphicsLayer { translationX = shake.value },
+                        )
+                    } else {
+                        Text(
+                            text = "Pull the cord to light up",
+                            style = MaterialTheme.typography.labelMedium,
+                            letterSpacing = 1.4.sp,
+                            color = LampRoom.Hint,
+                            modifier = Modifier.padding(vertical = 18.dp),
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "BAKERY MANAGEMENT",

@@ -6,7 +6,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -33,31 +37,50 @@ val DesktopWarningContainer = Color(0xFFFEF3C7)
 val DesktopDanger = Color(0xFFDC2626)
 val DesktopDangerContainer = Color(0xFFFEE2E2)
 
-private val DesktopColorScheme = lightColorScheme(
-    primary = DesktopPrimary,
-    onPrimary = DesktopWhite,
-    primaryContainer = DesktopHighlight,
-    onPrimaryContainer = DesktopPrimaryDark,
-    secondary = DesktopAccent,
-    onSecondary = DesktopWhite,
-    secondaryContainer = DesktopLightBlue,
-    onSecondaryContainer = DesktopPrimaryDark,
-    tertiary = DesktopPrimaryDark,
-    onTertiary = DesktopWhite,
-    background = DesktopBackground,
-    onBackground = DesktopPrimaryDark,
-    surface = DesktopWhite,
-    onSurface = DesktopPrimaryDark,
-    surfaceVariant = DesktopHighlight,
-    onSurfaceVariant = DesktopMuted,
-    outline = DesktopBorder,
-    outlineVariant = DesktopBorder,
-    error = DesktopDanger,
-    onError = DesktopWhite,
-    errorContainer = DesktopDangerContainer,
-    onErrorContainer = DesktopDanger,
-    surfaceTint = DesktopPrimary,
-)
+private val LagoonInk = Color(0xFF0A0D12)
+
+private fun accentTint(accent: Color, alpha: Float): Color {
+    // The white shade needs a touch of ink, otherwise borders and containers
+    // would vanish against the light dashboard surfaces.
+    val tone = if (accent.luminance() > 0.86f) lerp(accent, LagoonInk, 0.24f) else accent
+    return tone.copy(alpha = alpha).compositeOver(DesktopWhite)
+}
+
+private fun interactiveAccent(accent: Color): Color = when {
+    accent.luminance() > 0.55f -> lerp(accent, LagoonInk, 0.56f)
+    accent.luminance() > 0.20f -> lerp(accent, LagoonInk, 0.22f)
+    else -> accent
+}
+
+private fun desktopColorScheme(accent: Color) {
+    val interactive = interactiveAccent(accent)
+    val onInteractive = if (interactive.luminance() > 0.38f) LagoonInk else DesktopWhite
+    return lightColorScheme(
+        primary = interactive,
+        onPrimary = onInteractive,
+        primaryContainer = accentTint(accent, 0.12f),
+        onPrimaryContainer = DesktopPrimaryDark,
+        secondary = interactive,
+        onSecondary = onInteractive,
+        secondaryContainer = accentTint(accent, 0.18f),
+        onSecondaryContainer = DesktopPrimaryDark,
+        tertiary = DesktopPrimaryDark,
+        onTertiary = DesktopWhite,
+        background = DesktopBackground,
+        onBackground = DesktopPrimaryDark,
+        surface = DesktopWhite,
+        onSurface = DesktopPrimaryDark,
+        surfaceVariant = accentTint(accent, 0.06f),
+        onSurfaceVariant = DesktopMuted,
+        outline = accentTint(accent, 0.34f),
+        outlineVariant = accentTint(accent, 0.18f),
+        error = DesktopDanger,
+        onError = DesktopWhite,
+        errorContainer = DesktopDangerContainer,
+        onErrorContainer = DesktopDanger,
+        surfaceTint = accent,
+    )
+}
 
 private val DesktopShapes = Shapes(
     small = RoundedCornerShape(10.dp),
@@ -66,9 +89,13 @@ private val DesktopShapes = Shapes(
 )
 
 @Composable
-fun WhitelightDesktopTheme(content: @Composable () -> Unit) {
+fun WhitelightDesktopTheme(
+    accent: Color = DesktopAccent,
+    content: @Composable () -> Unit,
+) {
+    val scheme = remember(accent) { desktopColorScheme(accent) }
     MaterialTheme(
-        colorScheme = DesktopColorScheme,
+        colorScheme = scheme,
         typography = Typography(),
         shapes = DesktopShapes,
         content = content,

@@ -21,7 +21,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -32,7 +31,8 @@ import kotlin.math.sin
  * Everything is drawn in the original 300x300 viewBox scaled to the available
  * size, so the emblem keeps its 1:1 aspect ratio. [accent] recolours the ring,
  * lettering, laurels, banner and windows; [lit] adds the rays, steam and lit
- * shop windows of the switched-on lamp.
+ * shop windows of the switched-on lamp. When off the whole mark falls back to
+ * a dimmed brass silhouette.
  */
 @Composable
 fun WhitelightLampEmblem(
@@ -44,40 +44,41 @@ fun WhitelightLampEmblem(
     Canvas(modifier) {
         val unit = minOf(size.width, size.height) / 300f
         if (unit <= 0f) return@Canvas
+        val tint = if (lit) accent else accent.copy(alpha = 0.55f)
         val discFill = LampRoom.DiscFill
-        val ink = LampRoom.InkOnAccent
+        val ink = if (lit) LampRoom.InkOnAccent else LampRoom.DiscFill
 
         // --- disc, ring, band, inner circle -------------------------------
         drawCircle(discFill, radius = 146f * unit, center = Offset(150f, 150f) * unit)
-        drawCircle(accent, radius = 146f * unit, center = Offset(150f, 150f) * unit, style = Stroke(3.5f * unit))
+        drawCircle(tint, radius = 146f * unit, center = Offset(150f, 150f) * unit, style = Stroke(3.5f * unit))
         drawCircle(
-            accent.copy(alpha = 0.55f),
+            tint.copy(alpha = tint.alpha * 0.55f),
             radius = 139f * unit,
             center = Offset(150f, 150f) * unit,
             style = Stroke(1f * unit),
         )
-        drawCircle(accent.copy(alpha = 0.09f), radius = 138f * unit, center = Offset(150f, 150f) * unit)
+        drawCircle(tint.copy(alpha = tint.alpha * 0.09f), radius = 138f * unit, center = Offset(150f, 150f) * unit)
         drawCircle(LampRoom.DiscInner, radius = 90f * unit, center = Offset(150f, 150f) * unit)
-        drawCircle(accent, radius = 90f * unit, center = Offset(150f, 150f) * unit, style = Stroke(2.2f * unit))
+        drawCircle(tint, radius = 90f * unit, center = Offset(150f, 150f) * unit, style = Stroke(2.2f * unit))
 
         // --- curved WHITE LIGHT lettering --------------------------------
         drawArcText(
             measurer = measurer,
             text = "WHITE LIGHT",
             pivot = Offset(150f, 150f) * unit,
-            baselineRadius = 104f * unit,
-            color = accent,
+            baselineRadius = 108f * unit,
+            color = tint,
             style = TextStyle(
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Medium,
-                fontSize = (36f * unit).sp,
-                letterSpacing = (1.5f * unit).sp,
+                fontSize = (32f * unit).toSp(),
+                letterSpacing = (1.8f * unit).toSp(),
             ),
         )
 
         // --- laurel wreaths ---------------------------------------------
-        drawLaurel(accent, unit, mirrored = false)
-        drawLaurel(accent, unit, mirrored = true)
+        drawLaurel(tint, unit, mirrored = false)
+        drawLaurel(tint, unit, mirrored = true)
 
         // --- rays and steam above the shop ------------------------------
         if (lit) {
@@ -90,7 +91,7 @@ fun WhitelightLampEmblem(
             rays.forEachIndexed { index, (x1, y1) ->
                 val (x2, y2) = ends[index]
                 drawLine(
-                    accent.copy(alpha = 0.85f),
+                    tint.copy(alpha = 0.85f),
                     start = Offset(x1, y1) * unit,
                     end = Offset(x2, y2) * unit,
                     strokeWidth = 2.2f * unit,
@@ -102,14 +103,14 @@ fun WhitelightLampEmblem(
                 cubicTo(165f * unit, 115f * unit, 176f * unit, 111f * unit, 171f * unit, 106f * unit)
                 cubicTo(166f * unit, 101f * unit, 175f * unit, 98f * unit, 171f * unit, 94f * unit)
             }
-            drawPath(steam, accent.copy(alpha = 0.8f), style = Stroke(1.8f * unit, cap = StrokeCap.Round))
+            drawPath(steam, tint.copy(alpha = 0.8f), style = Stroke(1.8f * unit, cap = StrokeCap.Round))
         }
 
         // --- shop ---------------------------------------------------------
         val line = Stroke(2.4f * unit, join = StrokeJoin.Round, cap = StrokeCap.Round)
         val thinLine = Stroke(1.6f * unit, join = StrokeJoin.Round, cap = StrokeCap.Round)
         drawRoundRect(
-            color = accent,
+            color = tint,
             topLeft = Offset(166f, 124f) * unit,
             size = Size(10f, 20f) * unit,
             cornerRadius = CornerRadius(0f),
@@ -121,17 +122,17 @@ fun WhitelightLampEmblem(
             lineTo(188f * unit, 152f * unit)
             close()
         }
-        drawPath(roof, accent, style = line)
+        drawPath(roof, tint, style = line)
         drawRoundRect(
-            color = accent,
+            color = tint,
             topLeft = Offset(122f, 150f) * unit,
             size = Size(56f, 42f) * unit,
             cornerRadius = CornerRadius(0f),
             style = line,
         )
-        val windowFill = if (lit) accent.copy(alpha = 0.55f) else LampRoom.WindowFill
+        val windowFill = if (lit) tint.copy(alpha = 0.55f) else LampRoom.WindowFill
         drawCircle(windowFill, radius = 5.5f * unit, center = Offset(150f, 140f) * unit)
-        drawCircle(accent, radius = 5.5f * unit, center = Offset(150f, 140f) * unit, style = Stroke(1.5f * unit))
+        drawCircle(tint, radius = 5.5f * unit, center = Offset(150f, 140f) * unit, style = Stroke(1.5f * unit))
         listOf(128f, 159f).forEach { x ->
             drawRoundRect(
                 color = windowFill,
@@ -140,7 +141,7 @@ fun WhitelightLampEmblem(
                 cornerRadius = CornerRadius(1.5f * unit),
             )
             drawRoundRect(
-                color = accent,
+                color = tint,
                 topLeft = Offset(x, 160f) * unit,
                 size = Size(13f, 15f) * unit,
                 cornerRadius = CornerRadius(1.5f * unit),
@@ -153,7 +154,7 @@ fun WhitelightLampEmblem(
             Offset(165.5f, 160f) to Offset(165.5f, 175f),
             Offset(159f, 167.5f) to Offset(172f, 167.5f),
         ).forEach { (start, end) ->
-            drawLine(accent, start * unit, end * unit, strokeWidth = 1.6f * unit, cap = StrokeCap.Round)
+            drawLine(tint, start * unit, end * unit, strokeWidth = 1.6f * unit, cap = StrokeCap.Round)
         }
         val door = Path().apply {
             moveTo(143f * unit, 192f * unit)
@@ -171,8 +172,8 @@ fun WhitelightLampEmblem(
             close()
         }
         drawPath(door, windowFill)
-        drawPath(door, accent, style = Stroke(1.5f * unit))
-        drawLine(accent, Offset(104f, 192f) * unit, Offset(196f, 192f) * unit, strokeWidth = 2.4f * unit, cap = StrokeCap.Round)
+        drawPath(door, tint, style = Stroke(1.5f * unit))
+        drawLine(tint, Offset(104f, 192f) * unit, Offset(196f, 192f) * unit, strokeWidth = 2.4f * unit, cap = StrokeCap.Round)
 
         // --- rolling pin (left) and whisk (right) --------------------------
         val toolFill = Color(0xFF0D1626)
@@ -195,10 +196,10 @@ fun WhitelightLampEmblem(
             drawRoundRect(toolFill, Offset(-38f, -4f) * unit, Size(26f, 8f) * unit, cornerRadius = CornerRadius(4f * unit), style = line)
             drawRoundRect(toolFill, Offset(-13f, -5f) * unit, Size(6f, 10f) * unit, CornerRadius(2f * unit))
             drawRoundRect(toolFill, Offset(-13f, -5f) * unit, Size(6f, 10f) * unit, cornerRadius = CornerRadius(2f * unit), style = line)
-            drawLine(accent, Offset(-12f, 0f) * unit, Offset(34f, 0f) * unit, strokeWidth = 1.6f * unit, cap = StrokeCap.Round)
+            drawLine(tint, Offset(-12f, 0f) * unit, Offset(34f, 0f) * unit, strokeWidth = 1.6f * unit, cap = StrokeCap.Round)
             listOf(23f, 11f).forEach { rx ->
                 drawOval(
-                    accent,
+                    tint,
                     topLeft = Offset(12f - rx, -rx / 2f) * unit,
                     size = Size(rx * 2f, rx) * unit,
                     style = thinLine,
@@ -216,32 +217,32 @@ fun WhitelightLampEmblem(
             lineTo(67f * unit, 224f * unit)
             close()
         }
-        drawPath(banner, accent)
+        drawPath(banner, tint)
         drawCircle(ink, radius = 2.4f * unit, center = Offset(80f, 224f) * unit)
         drawCircle(ink, radius = 2.4f * unit, center = Offset(220f, 224f) * unit)
         drawBaselineText(
             measurer = measurer,
             text = "BAKERY",
-            centerX = 152f * unit,
-            baselineY = 232f * unit,
+            centerX = 151f * unit,
+            baselineY = 231f * unit,
             color = ink,
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = (23f * unit).sp,
-                letterSpacing = (5f * unit).sp,
+                fontSize = (21f * unit).toSp(),
+                letterSpacing = (4.5f * unit).toSp(),
             ),
         )
 
         // --- EST. 2019 plate ------------------------------------------------
         drawRoundRect(
-            color = accent.copy(alpha = 0.16f),
+            color = tint.copy(alpha = tint.alpha * 0.16f),
             topLeft = Offset(98f, 252f) * unit,
             size = Size(104f, 22f) * unit,
             cornerRadius = CornerRadius(3f * unit),
         )
         drawRoundRect(
-            color = accent,
+            color = tint,
             topLeft = Offset(98f, 252f) * unit,
             size = Size(104f, 22f) * unit,
             cornerRadius = CornerRadius(3f * unit),
@@ -250,14 +251,14 @@ fun WhitelightLampEmblem(
         drawBaselineText(
             measurer = measurer,
             text = "EST. 2019",
-            centerX = 151f * unit,
+            centerX = 150f * unit,
             baselineY = 267f * unit,
-            color = accent,
+            color = tint,
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = (11.5f * unit).sp,
-                letterSpacing = (2.4f * unit).sp,
+                fontSize = (11f * unit).toSp(),
+                letterSpacing = (2.2f * unit).toSp(),
             ),
         )
     }
@@ -272,6 +273,7 @@ private fun DrawScope.drawArcText(
     color: Color,
     style: TextStyle,
 ) {
+    if (baselineRadius <= 0f) return
     val layouts = text.map { measurer.measure(AnnotatedString(it.toString()), style = style) }
     val totalWidth = layouts.sumOf { it.size.width.toDouble() }.toFloat()
     if (totalWidth <= 0f) return
@@ -352,7 +354,7 @@ private fun DrawScope.drawLaurel(accent: Color, unit: Float, mirrored: Boolean) 
     }
     drawPath(stem, accent, style = Stroke(1.6f * unit, cap = StrokeCap.Round))
 
-    val leafFill = accent.copy(alpha = 0.88f)
+    val leafFill = accent.copy(alpha = accent.alpha * 0.88f)
     for (step in 1..7) {
         val t = step / 8f
         val a = pointAt(t)

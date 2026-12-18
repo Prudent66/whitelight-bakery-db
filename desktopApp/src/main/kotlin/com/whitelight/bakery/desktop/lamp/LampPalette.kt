@@ -22,17 +22,29 @@ val LampShades: List<LampShade> = listOf(
 /** Warm brass shown once the cord has been pulled past the last shade. */
 val LampOffGold = Color(0xFFC4A656)
 
-/** Index of the blue shade the login screen starts on. */
-const val LAMP_START_STAGE: Int = 0
+/** Blackout stage: no cone, bulb, floor glow or login card until the cord is pulled. */
+const val LAMP_OFF_STAGE: Int = -1
+
+/** Default lit stage for the in-app shell when no local preference exists yet. */
+const val LAMP_DEFAULT_STAGE: Int = 0
+
+/** Login starts in blackout; one pull lights the first blue shade. */
+const val LAMP_START_STAGE: Int = LAMP_OFF_STAGE
 
 /**
- * Index reached after one more pull from [stage]. `-1` means the lamp is off,
- * and one further pull returns to blue, matching the prototype's cycle.
+ * Index reached after one more pull from [stage]. The full cycle is
+ * off (-1) -> blue -> white -> amber -> cyan -> pink -> green -> off.
  */
-fun nextLampStage(stage: Int): Int =
-    if (stage >= LampShades.lastIndex) -1 else stage + 1
+fun nextLampStage(stage: Int): Int = when {
+    stage < LAMP_DEFAULT_STAGE -> LAMP_DEFAULT_STAGE
+    stage >= LampShades.lastIndex -> LAMP_OFF_STAGE
+    else -> stage + 1
+}
 
-/** Accent for [stage]; the off state falls back to brass. */
+/** Whether [stage] is one of the lit shades. */
+fun lampIsLit(stage: Int): Boolean = stage in LampShades.indices
+
+/** Accent for [stage]; the off state falls back to muted brass. */
 fun lampAccent(stage: Int): Color =
     if (stage in LampShades.indices) LampShades[stage].color else LampOffGold
 

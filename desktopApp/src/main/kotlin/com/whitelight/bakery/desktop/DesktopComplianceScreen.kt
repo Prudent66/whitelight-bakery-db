@@ -82,7 +82,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
         Spacer(Modifier.height(8.dp))
         DesktopFormCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = DesktopPrimary),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         ) {
             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,8 +124,8 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DesktopPrimary,
-                            contentColor = DesktopWhite,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text("Save deadline rule", maxLines = 1, softWrap = false)
@@ -215,7 +215,7 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
         } else {
             DesktopFormCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = DesktopPrimary),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

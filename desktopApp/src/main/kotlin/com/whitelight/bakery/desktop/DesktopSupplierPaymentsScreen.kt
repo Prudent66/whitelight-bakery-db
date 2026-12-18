@@ -157,8 +157,8 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DesktopPrimary,
-                        contentColor = DesktopWhite,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text("Save payment", maxLines = 1, softWrap = false)

@@ -109,8 +109,8 @@ private fun FactoryOptionTile(
         text = {
             Surface(
                 shape = RoundedCornerShape(4.dp),
-                color = if (selected) Highlight else White,
-                border = BorderStroke(1.dp, Border),
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else White,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(

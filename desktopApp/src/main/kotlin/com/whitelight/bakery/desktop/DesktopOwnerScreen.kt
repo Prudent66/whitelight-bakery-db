@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.desktop.lamp.LampHeaderControl
+import com.whitelight.bakery.desktop.lamp.lampAccent
 
 private data class DesktopModule(
     val title: String,
@@ -89,7 +92,11 @@ private val DESKTOP_MODULES = listOf(
 
 /** Owner-only host with a collapsible vertical navigation sidebar and a Back/Home top bar. */
 @Composable
-fun DesktopOwnerScreen(state: DesktopAppState) {
+fun DesktopOwnerScreen(
+    state: DesktopAppState,
+    lampStage: Int,
+    onLampStageChanged: (Int) -> Unit,
+) {
     var tab by remember { mutableStateOf(0) }
     var collapsed by remember { mutableStateOf(false) }
     var salesInitialTab by remember { mutableStateOf<String?>(null) }
@@ -124,6 +131,8 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
         Column(modifier = Modifier.fillMaxSize()) {
             DesktopOwnerTopBar(
                 selectedTitle = selectedTitle,
+                lampStage = lampStage,
+                onLampStageChanged = onLampStageChanged,
                 onHome = {
                     salesInitialTab = null
                     purchasingInitialTab = null
@@ -194,88 +203,128 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
 @Composable
 private fun DesktopOwnerTopBar(
     selectedTitle: String,
+    lampStage: Int,
+    onLampStageChanged: (Int) -> Unit,
     onHome: () -> Unit,
 ) {
-    Surface(color = DesktopWhite, shadowElevation = 2.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 900.dp
-            val veryCompact = maxWidth < 620.dp
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (compact) 92.dp else 112.dp)
-                    .padding(horizontal = if (compact) 12.dp else 24.dp),
-            ) {
-                // Back navigation sits at the start so the centred brand owns the header.
-                Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                    if (selectedTitle != "Overview") {
-                        if (veryCompact) {
-                            IconButton(onClick = onHome) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowBack,
-                                    contentDescription = "Back to Overview",
-                                    tint = DesktopPrimary,
-                                )
-                            }
-                        } else {
-                            TextButton(onClick = onHome) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowBack,
-                                    contentDescription = "Back to Overview",
-                                    tint = DesktopPrimary,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Back / Home (Overview)",
-                                    color = DesktopPrimary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shadowElevation = 2.dp) {
+        Column {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 900.dp
+                val veryCompact = maxWidth < 760.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (compact) 92.dp else 112.dp)
+                        .padding(horizontal = if (compact) 12.dp else 24.dp),
+                ) {
+                    // Back navigation sits at the start so the centred brand owns the header.
+                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                        if (selectedTitle != "Overview") {
+                            if (veryCompact) {
+                                IconButton(onClick = onHome) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowBack,
+                                        contentDescription = "Back to Overview",
+                                        tint = DesktopPrimary,
+                                    )
+                                }
+                            } else {
+                                TextButton(onClick = onHome) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowBack,
+                                        contentDescription = "Back to Overview",
+                                        tint = DesktopPrimary,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "Back / Home (Overview)",
+                                        color = DesktopPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                // Prominent, centred brand block at the top of the app shell.
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WhitelightLogo(size = if (compact) 46.dp else 60.dp)
-                        Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
-                        Text(
-                            "Whitelight Bakery",
-                            style = if (compact) {
-                                MaterialTheme.typography.headlineSmall
-                            } else {
-                                MaterialTheme.typography.headlineMedium
-                            },
-                            color = DesktopPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    // Prominent, centred brand block at the top of the app shell.
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WhitelightLogo(
+                                size = when {
+                                    veryCompact -> 36.dp
+                                    compact -> 46.dp
+                                    else -> 60.dp
+                                },
+                            )
+                            Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
+                            Text(
+                                "Whitelight Bakery",
+                                style = when {
+                                    veryCompact -> MaterialTheme.typography.titleMedium
+                                    compact -> MaterialTheme.typography.headlineSmall
+                                    else -> MaterialTheme.typography.headlineMedium
+                                },
+                                color = DesktopPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!veryCompact) {
+                            Text(
+                                "EST. 2019 · Owner dashboard · $selectedTitle",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = DesktopMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                    if (!veryCompact) {
-                        Text(
-                            "EST. 2019 · Owner dashboard · $selectedTitle",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = DesktopMuted,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
 
-                if (!compact) {
-                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                        DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
+                    if (compact) {
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChanged,
+                            compact = true,
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
+                            LampHeaderControl(
+                                stage = lampStage,
+                                onStageChange = onLampStageChanged,
+                                compact = false,
+                            )
+                        }
                     }
                 }
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                lampAccent(lampStage).copy(alpha = 0.72f),
+                                Color.Transparent,
+                            ),
+                        ),
+                    ),
+            )
         }
     }
 }
@@ -298,7 +347,7 @@ private fun DesktopSidebar(
         modifier = Modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .background(DesktopHighlight)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
     ) {
         BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
@@ -367,7 +416,13 @@ private fun DesktopSidebar(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) DesktopLightBlue else Color.Transparent)
+                            .background(
+                                if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
+                            )
                             .clickable { onSelect(index) }
                             .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -376,7 +431,7 @@ private fun DesktopSidebar(
                         Icon(
                             imageVector = module.icon,
                             contentDescription = module.title,
-                            tint = if (selected) DesktopPrimary else DesktopMuted,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else DesktopMuted,
                             modifier = Modifier.size(21.dp),
                         )
                         if (!collapsed) {
@@ -385,7 +440,7 @@ private fun DesktopSidebar(
                                 module.title,
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (selected) DesktopPrimary else DesktopMuted,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else DesktopMuted,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                 maxLines = 1,
                                 softWrap = false,

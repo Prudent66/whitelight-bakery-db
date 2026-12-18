@@ -103,7 +103,7 @@ fun SurfaceCard(
         colors = colors,
         elevation = elevation,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Border),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         content = content,
     )
 }
@@ -148,7 +148,7 @@ fun PageHeader(
             Text(
                 text = eyebrow.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
-                color = BrandAccent,
+                color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = title,
@@ -191,7 +191,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(BrandAccent),
+                    .background(MaterialTheme.colorScheme.primary),
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -205,7 +205,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Border),
+                .background(MaterialTheme.colorScheme.outlineVariant),
         )
     }
 }
@@ -214,14 +214,21 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun InfoCard(title: String, value: String, subtitle: String? = null) {
     SurfaceCard(
-        colors = CardDefaults.cardColors(containerColor = Highlight, contentColor = BrandPrimary),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = BrandPrimary,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .background(Brush.horizontalGradient(listOf(BrandPrimary, BrandAccent))),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(BrandPrimary, MaterialTheme.colorScheme.primary),
+                    ),
+                ),
         )
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = title, style = MaterialTheme.typography.labelLarge, color = BrandPrimary)
@@ -250,8 +257,8 @@ fun StatusPill(text: String, tone: StatusTone = StatusTone.NEUTRAL) {
         StatusTone.POSITIVE -> com.whitelight.bakery.theme.SuccessContainer to com.whitelight.bakery.theme.Success
         StatusTone.WARNING -> com.whitelight.bakery.theme.WarningContainer to com.whitelight.bakery.theme.Warning
         StatusTone.DANGER -> com.whitelight.bakery.theme.DangerContainer to com.whitelight.bakery.theme.Danger
-        StatusTone.INFO -> LightBlue to BrandPrimary
-        StatusTone.NEUTRAL -> Highlight to BrandPrimary
+        StatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to BrandPrimary
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to BrandPrimary
     }
     Surface(
         color = container,
@@ -330,7 +337,10 @@ fun SuccessBanner(message: String?, onDismiss: (() -> Unit)? = null) {
 fun EmptyState(text: String) {
     SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Highlight, contentColor = BrandPrimary),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = BrandPrimary,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -351,24 +361,26 @@ fun EmptyState(text: String) {
 /** Small tray-and-spark illustration used instead of a dot in empty states. */
 @Composable
 private fun EmptyStateIllustration() {
+    val soft = MaterialTheme.colorScheme.secondaryContainer
+    val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.size(64.dp)) {
         val s = size.minDimension
-        drawCircle(color = LightBlue, radius = s * 0.48f)
+        drawCircle(color = soft, radius = s * 0.48f)
         drawRoundRect(
-            color = BrandPrimary,
+            color = accent,
             topLeft = Offset(s * 0.22f, s * 0.34f),
             size = Size(s * 0.56f, s * 0.34f),
             cornerRadius = CornerRadius(s * 0.06f, s * 0.06f),
             style = Stroke(width = s * 0.045f),
         )
         drawLine(
-            color = Golden,
+            color = accent,
             start = Offset(s * 0.30f, s * 0.26f),
             end = Offset(s * 0.70f, s * 0.26f),
             strokeWidth = s * 0.05f,
         )
         drawCircle(
-            color = GoldenDark,
+            color = accent,
             radius = s * 0.055f,
             center = Offset(s * 0.50f, s * 0.51f),
         )
@@ -439,7 +451,7 @@ fun LoadingState(message: String = "Loading bakery data...") {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = BrandAccent,
+                color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.width(12.dp))
             Text(text = message, style = MaterialTheme.typography.bodyMedium, color = BrandPrimary)
@@ -649,7 +661,9 @@ fun PickerMenu(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
             ) {
                 Text(labelText, maxLines = 1)
             }

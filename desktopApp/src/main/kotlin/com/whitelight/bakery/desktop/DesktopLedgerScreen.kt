@@ -103,7 +103,7 @@ fun DesktopLedgerScreen(state: DesktopAppState) {
                                 Text(
                                     text = "Total cost ${money(abs(entry.quantityChange) * entry.unitCost)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
