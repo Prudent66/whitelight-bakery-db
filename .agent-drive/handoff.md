@@ -59,6 +59,34 @@ Both keep the previous behaviour and wiring:
 - "Remember me" persists **only the email address** locally; sessions were and
   remain in-memory (`Session` is never persisted), so no auth logic changed.
 
+## Android launch crash fix (pass 1.1)
+
+Reported: the debug APK built from `04fc816` installed cleanly but crashed
+immediately on launch on a Tecno Pova Android device.
+
+Root cause: the compact lamp sign-in layout nested the card's
+`Column(...verticalScroll(scrollState))` inside an outer page
+`Column(...verticalScroll(...))`. The outer scroll measures its children with
+unbounded maximum height, so the inner `verticalScroll` received an infinite
+height constraint and Compose threw on first measure:
+
+`IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints...`
+
+Android phones always use the compact layout; desktop hits the same path when
+the window is narrower than 780dp.
+
+Fix (`65db5a0`):
+
+- Bound the compact glass card with `.heightIn(max = maxContentHeight)` on both
+  Android and Desktop, matching the wide layout. The inner card scroll always has
+  a finite viewport while the outer page still scrolls the lamp/emblem and card.
+- Added explicit zero-size guards before `LampRoomBackdrop` Canvas gradients and
+  dust on both platforms. `PullCordLamp` and `WhitelightLampEmblem` already
+  guarded zero-scale / zero-unit draws.
+- Audited `RememberedSignIn` (`applicationContext` SharedPreferences),
+  `BuildConfig.DEBUG`-gated demo, and the spring/tween specs; no changes needed.
+  Lamp appearance and auth wiring were left unchanged.
+
 ## Rollback
 
 Nothing outside the login views is touched, so rollback is a branch reset:
@@ -97,6 +125,10 @@ Results are recorded below (update on every re-run).
 | Run | Commit | Android debug APK | Windows desktop EXE |
 | --- | --- | --- | --- |
 | [50322677117](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50322677117) | `04fc816` | ✅ success (`BUILD SUCCESSFUL`, `:androidApp:assembleDebug`, 3m 57s) | ✅ success (`BUILD SUCCESSFUL`, `:desktopApp:packageExe`, 3m 43s) |
+| [50330104006](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50330104006) | `65db5a0` | ✅ success (`Android debug APK`, 2m 51s) | ✅ success (`Windows desktop EXE`, 3m 52s) |
+
+The `65db5a0` run includes the compact scroll-viewport crash fix and the
+zero-size backdrop guards on both platforms.
 
 Verified on 2026-12-18 for `ux/lamp-theme-experiment`. Later commits on this
 branch that only touch this handoff do not change the compiled sources; re-run
