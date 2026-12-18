@@ -1,7 +1,7 @@
 # Whitelight Bakery — lamp UI experiment handoff (pass 2)
 
-Branch: `ux/lamp-theme-experiment` (created from `main` at `f8b23a6`; never
-pushed to `main`).
+Branch: `ux/lamp-theme-experiment` (work started from `fba2be7` and was synced
+with current `main` at `f8b23a6`; never pushed to `main`).
 
 Pass 2 builds on the pass 1 dark-room lamp login and the pass 1.1 launch crash
 fix. It keeps the same auth wiring, role/module visibility, and shared/database
@@ -133,8 +133,9 @@ Shared/database directories were not modified.
 
 ## Rollback
 
-The experiment is isolated to `ux/lamp-theme-experiment`. `main` remains at
-`f8b23a6`.
+The experiment is isolated to `ux/lamp-theme-experiment`. `main` remains
+untouched at `f8b23a6`; the branch now includes that commit via a sync merge,
+so its diff against `main` is the lamp UI change plus this handoff.
 
 1. Abandon the experiment entirely:
 
@@ -144,17 +145,19 @@ The experiment is isolated to `ux/lamp-theme-experiment`. `main` remains at
    git push origin --delete ux/lamp-theme-experiment
    ```
 
-2. Keep pass 1 (lamp login + crash fix) and drop pass 2 only. Revert the pass 2
-   commits (replace the range end with the current branch head if handoff-only
-   commits were added later):
+2. Drop the whole experiment while keeping current `main`: reset the branch to
+   `f8b23a6` (or delete/recreate it from `main`). To keep pass 1 (lamp login +
+   crash fix) while dropping pass 2 with `main`'s phase 26 changes retained,
+   revert the pass 2 code commits `94ece34` and `d36e4a1` on a branch containing
+   current `main` and resolve any handoff conflicts:
 
    ```sh
    git checkout ux/lamp-theme-experiment
-   git revert --no-edit 30034f1..d36e4a1
+   git revert --no-edit 94ece34 d36e4a1
    ```
 
-   Pass 1 state is `30034f1` (`feat(login)` `04fc816`, crash fix `65db5a0`,
-   pass 1 handoff `dff85ff` / `30034f1`).
+   Pass 1 commits are `04fc816` (`feat(login)`), `65db5a0` (crash fix),
+   `dff85ff` / `30034f1` (pass 1 handoff).
 
 3. Optional local preference cleanup after rolling back to `main`/pass 1 (pass 1
    ignores these keys):
@@ -185,9 +188,11 @@ gh run list --workflow=build-artifacts.yml --limit 5
 `d36e4a1` fixes the failed `94ece34` compile errors by adding explicit
 `ColorScheme` return types to the dynamic theme builders and importing
 `androidx.compose.animation.core.animateFloat` in both `LampMotion.kt` files.
-Run `50349180165` is the final green pass 2 build for `ux/lamp-theme-experiment`.
-Any later handoff-only commit does not change compiled sources; re-run the
-workflow after any further code change and add a new row.
+Run `50349180165` was green for the pre-sync branch. The branch was then merged
+with `main` (`f8b23a6`) so role/module visibility fixes (including Production
+Supervisor hiding Stock, Ledger and Transfers) are present; see the final
+post-merge run below. Any later handoff-only commit does not change compiled
+sources; re-run the workflow after any further code change and add a new row.
 
 Verified on 2026-12-18 for `ux/lamp-theme-experiment`. `main` remains untouched
 at `f8b23a6`.

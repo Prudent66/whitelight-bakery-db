@@ -28,6 +28,12 @@ import kotlin.math.abs
 /** Append-only stock movement ledger for the selected scope. */
 @Composable
 fun DesktopLedgerScreen(state: DesktopAppState) {
+    if (!state.canUseStockModule) {
+        BakeryScrollableColumn(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+            DesktopEmptyState("The stock ledger is available to the owner, factory manager and store keeper.")
+        }
+        return
+    }
     var movementDateFilter by remember { mutableStateOf("") }
     val visibleEntries = state.ledger.filter { entry ->
         movementDateFilter.isBlank() || entry.createdAt?.take(10) == movementDateFilter

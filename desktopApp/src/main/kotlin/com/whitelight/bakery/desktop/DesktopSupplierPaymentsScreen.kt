@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.paymentOverpaymentError
+import com.whitelight.bakery.shared.remainingPaymentBalance
 import com.whitelight.bakery.shared.supplierGoodsName
 
 private val DESKTOP_PAYMENT_METHODS = listOf("cash", "bank_transfer", "cheque", "other")
@@ -39,7 +41,6 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
     var amount by remember { mutableStateOf("") }
     var method by remember { mutableStateOf(DESKTOP_PAYMENT_METHODS[1]) }
     var paymentDate by remember { mutableStateOf(desktopTodayIsoDate()) }
-    var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -60,6 +61,14 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
         }
     }
     val selectedBalance = state.supplierBalances.firstOrNull { it.supplierId == supplierId }
+    val selectedRemaining = selectedBalance?.let {
+        remainingPaymentBalance(it.totalValue, it.paidTotal)
+    }
+    val overpaymentWarning = if (supplierId != null && selectedRemaining != null) {
+        paymentOverpaymentError(amount.toDoubleOrNull() ?: 0.0, selectedRemaining)
+    } else {
+        null
+    }
     val supplierBalanceById = state.supplierBalances.associateBy { it.supplierId }
     val goodsBySupplier = state.suppliers.associate { supplier ->
         supplier.id to supplierGoodsName(
@@ -115,7 +124,12 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = reference, onValueChange = { reference = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Reference ID: generated automatically when saved " +
+                            "(REF-YYYYMM-######). No manual reference is required.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopMuted,
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopDatePickerField(
@@ -131,29 +145,36 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                         val value = amount.toDoubleOrNull()
                         val supplierHasOrder = supplierId != null &&
                             eligibleSuppliers.any { it.id == supplierId }
+                        val remaining = selectedBalance?.let {
+                            remainingPaymentBalance(it.totalValue, it.paidTotal)
+                        } ?: 0.0
                         if (!supplierHasOrder || value == null || value <= 0) {
                             formError = "Choose a supplier with an active purchase order and enter a positive amount."
                         } else {
-                            state.recordSupplierPayment(
-                                supplierId!!,
-                                paymentDate,
-                                value,
-                                method,
-                                reference.takeIf { it.isNotBlank() },
-                                notes.takeIf { it.isNotBlank() },
-                            ) { error ->
-                                formError = error
-                                if (error == null) {
-                                    amount = ""
-                                    paymentDate = desktopTodayIsoDate()
-                                    reference = ""
-                                    notes = ""
+                            val overpayment = paymentOverpaymentError(value, remaining)
+                            if (overpayment != null) {
+                                formError = overpayment
+                            } else {
+                                state.recordSupplierPayment(
+                                    supplierId!!,
+                                    paymentDate,
+                                    value,
+                                    method,
+                                    null,
+                                    notes.takeIf { it.isNotBlank() },
+                                ) { error ->
+                                    formError = error
+                                    if (error == null) {
+                                        amount = ""
+                                        paymentDate = desktopTodayIsoDate()
+                                        notes = ""
+                                    }
                                 }
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    enabled = !state.isSaving && eligibleSuppliers.isNotEmpty(),
+                    enabled = !state.isSaving && eligibleSuppliers.isNotEmpty() && overpaymentWarning == null,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -167,8 +188,12 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                 }
             }
             DesktopErrorCard(
-                formError,
-                onDismiss = { formError = null },
+                overpaymentWarning ?: formError,
+                onDismiss = if (overpaymentWarning == null) {
+                    { formError = null }
+                } else {
+                    null
+                },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -192,7 +217,13 @@ fun DesktopSupplierPaymentsScreen(state: DesktopAppState) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${payment.paymentNumber}  |  ${payment.paymentDate}", style = MaterialTheme.typography.titleMedium, color = DesktopPrimary)
-                            Text("Supplier ${supplierLabel(payment.supplierId)}  |  ${payment.method}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                            Text(
+                                "Ref: ${payment.referenceCode ?: payment.paymentNumber}  |  " +
+                                    "Supplier ${supplierLabel(payment.supplierId)}  |  " +
+                                    payment.method.replace('_', ' '),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DesktopPrimary,
+                            )
                         }
                         Column(
                             modifier = Modifier.weight(1f),

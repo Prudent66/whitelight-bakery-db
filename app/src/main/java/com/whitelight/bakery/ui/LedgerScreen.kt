@@ -1,6 +1,7 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,12 @@ import kotlin.math.abs
 /** Read-only view of the append-only stock movement ledger. */
 @Composable
 fun LedgerScreen(state: BakeryAppState) {
+    if (!state.canUseStockModule) {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            EmptyState("The stock ledger is available to the owner, factory manager and store keeper.")
+        }
+        return
+    }
     var movementDateFilter by remember { mutableStateOf("") }
     val visibleEntries = state.ledger.filter { entry ->
         movementDateFilter.isBlank() || entry.createdAt?.take(10) == movementDateFilter

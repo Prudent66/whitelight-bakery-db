@@ -45,6 +45,12 @@ fun DesktopTransferScreen(
     state: DesktopAppState,
     onNavigate: ((String, String?) -> Unit)? = null,
 ) {
+    if (!state.canUseTransfersModule) {
+        BakeryScrollableColumn(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+            DesktopEmptyState("Transfers are available to the owner and store keeper.")
+        }
+        return
+    }
     var itemId by remember { mutableStateOf<String?>(null) }
     var sourceWarehouseId by remember { mutableStateOf<String?>(null) }
     var destinationWarehouseId by remember { mutableStateOf<String?>(null) }

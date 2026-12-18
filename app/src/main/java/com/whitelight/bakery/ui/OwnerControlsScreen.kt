@@ -41,6 +41,7 @@ import com.whitelight.bakery.shared.statusLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.paymentOverpaymentError
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.state.BakeryAppState
@@ -180,6 +181,25 @@ fun OwnerControlsScreen(state: BakeryAppState) {
         )
     }
 
+    val correctionPaymentRemaining = when (correctionType) {
+        "sales_payment" -> state.salesPayments.firstOrNull { it.id == correctionId }?.let { payment ->
+            state.customerBalances.firstOrNull { it.customerId == payment.customerId }?.let { balance ->
+                balance.deliveredTotal - balance.paidTotal + payment.amount
+            }
+        }
+        "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == correctionId }?.let { payment ->
+            state.supplierBalances.firstOrNull { it.supplierId == payment.supplierId }?.let { balance ->
+                balance.totalValue - balance.paidTotal + payment.amount
+            }
+        }
+        else -> null
+    }
+    val correctionOverpaymentWarning = if (correctionPaymentRemaining != null) {
+        paymentOverpaymentError(correctionAmount.toDoubleOrNull() ?: 0.0, correctionPaymentRemaining)
+    } else {
+        null
+    }
+
     fun selectCorrection(id: String) {
         correctionId = id
         correctionSuccess = null
@@ -192,14 +212,14 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                 correctionDate = it.paymentDate
                 correctionAmount = it.amount.toString()
                 correctionMethod = it.method
-                correctionReference = it.reference.orEmpty()
+                correctionReference = it.referenceCode ?: it.reference.orEmpty()
                 correctionNotes = it.notes.orEmpty()
             }
             "supplier_payment" -> state.supplierPayments.firstOrNull { it.id == id }?.let {
                 correctionDate = it.paymentDate
                 correctionAmount = it.amount.toString()
                 correctionMethod = it.method
-                correctionReference = it.reference.orEmpty()
+                correctionReference = it.referenceCode ?: it.reference.orEmpty()
                 correctionNotes = it.notes.orEmpty()
             }
             "sales_order" -> state.salesOrders.firstOrNull { it.id == id }?.let {
@@ -722,12 +742,13 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                             onSelect = { correctionMethod = it },
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = correctionReference,
-                            onValueChange = { correctionReference = it },
-                            label = { Text("Reference (optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
+                        val referenceText = correctionReference
+                            .takeIf { it.isNotBlank() }
+                            ?: "generated automatically when the payment was saved"
+                        Text(
+                            text = "Reference ID: $referenceText",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -741,9 +762,17 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                         Spacer(Modifier.height(8.dp))
                         SuccessBanner(correctionSuccess, onDismiss = { correctionSuccess = null })
                     }
-                    if (correctionError != null) {
+                    val displayedCorrectionError = correctionOverpaymentWarning ?: correctionError
+                    if (displayedCorrectionError != null) {
                         Spacer(Modifier.height(8.dp))
-                        ErrorBanner(correctionError, onDismiss = { correctionError = null })
+                        ErrorBanner(
+                            message = displayedCorrectionError,
+                            onDismiss = if (correctionOverpaymentWarning == null) {
+                                { correctionError = null }
+                            } else {
+                                null
+                            },
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     Button(
@@ -759,9 +788,17 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                                     .firstOrNull { it.id == id }?.number ?: "record"
                                 if (correctionType.endsWith("payment")) {
                                     val amount = correctionAmount.toDoubleOrNull()
+                                    val overpayment = if (amount != null && correctionPaymentRemaining != null) {
+                                        paymentOverpaymentError(amount, correctionPaymentRemaining)
+                                    } else {
+                                        null
+                                    }
                                     if (amount == null || amount <= 0) {
                                         error = "Enter a payment amount greater than zero."
                                         correctionError = "Enter a payment amount greater than zero."
+                                    } else if (overpayment != null) {
+                                        error = overpayment
+                                        correctionError = overpayment
                                     } else {
                                         runOwnerAction { done ->
                                             val finish: (String?) -> Unit = { message ->
@@ -779,7 +816,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                                                     paymentDate = correctionDate,
                                                     amount = amount,
                                                     method = correctionMethod,
-                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    reference = null,
                                                     notes = correctionNotes.takeIf { it.isNotBlank() },
                                                     onComplete = finish,
                                                 )
@@ -789,7 +826,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                                                     paymentDate = correctionDate,
                                                     amount = amount,
                                                     method = correctionMethod,
-                                                    reference = correctionReference.takeIf { it.isNotBlank() },
+                                                    reference = null,
                                                     notes = correctionNotes.takeIf { it.isNotBlank() },
                                                     onComplete = finish,
                                                 )
@@ -880,7 +917,7 @@ fun OwnerControlsScreen(state: BakeryAppState) {
                                 }
                             }
                         },
-                        enabled = !state.isSaving,
+                        enabled = !state.isSaving && correctionOverpaymentWarning == null,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(if (state.isSaving) "Saving..." else "Save owner correction")

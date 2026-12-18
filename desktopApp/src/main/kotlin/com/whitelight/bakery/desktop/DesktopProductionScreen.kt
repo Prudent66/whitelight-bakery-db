@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 /** Owner-only production tab host. */
 @Composable
 fun DesktopProductionScreen(state: DesktopAppState, initialTab: String? = null) {
-    val tabs = listOf("Recipes", "Batches", "Outputs", "Waste")
+    val tabs = listOf("Recipes", "Raw Materials", "Batches", "Outputs", "Waste")
     var tab by remember(initialTab) {
         mutableStateOf(tabs.indexOf(initialTab ?: "Recipes").takeIf { it >= 0 } ?: 0)
     }
@@ -29,6 +29,7 @@ fun DesktopProductionScreen(state: DesktopAppState, initialTab: String? = null) 
     ) {
         when (tabs.getOrNull(tab)) {
             "Recipes" -> DesktopRecipesScreen(state)
+            "Raw Materials" -> DesktopProductionMaterialsScreen(state)
             "Batches" -> DesktopProductionBatchesScreen(state)
             "Outputs" -> DesktopProductionOutputsScreen(state)
             "Waste" -> DesktopProductionWasteScreen(state)

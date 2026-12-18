@@ -57,16 +57,32 @@ fun HomeScreen(
         Spacer(Modifier.height(12.dp))
         SectionTitle("At a glance")
 
-        val overviewCards: List<@Composable () -> Unit> = listOf(
-            { InfoCard("Staff", "${state.employees.size}", "employees in scope") },
-            { InfoCard("Items", "${state.items.size}", "catalogue entries") },
-            { InfoCard("Transfers", "${state.transfers.size}", "inter-factory movements") },
-            { InfoCard("Sales orders", "${state.salesOrders.size}", "orders in scope") },
-        )
+        val transferCard: List<@Composable () -> Unit> =
+            if (state.canUseTransfersModule) {
+                listOf<@Composable () -> Unit>(
+                    { InfoCard("Transfers", "${state.transfers.size}", "inter-factory movements") },
+                )
+            } else {
+                emptyList()
+            }
+        val overviewCards: List<@Composable () -> Unit> =
+            listOf<@Composable () -> Unit>(
+                { InfoCard("Staff", "${state.employees.size}", "employees in scope") },
+                { InfoCard("Items", "${state.items.size}", "catalogue entries") },
+            ) + transferCard + listOf<@Composable () -> Unit>(
+                { InfoCard("Sales orders", "${state.salesOrders.size}", "orders in scope") },
+            )
         ResponsiveCardRow(cards = overviewCards)
 
         val quickActions = homeQuickActions(state.role)
             .filter { it.permission == null || state.isModuleAllowed(it.permission) }
+            .filter { action ->
+                when (action.module) {
+                    "Stock", "Ledger" -> state.canUseStockModule
+                    "Transfers" -> state.canUseTransfersModule
+                    else -> true
+                }
+            }
         if (quickActions.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             SectionTitle("Quick entry")
@@ -119,11 +135,11 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("New purchase order", "Purchasing", "Orders", AppModules.PURCHASING),
         HomeQuickAction("Production batch", "Production", "Batches", AppModules.PRODUCTION),
         HomeQuickAction("New sales order", "Sales", "Orders", AppModules.SALES),
+        HomeQuickAction("Raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
         HomeQuickAction("Record attendance", "Attendance", permission = AppModules.PAYROLL),
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),
     )
     BakeryRole.FACTORY_MANAGER -> listOf(
-        HomeQuickAction("New transfer", "Transfers", permission = AppModules.STOCK),
         HomeQuickAction("New purchase order", "Purchasing", "Orders", AppModules.PURCHASING),
         HomeQuickAction("New production batch", "Production", "Batches", AppModules.PRODUCTION),
         HomeQuickAction("New sales order", "Sales", "Orders", AppModules.SALES),
@@ -140,13 +156,14 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("Stock entry / opening stock", "Stock", permission = AppModules.STOCK),
         HomeQuickAction("Stock ledger", "Ledger", permission = AppModules.STOCK),
         HomeQuickAction("Receive purchase goods", "Purchasing", "Receipts", AppModules.PURCHASING),
+        HomeQuickAction("Issue raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
     )
     BakeryRole.PRODUCTION_SUPERVISOR -> listOf(
         HomeQuickAction("New recipe", "Production", "Recipes", AppModules.PRODUCTION),
         HomeQuickAction("New production batch", "Production", "Batches", AppModules.PRODUCTION),
         HomeQuickAction("Record output", "Production", "Outputs", AppModules.PRODUCTION),
         HomeQuickAction("Record waste", "Production", "Waste", AppModules.PRODUCTION),
-        HomeQuickAction("Stock movement", "Stock", permission = AppModules.STOCK),
+        HomeQuickAction("Approve raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
     )
     BakeryRole.ACCOUNTS_PAYROLL_OFFICER -> listOf(
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),

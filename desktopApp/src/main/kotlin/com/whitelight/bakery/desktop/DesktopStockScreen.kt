@@ -32,6 +32,12 @@ fun DesktopStockScreen(
     state: DesktopAppState,
     onNavigate: ((String, String?) -> Unit)? = null,
 ) {
+    if (!state.canUseStockModule) {
+        BakeryScrollableColumn(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+            DesktopEmptyState("Stock is available to the owner, factory manager and store keeper.")
+        }
+        return
+    }
     var balanceDateFilter by remember { mutableStateOf("") }
     val visibleBalances = state.balances.filter { balance ->
         balanceDateFilter.isBlank() || balance.updatedAt?.take(10) == balanceDateFilter

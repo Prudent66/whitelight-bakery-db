@@ -15,7 +15,7 @@ import com.whitelight.bakery.state.BakeryAppState
 /** Host for Recipes, Production Batches, Outputs and Waste. */
 @Composable
 fun ProductionScreen(state: BakeryAppState, initialTab: String? = null) {
-    val tabs = listOf("Recipes", "Batches", "Outputs", "Waste")
+    val tabs = listOf("Recipes", "Raw Materials", "Batches", "Outputs", "Waste")
     var tab by remember(initialTab) {
         mutableStateOf(tabs.indexOf(initialTab ?: "Recipes").takeIf { it >= 0 } ?: 0)
     }
@@ -30,6 +30,7 @@ fun ProductionScreen(state: BakeryAppState, initialTab: String? = null) {
     ) {
         when (tabs.getOrNull(tab)) {
             "Recipes" -> RecipesScreen(state)
+            "Raw Materials" -> ProductionMaterialsScreen(state)
             "Batches" -> ProductionBatchesScreen(state)
             "Outputs" -> ProductionOutputsScreen(state)
             "Waste" -> ProductionWasteScreen(state)

@@ -223,7 +223,7 @@ fun buildOwnerCorrectionRecords(
                 date = payment.paymentDate,
                 amount = payment.amount,
                 method = payment.method,
-                reference = payment.reference,
+                reference = payment.referenceCode ?: payment.reference,
                 notes = payment.notes,
                 counterpartyLabel = "Customer",
                 counterpartyName = customersById[payment.customerId]
@@ -239,7 +239,7 @@ fun buildOwnerCorrectionRecords(
                 date = payment.paymentDate,
                 amount = payment.amount,
                 method = payment.method,
-                reference = payment.reference,
+                reference = payment.referenceCode ?: payment.reference,
                 notes = payment.notes,
                 counterpartyLabel = "Supplier",
                 counterpartyName = suppliersById[payment.supplierId]

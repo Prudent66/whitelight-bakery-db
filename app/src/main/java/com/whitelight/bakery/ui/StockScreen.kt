@@ -1,6 +1,7 @@
 package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,12 @@ fun StockScreen(
     state: BakeryAppState,
     onNavigate: ((String, String?) -> Unit)? = null,
 ) {
+    if (!state.canUseStockModule) {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            EmptyState("Stock is available to the owner, factory manager and store keeper.")
+        }
+        return
+    }
     var balanceDateFilter by remember { mutableStateOf("") }
     val visibleBalances = state.balances.filter { balance ->
         balanceDateFilter.isBlank() || balance.updatedAt?.take(10) == balanceDateFilter

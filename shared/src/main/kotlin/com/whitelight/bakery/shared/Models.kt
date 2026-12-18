@@ -294,7 +294,10 @@ data class SupplierPayment(
     @SerialName("payment_date") val paymentDate: String,
     val amount: Double = 0.0,
     val method: String = "bank_transfer",
+    /** Legacy manual reference; kept nullable for old rows. New rows never set it. */
     val reference: String? = null,
+    /** Unique database-generated REF-YYYYMM-000001 (023). */
+    @SerialName("reference_code") val referenceCode: String? = null,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -396,7 +399,10 @@ data class SalesPayment(
     @SerialName("payment_date") val paymentDate: String,
     val amount: Double = 0.0,
     val method: String = "cash",
+    /** Legacy manual reference; kept nullable for old rows. New rows never set it. */
     val reference: String? = null,
+    /** Unique database-generated REF-YYYYMM-000001 (023). */
+    @SerialName("reference_code") val referenceCode: String? = null,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -545,6 +551,55 @@ data class ProductionWaste(
     val reason: String? = null,
     @SerialName("unit_cost") val unitCost: Double = 0.0,
     val status: String = "pending",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/**
+ * Mirrors public.production_material_balances() (023): raw materials that have
+ * been issued by the store and approved by the production supervisor. This is
+ * the only balance production batches may consume; it is separate from the
+ * store keeper's inventory_balances.
+ */
+@Serializable
+data class ProductionMaterialBalance(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("item_kind") val itemKind: String = "raw_material",
+    @SerialName("item_unit") val itemUnit: String = "pcs",
+    val quantity: Double = 0.0,
+    @SerialName("weighted_avg_cost") val weightedAvgCost: Double = 0.0,
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+/**
+ * Mirrors public.production_material_issue_receipts() (023). One row is one
+ * store->production receipt shared by the store keeper and the supervisor.
+ */
+@Serializable
+data class ProductionMaterialIssue(
+    @SerialName("issue_id") val issueId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("issue_number") val issueNumber: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("item_unit") val itemUnit: String,
+    @SerialName("warehouse_id") val warehouseId: String,
+    val quantity: Double = 0.0,
+    @SerialName("issue_date") val issueDate: String,
+    val status: String = "pending_approval",
+    val notes: String? = null,
+    @SerialName("issued_by") val issuedBy: String? = null,
+    @SerialName("issued_by_name") val issuedByName: String? = null,
+    @SerialName("issued_at") val issuedAt: String? = null,
+    @SerialName("approved_by") val approvedBy: String? = null,
+    @SerialName("approved_by_name") val approvedByName: String? = null,
+    @SerialName("approved_at") val approvedAt: String? = null,
+    @SerialName("rejected_by") val rejectedBy: String? = null,
+    @SerialName("rejected_by_name") val rejectedByName: String? = null,
+    @SerialName("rejected_at") val rejectedAt: String? = null,
+    @SerialName("rejection_reason") val rejectionReason: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 
@@ -717,17 +772,51 @@ open class BakeryException(message: String) : Exception(message)
 /** A 401 from PostgREST/GoTrue; the repository attempts one token refresh and retry. */
 class BakeryAuthException(message: String) : BakeryException(message)
 
+/** Exact warning shown whenever a payment would push Total Paid past Total Balance. */
+const val TOTAL_PAID_EXCEEDS_BALANCE_MESSAGE =
+    "The Total Paid must not be greater than the Total Balance."
+
+/** Formats a payment amount/balance for user-facing overpayment messages. */
+fun formatPaymentBalance(value: Double): String {
+    val format = java.text.NumberFormat.getNumberInstance(java.util.Locale.US)
+    format.minimumFractionDigits = 2
+    format.maximumFractionDigits = 2
+    return format.format(value)
+}
+
+/** Remaining balance that can still be paid (never negative). */
+fun remainingPaymentBalance(totalBalance: Double, totalPaid: Double): Double =
+    (totalBalance - totalPaid).coerceAtLeast(0.0)
+
+/** Overpayment error with the remaining balance, or null when the amount fits. */
+fun paymentOverpaymentError(amount: Double, remainingBalance: Double): String? {
+    val remaining = remainingBalance.coerceAtLeast(0.0)
+    if (amount <= 0.0 || amount <= remaining) return null
+    return "$TOTAL_PAID_EXCEEDS_BALANCE_MESSAGE Remaining balance: ${formatPaymentBalance(remaining)}."
+}
+
+/** Stock, ledger and transfers are never available to Production Supervisors. */
+fun isStockForbiddenForRole(role: BakeryRole?): Boolean =
+    role == BakeryRole.PRODUCTION_SUPERVISOR
+
 /** The three roles allowed to use Staff / Attendance / Payroll tools on Android. */
 fun canUseWorkforceTools(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
 
-/** Roles allowed to see stock and raise inter-factory transfer requests. */
+/** Roles allowed to see warehouse stock / ledger and post stock movements. */
 fun canUseStockTools(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.PRODUCTION_SUPERVISOR ||
+        role == BakeryRole.STORE_KEEPER
+
+/**
+ * Roles allowed to see and create inter-factory transfers by default. The UI
+ * also honours an explicit non-blocked per-user stock module grant.
+ */
+fun canUseTransfers(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
         role == BakeryRole.STORE_KEEPER
 
 /** Only the owner may move stock across factories. */

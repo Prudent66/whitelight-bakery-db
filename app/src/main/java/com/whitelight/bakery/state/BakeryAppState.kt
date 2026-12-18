@@ -6,6 +6,11 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.BakeryAppContainer
 import com.whitelight.bakery.shared.AppModules
+import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
+import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
+import com.whitelight.bakery.shared.isStockForbiddenForRole
+import com.whitelight.bakery.shared.paymentOverpaymentError
+import com.whitelight.bakery.shared.remainingPaymentBalance
 import com.whitelight.bakery.shared.AttendanceRecord
 import com.whitelight.bakery.shared.AuditLogEntry
 import com.whitelight.bakery.shared.BakeryException
@@ -30,6 +35,8 @@ import com.whitelight.bakery.shared.ModuleRestriction
 import com.whitelight.bakery.shared.PenaltyRule
 import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.ProductionConsumption
+import com.whitelight.bakery.shared.ProductionMaterialBalance
+import com.whitelight.bakery.shared.ProductionMaterialIssue
 import com.whitelight.bakery.shared.ProductionOutput
 import com.whitelight.bakery.shared.ProductionWaste
 import com.whitelight.bakery.shared.PayrollItem
@@ -129,10 +136,9 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
     val canCreatePayrollRun: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER
-    val canUseStockTools: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.FACTORY_MANAGER ||
-        role == BakeryRole.PRODUCTION_SUPERVISOR ||
-        role == BakeryRole.STORE_KEEPER
+    val canUseStockTools: Boolean get() = roleCanUseStockTools(role)
+    /** Transfers are strictly for the owner and store keeper unless the stock module is explicitly granted. */
+    val canUseTransfers: Boolean get() = roleCanUseTransfers(role)
     val canApproveTransfers: Boolean get() = role == BakeryRole.OWNER
     val canUsePurchasing: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
@@ -166,6 +172,12 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.STORE_KEEPER
     val canManageProduction: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR
+    /** Only the owner and store keeper may send store stock to production. */
+    val canIssueProductionMaterials: Boolean get() = role == BakeryRole.OWNER ||
+        role == BakeryRole.STORE_KEEPER
+    /** Only the production supervisor (or owner) may receive/approve that stock. */
+    val canApproveProductionMaterials: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
 
     /** Owners and approved all-factories staff may choose the factory scope. */
@@ -229,6 +241,12 @@ class BakeryAppState(private val scope: CoroutineScope) {
         private set
     var productionWaste by mutableStateOf<List<ProductionWaste>>(emptyList())
         private set
+    /** Production-only raw material balance, separate from the store balance (023). */
+    var productionMaterialBalances by mutableStateOf<List<ProductionMaterialBalance>>(emptyList())
+        private set
+    /** Store -> production issue receipts shared by the store keeper and supervisor. */
+    var productionMaterialIssues by mutableStateOf<List<ProductionMaterialIssue>>(emptyList())
+        private set
     var batchSummaries by mutableStateOf<List<BatchSummary>>(emptyList())
         private set
     var factorySnapshots by mutableStateOf<List<FactorySnapshot>>(emptyList())
@@ -265,12 +283,18 @@ class BakeryAppState(private val scope: CoroutineScope) {
         return permissionClockMillis < expiresAt
     }
 
-    fun isModuleAllowed(module: String): Boolean =
-        isOwner || (modulePermissions.firstOrNull { it.module == module }?.allowed ?: true)
+    fun isModuleAllowed(module: String): Boolean {
+        if (isOwner) return true
+        if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
+        return modulePermissions.firstOrNull { it.module == module }?.allowed ?: true
+    }
 
     /** True when the owner explicitly set this module to `allowed` for this user. */
-    fun isModuleGranted(module: String): Boolean =
-        isOwner || (modulePermissions.firstOrNull { it.module == module }?.granted ?: false)
+    fun isModuleGranted(module: String): Boolean {
+        if (isOwner) return true
+        if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
+        return modulePermissions.firstOrNull { it.module == module }?.granted ?: false
+    }
 
     /** A blocked module stays hidden and inaccessible even when granted. */
     fun isModuleBlocked(module: String): Boolean =
@@ -279,13 +303,33 @@ class BakeryAppState(private val scope: CoroutineScope) {
     /**
      * Visibility/access rule for a navigation module (Issue 3): blocked always
      * wins, otherwise the role default or an explicit owner `allowed` override
-     * makes the destination visible and usable.
+     * makes the destination visible and usable. Production Supervisors are
+     * hard-denied Stock/Ledger/Transfers regardless of module override rows.
      */
     fun canAccessModule(module: String, roleAllows: Boolean): Boolean {
         if (isOwner) return true
+        if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
         if (isModuleBlocked(module)) return false
         return roleAllows || isModuleGranted(module)
     }
+
+    /**
+     * Warehouse Stock/Ledger visibility: owner/factory manager/store keeper by
+     * default, or an explicit non-blocked stock module grant for another role.
+     * Production Supervisors are always excluded.
+     */
+    val canUseStockModule: Boolean
+        get() = !isStockForbiddenForRole(role) &&
+            canAccessModule(AppModules.STOCK, canUseStockTools)
+
+    /**
+     * Transfers visibility: owner/store keeper by default, or an explicit
+     * non-blocked stock module grant for another role. Production Supervisors
+     * are always excluded.
+     */
+    val canUseTransfersModule: Boolean
+        get() = !isStockForbiddenForRole(role) &&
+            canAccessModule(AppModules.STOCK, canUseTransfers)
 
     var selectedFactoryId by mutableStateOf<String?>(null)
         private set
@@ -479,7 +523,8 @@ class BakeryAppState(private val scope: CoroutineScope) {
             // balances for the pickers in stock, purchasing, sales and production.
             // Explicit owner `allowed` overrides (022) surface a module the role
             // would not normally see, so load its data whenever it is accessible.
-            val stockVisible = canAccessModule(AppModules.STOCK, canUseStockTools)
+            val stockVisible = canUseStockModule
+            val transfersVisible = canUseTransfersModule
             val purchasingVisible = canAccessModule(AppModules.PURCHASING, canUsePurchasing)
             val salesVisible = canAccessModule(AppModules.SALES, canUseSales)
             val productionVisible = canAccessModule(AppModules.PRODUCTION, canUseProduction)
@@ -488,11 +533,24 @@ class BakeryAppState(private val scope: CoroutineScope) {
             ) {
                 items = repository.listItems()
                 warehouses = repository.listWarehouses()
+            }
+            // Production Supervisors never read the store warehouse balance.
+            val loadWarehouseBalances = !isStockForbiddenForRole(role) &&
+                (stockVisible || purchasingVisible || salesVisible || productionVisible)
+            if (loadWarehouseBalances) {
                 balances = repository.listInventoryBalances(selectedFactoryId)
+            } else {
+                balances = emptyList()
             }
             if (stockVisible) {
                 ledger = repository.listStockLedger(selectedFactoryId)
+            } else {
+                ledger = emptyList()
+            }
+            if (transfersVisible) {
                 transfers = repository.listTransfers()
+            } else {
+                transfers = emptyList()
             }
             if (purchasingVisible) {
                 suppliers = repository.listSuppliers(selectedFactoryId)
@@ -519,6 +577,10 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 productionOutputs = repository.listProductionOutputs(selectedFactoryId)
                 productionWaste = repository.listProductionWaste(selectedFactoryId)
                 batchSummaries = repository.listBatchSummaries(selectedFactoryId)
+                productionMaterialBalances =
+                    repository.listProductionMaterialBalances(selectedFactoryId)
+                productionMaterialIssues =
+                    repository.listProductionMaterialIssues(selectedFactoryId)
             }
             // Reporting is scoped by RLS and hidden entirely when the reports module is blocked.
             if (isModuleAllowed(AppModules.REPORTS)) {
@@ -803,8 +865,16 @@ class BakeryAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = purchasingAction(onComplete) {
-        repository.recordSupplierPayment(supplierId, paymentDate, amount, method, reference, notes)
+    ) {
+        val balance = supplierBalances.firstOrNull { it.supplierId == supplierId }
+        val remaining = balance?.let { remainingPaymentBalance(it.totalValue, it.paidTotal) } ?: 0.0
+        paymentOverpaymentError(amount, remaining)?.let { message ->
+            onComplete(message)
+            return
+        }
+        purchasingAction(onComplete) {
+            repository.recordSupplierPayment(supplierId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     private fun purchasingAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
@@ -871,8 +941,16 @@ class BakeryAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = salesAction(onComplete) {
-        repository.recordSalesPayment(customerId, paymentDate, amount, method, reference, notes)
+    ) {
+        val balance = customerBalances.firstOrNull { it.customerId == customerId }
+        val remaining = balance?.let { remainingPaymentBalance(it.deliveredTotal, it.paidTotal) } ?: 0.0
+        paymentOverpaymentError(amount, remaining)?.let { message ->
+            onComplete(message)
+            return
+        }
+        salesAction(onComplete) {
+            repository.recordSalesPayment(customerId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     private fun salesAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
@@ -940,6 +1018,31 @@ class BakeryAppState(private val scope: CoroutineScope) {
 
     fun cancelProductionBatch(batchId: String, onComplete: (String?) -> Unit) =
         productionAction(onComplete) { repository.cancelProductionBatch(batchId) }
+
+    fun issueRawMaterialToProduction(
+        factoryId: String,
+        warehouseId: String,
+        itemId: String,
+        quantity: Double,
+        issueDate: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.issueRawMaterialToProduction(
+            factoryId, warehouseId, itemId, quantity, issueDate, notes,
+        )
+    }
+
+    fun approveProductionMaterialIssue(issueId: String, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.approveRawMaterialIssue(issueId) }
+
+    fun rejectProductionMaterialIssue(
+        issueId: String,
+        reason: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.rejectRawMaterialIssue(issueId, reason)
+    }
 
     private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         if (isSaving) {
@@ -1112,8 +1215,21 @@ class BakeryAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = ownerAction(onComplete) {
-        repository.ownerUpdateSalesPayment(paymentId, paymentDate, amount, method, reference, notes)
+    ) {
+        val payment = salesPayments.firstOrNull { it.id == paymentId }
+        val balance = payment?.let { row ->
+            customerBalances.firstOrNull { it.customerId == row.customerId }
+        }
+        if (payment != null && balance != null) {
+            val remaining = balance.deliveredTotal - balance.paidTotal + payment.amount
+            paymentOverpaymentError(amount, remaining)?.let { message ->
+                onComplete(message)
+                return
+            }
+        }
+        ownerAction(onComplete) {
+            repository.ownerUpdateSalesPayment(paymentId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     fun ownerUpdateSupplierPayment(
@@ -1124,8 +1240,21 @@ class BakeryAppState(private val scope: CoroutineScope) {
         reference: String?,
         notes: String?,
         onComplete: (String?) -> Unit,
-    ) = ownerAction(onComplete) {
-        repository.ownerUpdateSupplierPayment(paymentId, paymentDate, amount, method, reference, notes)
+    ) {
+        val payment = supplierPayments.firstOrNull { it.id == paymentId }
+        val balance = payment?.let { row ->
+            supplierBalances.firstOrNull { it.supplierId == row.supplierId }
+        }
+        if (payment != null && balance != null) {
+            val remaining = balance.totalValue - balance.paidTotal + payment.amount
+            paymentOverpaymentError(amount, remaining)?.let { message ->
+                onComplete(message)
+                return
+            }
+        }
+        ownerAction(onComplete) {
+            repository.ownerUpdateSupplierPayment(paymentId, paymentDate, amount, method, reference, notes)
+        }
     }
 
     fun ownerUpdateSalesOrder(
