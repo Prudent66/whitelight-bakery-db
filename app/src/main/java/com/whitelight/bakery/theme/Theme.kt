@@ -1,6 +1,7 @@
 package com.whitelight.bakery.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -38,7 +39,7 @@ private fun interactiveAccent(accent: Color): Color = when {
     else -> accent
 }
 
-private fun whitelightColorScheme(accent: Color) {
+private fun whitelightColorScheme(accent: Color): ColorScheme {
     val interactive = interactiveAccent(accent)
     val onInteractive = if (interactive.luminance() > 0.38f) LagoonInk else White
     return lightColorScheme(

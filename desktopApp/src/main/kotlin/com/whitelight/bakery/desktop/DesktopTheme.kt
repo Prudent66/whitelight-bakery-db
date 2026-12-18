@@ -1,6 +1,7 @@
 package com.whitelight.bakery.desktop
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -52,7 +53,7 @@ private fun interactiveAccent(accent: Color): Color = when {
     else -> accent
 }
 
-private fun desktopColorScheme(accent: Color) {
+private fun desktopColorScheme(accent: Color): ColorScheme {
     val interactive = interactiveAccent(accent)
     val onInteractive = if (interactive.luminance() > 0.38f) LagoonInk else DesktopWhite
     return lightColorScheme(
