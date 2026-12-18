@@ -164,8 +164,9 @@ so its diff against `main` is the lamp UI change plus this handoff.
    - Android: clear SharedPreferences file `whitelight.lamp.ui`.
    - Desktop: clear Preferences node `com/whitelight/bakery/lamp`.
 
-No Supabase migration, RLS policy, RPC, role change or stored financial data
-needs rollback for this branch.
+The lamp experiment adds no Supabase migration, RLS policy, RPC, role change or
+stored financial data to roll back. The branch merge of `main` only brings in
+the existing `main` commits; it does not change them.
 
 ## CI verification
 
@@ -184,15 +185,17 @@ gh run list --workflow=build-artifacts.yml --limit 5
 | [50330104006](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50330104006) | `65db5a0` | ✅ success | ✅ success |
 | [50347991328](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50347991328) | `94ece34` | ❌ failed — `Theme.kt` color-scheme return type (`Unit` vs `ColorScheme`) and missing `animateFloat` import | ❌ failed — same compile errors in `DesktopTheme.kt` and desktop `LampMotion.kt` |
 | [50349180165](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50349180165) | `d36e4a1` | ✅ success (`Android debug APK`, 4m 24s) | ✅ success (`Windows desktop EXE`, 3m 57s) |
+| [50350765300](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50350765300) | `7dcff71` (merged with `main` `f8b23a6`) | ✅ success (`Android debug APK`, 3m 25s) | ✅ success (`Windows desktop EXE`, 4m 7s) |
 
 `d36e4a1` fixes the failed `94ece34` compile errors by adding explicit
 `ColorScheme` return types to the dynamic theme builders and importing
 `androidx.compose.animation.core.animateFloat` in both `LampMotion.kt` files.
 Run `50349180165` was green for the pre-sync branch. The branch was then merged
 with `main` (`f8b23a6`) so role/module visibility fixes (including Production
-Supervisor hiding Stock, Ledger and Transfers) are present; see the final
-post-merge run below. Any later handoff-only commit does not change compiled
-sources; re-run the workflow after any further code change and add a new row.
+Supervisor hiding Stock, Ledger and Transfers) are present. Run `50350765300`
+is the final green post-merge build at `7dcff71`; the subsequent handoff-only
+commit does not change compiled sources. Re-run the workflow after any further
+code change and add a new row.
 
 Verified on 2026-12-18 for `ux/lamp-theme-experiment`. `main` remains untouched
 at `f8b23a6`.
