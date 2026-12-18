@@ -96,7 +96,20 @@ Results are recorded below (update on every re-run).
 
 | Run | Commit | Android debug APK | Windows desktop EXE |
 | --- | --- | --- | --- |
-| pending | — | not run yet | not run yet |
+| [50322677117](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50322677117) | `04fc816` | ✅ success (`BUILD SUCCESSFUL`, `:androidApp:assembleDebug`, 3m 57s) | ✅ success (`BUILD SUCCESSFUL`, `:desktopApp:packageExe`, 3m 43s) |
+
+Verified on 2026-12-18 for `ux/lamp-theme-experiment`. Later commits on this
+branch that only touch this handoff do not change the compiled sources; re-run
+the command above after any further code change and add a new row.
 
 Local `./gradlew` builds were intentionally not run for this pass, per the
-instruction to rely on GitHub Actions CI.
+instruction to rely on GitHub Actions CI. What CI proves: both modules compile
+and package (Android debug APK, Windows EXE installer). What it does **not**
+prove: on-device / on-desktop visual appearance and the cord animation feel —
+that still needs a manual run of the installed APK and EXE.
+
+## Not done in pass 1 (explicitly out of scope)
+
+- No lamp in any dashboard top bar or app shell — only the login screens.
+- No change to `supabase/migrations/`, RLS, RPCs, auth logic, role permissions,
+  or any stock / payment / financial calculation.
