@@ -170,7 +170,7 @@ private fun DesktopPageHeaderText(
         Text(
             text = eyebrow.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.secondary,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -611,7 +611,7 @@ fun DesktopPickerMenu(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.secondary,
                 ),
             ) {
                 Text(labelText, maxLines = 1)

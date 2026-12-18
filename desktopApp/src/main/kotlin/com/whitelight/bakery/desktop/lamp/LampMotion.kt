@@ -88,3 +88,30 @@ fun Modifier.lampFloat(
         }
     }
 }
+
+/**
+ * Soft breathing scale/opacity used by the login tagline. It eases to rest at
+ * scale 1 and full opacity when [paused] (focus, typing, press, error) or when
+ * reduced motion is requested.
+ */
+@Composable
+fun Modifier.lampBreathe(
+    phase: State<Float>,
+    offset: Float,
+    paused: Boolean,
+    amount: Float = 0.04f,
+): Modifier {
+    val reducedMotion = rememberReducedMotion()
+    val weight by animateFloatAsState(
+        targetValue = if (reducedMotion || paused) 0f else 1f,
+        animationSpec = tween(durationMillis = 240),
+        label = "lamp-breathe-weight",
+    )
+    return this.graphicsLayer {
+        val wave = ((sin(phase.value + offset) + 1f) * 0.5f).coerceIn(0f, 1f)
+        val scale = 1f + amount * weight * wave
+        scaleX = scale
+        scaleY = scale
+        alpha = 1f - 0.12f * weight * wave
+    }
+}

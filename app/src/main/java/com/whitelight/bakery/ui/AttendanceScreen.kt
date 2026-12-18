@@ -111,7 +111,7 @@ fun AttendanceScreen(
                                                 enabled = recorded == null,
                                                 colors = ButtonDefaults.outlinedButtonColors(
                                                     containerColor = if (recorded?.status == status) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                                                    contentColor = if (recorded?.status == status) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
+                                                    contentColor = if (recorded?.status == status) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.secondary,
                                                 ),
                                                 modifier = Modifier.weight(1f),
                                             ) {

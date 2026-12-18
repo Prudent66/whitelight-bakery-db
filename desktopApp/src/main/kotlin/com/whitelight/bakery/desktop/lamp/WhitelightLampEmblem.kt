@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -39,17 +41,48 @@ fun WhitelightLampEmblem(
     accent: Color,
     lit: Boolean,
     modifier: Modifier = Modifier,
+    reveal: Float = 1f,
 ) {
     val measurer = rememberTextMeasurer()
-    Canvas(modifier) {
+    val phase = rememberLampFloatPhase()
+    val illumination = if (lit) reveal.coerceIn(0f, 1f) else 0f
+    Canvas(
+        modifier = modifier.graphicsLayer {
+            val breath = ((sin(phase.value) + 1f) * 0.5f).coerceIn(0f, 1f)
+            val scale = 1f + 0.015f * illumination * breath
+            scaleX = scale
+            scaleY = scale
+        },
+    ) {
         val unit = minOf(size.width, size.height) / 300f
         if (unit <= 0f) return@Canvas
-        val tint = if (lit) accent else accent.copy(alpha = 0.55f)
+        val tint = if (lit) {
+            accent.copy(alpha = 0.55f + 0.45f * illumination)
+        } else {
+            accent.copy(alpha = 0.55f)
+        }
         val discFill = LampRoom.DiscFill
         val ink = if (lit) LampRoom.InkOnAccent else LampRoom.DiscFill
 
         // --- disc, ring, band, inner circle -------------------------------
         drawCircle(discFill, radius = 146f * unit, center = Offset(150f, 150f) * unit)
+        if (lit && illumination > 0f) {
+            val breath = ((sin(phase.value) + 1f) * 0.5f).coerceIn(0f, 1f)
+            val glow = (0.16f + 0.12f * breath) * illumination
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        accent.copy(alpha = glow * 0.35f),
+                        accent.copy(alpha = glow),
+                    ),
+                    center = Offset(150f, 150f) * unit,
+                    radius = 146f * unit,
+                ),
+                radius = 146f * unit,
+                center = Offset(150f, 150f) * unit,
+            )
+        }
         drawCircle(tint, radius = 146f * unit, center = Offset(150f, 150f) * unit, style = Stroke(3.5f * unit))
         drawCircle(
             tint.copy(alpha = tint.alpha * 0.55f),
@@ -81,7 +114,7 @@ fun WhitelightLampEmblem(
         drawLaurel(tint, unit, mirrored = true)
 
         // --- rays and steam above the shop ------------------------------
-        if (lit) {
+        if (lit && illumination > 0f) {
             val rays = listOf(
                 150f to 104f, 130f to 110f, 170f to 110f, 115f to 122f, 185f to 122f,
             )
@@ -91,7 +124,7 @@ fun WhitelightLampEmblem(
             rays.forEachIndexed { index, (x1, y1) ->
                 val (x2, y2) = ends[index]
                 drawLine(
-                    tint.copy(alpha = 0.85f),
+                    tint.copy(alpha = 0.85f * illumination),
                     start = Offset(x1, y1) * unit,
                     end = Offset(x2, y2) * unit,
                     strokeWidth = 2.2f * unit,
@@ -103,7 +136,11 @@ fun WhitelightLampEmblem(
                 cubicTo(165f * unit, 115f * unit, 176f * unit, 111f * unit, 171f * unit, 106f * unit)
                 cubicTo(166f * unit, 101f * unit, 175f * unit, 98f * unit, 171f * unit, 94f * unit)
             }
-            drawPath(steam, tint.copy(alpha = 0.8f), style = Stroke(1.8f * unit, cap = StrokeCap.Round))
+            drawPath(
+                steam,
+                tint.copy(alpha = 0.8f * illumination),
+                style = Stroke(1.8f * unit, cap = StrokeCap.Round),
+            )
         }
 
         // --- shop ---------------------------------------------------------
@@ -130,7 +167,11 @@ fun WhitelightLampEmblem(
             cornerRadius = CornerRadius(0f),
             style = line,
         )
-        val windowFill = if (lit) tint.copy(alpha = 0.55f) else LampRoom.WindowFill
+        val windowFill = if (lit) {
+            accent.copy(alpha = 0.12f + 0.43f * illumination)
+        } else {
+            LampRoom.WindowFill
+        }
         drawCircle(windowFill, radius = 5.5f * unit, center = Offset(150f, 140f) * unit)
         drawCircle(tint, radius = 5.5f * unit, center = Offset(150f, 140f) * unit, style = Stroke(1.5f * unit))
         listOf(128f, 159f).forEach { x ->

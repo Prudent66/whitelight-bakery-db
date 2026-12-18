@@ -192,7 +192,7 @@ private fun PickerDropdown(
                     onClick = { expanded = true },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     border = BorderStroke(1.dp, BrandPrimary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                 ) {
                     Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
                 }
@@ -288,7 +288,7 @@ private fun PickerNavButton(
         modifier = Modifier.height(44.dp).padding(horizontal = 2.dp),
         border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
@@ -395,7 +395,7 @@ fun BakeryDatePickerField(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -540,7 +540,7 @@ private fun BakeryCalendarDialog(
                     OutlinedButton(
                         onClick = { selected = normalizedPickerDate(null) },
                         border = BorderStroke(1.dp, BrandPrimary),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("Today", fontWeight = FontWeight.SemiBold)
                     }
@@ -634,7 +634,7 @@ fun BakeryMonthPickerField(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -711,7 +711,7 @@ fun BakeryMonthPickerField(
                             year = today.get(Calendar.YEAR).coercePickerYear()
                         },
                         border = BorderStroke(1.dp, BrandPrimary),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("This month", fontWeight = FontWeight.SemiBold)
                     }

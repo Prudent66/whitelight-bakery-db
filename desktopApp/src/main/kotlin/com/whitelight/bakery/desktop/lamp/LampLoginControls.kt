@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.desktop.DesktopDanger
@@ -101,9 +101,24 @@ fun LampTabs(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            LampTab("Login", selected = !registerMode, accent = accent, onClick = onSelectLogin)
-            LampTab("Sign Up", selected = registerMode, accent = accent, onClick = onSelectSignUp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            LampTab(
+                label = "Login",
+                selected = !registerMode,
+                accent = accent,
+                onClick = onSelectLogin,
+                modifier = Modifier.weight(1f),
+            )
+            LampTab(
+                label = "Sign Up",
+                selected = registerMode,
+                accent = accent,
+                onClick = onSelectSignUp,
+                modifier = Modifier.weight(1f),
+            )
         }
         HorizontalDivider(thickness = 1.dp, color = LampRoom.Line)
     }
@@ -115,25 +130,28 @@ private fun LampTab(
     selected: Boolean,
     accent: Color,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
-            .width(IntrinsicSize.Min)
+        modifier = modifier
             .toggleable(
                 value = selected,
                 role = Role.Tab,
                 onValueChange = { if (it) onClick() },
             )
             .padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) LampRoom.Foreground else LampRoom.Muted,
+            textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(7.dp))
         Box(

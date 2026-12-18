@@ -220,7 +220,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                         Text(
                             text = "${formatWholeQuantity(count ?: 0.0)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(unitPrice)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -424,25 +424,25 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 Text(
                                     text = "Total: ${money(balance.orderedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     text = "Received: ${money(balance.receivedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     text = "Paid: ${money(balance.paid)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     text = "Outstanding: ${money(balance.outstanding)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                             }

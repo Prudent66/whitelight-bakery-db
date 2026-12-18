@@ -114,7 +114,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                             text = "Outstanding: ${money(balance.outstanding.coerceAtLeast(0.0))}  |  " +
                                 "Paid: ${money(balance.paidTotal)} of ${money(balance.totalValue)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                         if (balance.overpaid > 0.0) {
                             Text(

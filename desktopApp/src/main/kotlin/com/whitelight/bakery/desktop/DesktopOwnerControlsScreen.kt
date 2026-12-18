@@ -930,7 +930,7 @@ private fun DesktopCorrectionRecordCard(
                 Text(
                     if (selected) "Selected" else "Select",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
             Spacer(Modifier.height(4.dp))

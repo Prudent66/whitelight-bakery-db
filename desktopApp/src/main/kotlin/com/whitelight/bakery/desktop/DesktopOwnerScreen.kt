@@ -213,7 +213,7 @@ private fun DesktopOwnerTopBar(
     onLampStageChanged: (Int) -> Unit,
     onHome: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shadowElevation = 2.dp) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
         Column {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 900.dp
@@ -262,9 +262,9 @@ private fun DesktopOwnerTopBar(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             WhitelightLogo(
                                 size = when {
-                                    veryCompact -> 36.dp
-                                    compact -> 46.dp
-                                    else -> 60.dp
+                                    veryCompact -> 44.dp
+                                    compact -> 56.dp
+                                    else -> 72.dp
                                 },
                             )
                             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
@@ -299,6 +299,7 @@ private fun DesktopOwnerTopBar(
                             stage = lampStage,
                             onStageChange = onLampStageChanged,
                             compact = true,
+                            showEmblem = false,
                             modifier = Modifier.align(Alignment.CenterEnd),
                         )
                     } else {
@@ -312,6 +313,7 @@ private fun DesktopOwnerTopBar(
                                 stage = lampStage,
                                 onStageChange = onLampStageChanged,
                                 compact = false,
+                                showEmblem = false,
                             )
                         }
                     }
@@ -320,12 +322,12 @@ private fun DesktopOwnerTopBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(2.dp)
                     .background(
                         Brush.horizontalGradient(
                             listOf(
                                 Color.Transparent,
-                                lampAccent(lampStage).copy(alpha = 0.72f),
+                                lampAccent(lampStage).copy(alpha = 1f),
                                 Color.Transparent,
                             ),
                         ),
@@ -372,7 +374,7 @@ private fun DesktopSidebar(
                             tint = DesktopPrimary,
                         )
                     }
-                    WhitelightLogo(size = 40.dp)
+                    WhitelightLogo(size = 48.dp)
                 }
             } else {
                 Row(
@@ -384,7 +386,7 @@ private fun DesktopSidebar(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        WhitelightLogo(size = 44.dp)
+                        WhitelightLogo(size = 54.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

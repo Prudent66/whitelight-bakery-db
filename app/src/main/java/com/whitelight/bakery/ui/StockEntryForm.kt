@@ -220,7 +220,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                             text = "Total = ${formatQuantity(count ?: 0.0)} x " +
                                 "${formatMoney(unitPrice)} = ${formatMoney(total)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                     Spacer(Modifier.height(8.dp))

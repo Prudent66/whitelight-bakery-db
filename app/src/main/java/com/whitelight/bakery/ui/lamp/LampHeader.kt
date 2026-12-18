@@ -29,6 +29,7 @@ fun LampHeaderControl(
     onStageChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = true,
+    showEmblem: Boolean = true,
 ) {
     val accent = lampAccent(stage)
     val lit = lampIsLit(stage)
@@ -36,7 +37,7 @@ fun LampHeaderControl(
     val scope = rememberCoroutineScope()
     val lampHeight = if (compact) 42.dp else 54.dp
     val lampWidth = lampHeight * (180f / 268f)
-    val emblemSize = if (compact) 32.dp else 40.dp
+    val emblemSize = if (compact) 36.dp else 44.dp
 
     fun pullCord() {
         onStageChange(nextLampStage(stage))
@@ -57,11 +58,13 @@ fun LampHeaderControl(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
     ) {
-        WhitelightLampEmblem(
-            accent = accent,
-            lit = lit,
-            modifier = Modifier.size(emblemSize),
-        )
+        if (showEmblem) {
+            WhitelightLampEmblem(
+                accent = accent,
+                lit = lit,
+                modifier = Modifier.size(emblemSize),
+            )
+        }
         PullCordLamp(
             accent = accent,
             lit = lit,

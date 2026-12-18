@@ -7,7 +7,9 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -39,42 +41,61 @@ val DesktopDanger = Color(0xFFDC2626)
 val DesktopDangerContainer = Color(0xFFFEE2E2)
 
 private val LagoonInk = Color(0xFF0A0D12)
+private val WhiteTone = Color(0xFF64748B)
+private val WhiteReadable = Color(0xFF475569)
+
+/** Raw active lamp accent, kept vivid for in-app emblems and accent tinting. */
+val LocalLampAccent = staticCompositionLocalOf { DesktopAccent }
 
 private fun accentTint(accent: Color, alpha: Float): Color {
-    // The white shade needs a touch of ink, otherwise borders and containers
+    // The white shade needs a cool slate cast, otherwise borders and containers
     // would vanish against the light dashboard surfaces.
-    val tone = if (accent.luminance() > 0.86f) lerp(accent, LagoonInk, 0.24f) else accent
+    val tone = if (accent.luminance() > 0.86f) {
+        lerp(accent, WhiteTone, 0.42f)
+    } else {
+        accent
+    }
     return tone.copy(alpha = alpha).compositeOver(DesktopWhite)
 }
 
-private fun interactiveAccent(accent: Color): Color = when {
-    accent.luminance() > 0.55f -> lerp(accent, LagoonInk, 0.56f)
-    accent.luminance() > 0.20f -> lerp(accent, LagoonInk, 0.22f)
-    else -> accent
+private fun vividAccent(accent: Color): Color = when {
+    accent.luminance() > 0.86f -> lerp(accent, WhiteTone, 0.38f)
+    accent.luminance() > 0.55f -> lerp(accent, LagoonInk, 0.42f)
+    accent.luminance() > 0.20f -> lerp(accent, LagoonInk, 0.12f)
+    else -> lerp(accent, LagoonInk, 0.10f)
 }
 
+private fun readableAccent(accent: Color): Color = when {
+    accent.luminance() > 0.86f -> WhiteReadable
+    accent.luminance() > 0.55f -> lerp(accent, LagoonInk, 0.70f)
+    accent.luminance() > 0.20f -> lerp(accent, LagoonInk, 0.60f)
+    else -> lerp(accent, LagoonInk, 0.45f)
+}
+
+private fun isLightAccent(color: Color): Boolean = color.luminance() > 0.22f
+
 private fun desktopColorScheme(accent: Color): ColorScheme {
-    val interactive = interactiveAccent(accent)
-    val onInteractive = if (interactive.luminance() > 0.38f) LagoonInk else DesktopWhite
+    val vivid = vividAccent(accent)
+    val readable = readableAccent(accent)
     return lightColorScheme(
-        primary = interactive,
-        onPrimary = onInteractive,
-        primaryContainer = accentTint(accent, 0.12f),
+        primary = vivid,
+        onPrimary = if (isLightAccent(vivid)) LagoonInk else DesktopWhite,
+        primaryContainer = accentTint(accent, 0.24f),
         onPrimaryContainer = DesktopPrimaryDark,
-        secondary = interactive,
-        onSecondary = onInteractive,
-        secondaryContainer = accentTint(accent, 0.18f),
+        secondary = readable,
+        onSecondary = DesktopWhite,
+        secondaryContainer = accentTint(accent, 0.34f),
         onSecondaryContainer = DesktopPrimaryDark,
-        tertiary = DesktopPrimaryDark,
+        tertiary = readable,
         onTertiary = DesktopWhite,
         background = DesktopBackground,
         onBackground = DesktopPrimaryDark,
         surface = DesktopWhite,
         onSurface = DesktopPrimaryDark,
-        surfaceVariant = accentTint(accent, 0.06f),
+        surfaceVariant = accentTint(accent, 0.12f),
         onSurfaceVariant = DesktopMuted,
-        outline = accentTint(accent, 0.34f),
-        outlineVariant = accentTint(accent, 0.18f),
+        outline = accentTint(accent, 0.58f),
+        outlineVariant = accentTint(accent, 0.34f),
         error = DesktopDanger,
         onError = DesktopWhite,
         errorContainer = DesktopDangerContainer,
@@ -95,12 +116,14 @@ fun WhitelightDesktopTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = remember(accent) { desktopColorScheme(accent) }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = Typography(),
-        shapes = DesktopShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalLampAccent provides accent) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = Typography(),
+            shapes = DesktopShapes,
+            content = content,
+        )
+    }
 }
 
 /** Upright bold script for the bakery name, welcome copy and dashboard titles. */

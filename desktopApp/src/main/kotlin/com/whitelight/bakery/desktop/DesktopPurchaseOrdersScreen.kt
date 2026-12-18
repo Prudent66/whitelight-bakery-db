@@ -400,25 +400,25 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 Text(
                                     "Total: ${money(balance.orderedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Received: ${money(balance.receivedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Paid: ${money(balance.paid)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Outstanding: ${money(balance.outstanding)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                             }

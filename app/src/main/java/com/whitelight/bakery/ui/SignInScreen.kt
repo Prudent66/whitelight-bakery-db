@@ -81,6 +81,7 @@ import com.whitelight.bakery.ui.lamp.PullCordLamp
 import com.whitelight.bakery.ui.lamp.RememberedSignIn
 import com.whitelight.bakery.ui.lamp.WhitelightLampEmblem
 import com.whitelight.bakery.ui.lamp.lampAccent
+import com.whitelight.bakery.ui.lamp.lampBreathe
 import com.whitelight.bakery.ui.lamp.lampFloat
 import com.whitelight.bakery.ui.lamp.nextLampStage
 import com.whitelight.bakery.ui.lamp.rememberLampFloatPhase
@@ -135,7 +136,20 @@ fun SignInScreen(
     val submitInteraction = remember { MutableInteractionSource() }
     val submitPressed by submitInteraction.collectIsPressedAsState()
     val shake = remember { Animatable(0f) }
+    val reveal = remember { Animatable(if (lit) 1f else 0f) }
     val busyOrError = busy || submitError != null
+
+    LaunchedEffect(lit, reducedMotion) {
+        val target = if (lit) 1f else 0f
+        if (reducedMotion) {
+            reveal.snapTo(target)
+        } else {
+            reveal.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+            )
+        }
+    }
 
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -255,10 +269,21 @@ fun SignInScreen(
     }
 
     val formContent: @Composable ColumnScope.() -> Unit = {
+        Text(
+            text = if (registerMode) "Sign Up" else "WHITE LIGHT BAKERY",
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+            ),
+            color = LampRoom.Foreground,
+            modifier = Modifier.lampFloat(floatPhase, 0.55f, 4f.dp, busyOrError),
+        )
+        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .lampFloat(floatPhase, 0f, 2f.dp, busyOrError),
+                .lampFloat(floatPhase, 0f, 3.5f.dp, busyOrError),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -274,17 +299,7 @@ fun SignInScreen(
                     .background(accent, CircleShape),
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (registerMode) "Sign Up" else "Welcome",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = LampRoom.Foreground,
-            modifier = Modifier.lampFloat(floatPhase, 0.55f, 2.5f.dp, busyOrError),
-        )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = if (registerMode) {
                 "Create an account to get started"
@@ -293,7 +308,7 @@ fun SignInScreen(
             },
             style = MaterialTheme.typography.bodySmall,
             color = LampRoom.Muted,
-            modifier = Modifier.lampFloat(floatPhase, 1.0f, 2f.dp, busyOrError),
+            modifier = Modifier.lampFloat(floatPhase, 1.0f, 3f.dp, busyOrError),
         )
         Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
         LampTabs(
@@ -301,7 +316,7 @@ fun SignInScreen(
             accent = accent,
             onSelectLogin = { switchMode(false) },
             onSelectSignUp = { switchMode(true) },
-            modifier = Modifier.lampFloat(floatPhase, 1.35f, 1.3f.dp, busyOrError),
+            modifier = Modifier.lampFloat(floatPhase, 1.35f, 2.2f.dp, busyOrError),
         )
         Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
 
@@ -312,7 +327,7 @@ fun SignInScreen(
                 color = LampRoom.Foreground,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .lampFloat(floatPhase, 1.55f, 1.2f.dp, busyOrError)
+                    .lampFloat(floatPhase, 1.55f, 2.0f.dp, busyOrError)
                     .background(LampRoom.Field, RoundedCornerShape(10.dp))
                     .clickable { configNoticeDismissed = true }
                     .padding(12.dp),
@@ -323,7 +338,7 @@ fun SignInScreen(
         if (registerMode) {
             LampFieldLabel(
                 "Name",
-                modifier = Modifier.lampFloat(floatPhase, 1.7f, 2f.dp, busyOrError),
+                modifier = Modifier.lampFloat(floatPhase, 1.7f, 3f.dp, busyOrError),
             )
             Spacer(Modifier.height(6.dp))
             LampTextField(
@@ -333,7 +348,7 @@ fun SignInScreen(
                 accent = accent,
                 modifier = Modifier
                     .onFocusChanged { nameFocused = it.isFocused }
-                    .lampFloat(floatPhase, 2.0f, 1.2f.dp, busyOrError || nameFocused),
+                    .lampFloat(floatPhase, 2.0f, 2.2f.dp, busyOrError || nameFocused),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) },
@@ -344,7 +359,7 @@ fun SignInScreen(
 
         LampFieldLabel(
             "Email",
-            modifier = Modifier.lampFloat(floatPhase, 2.35f, 2f.dp, busyOrError),
+            modifier = Modifier.lampFloat(floatPhase, 2.35f, 3f.dp, busyOrError),
         )
         Spacer(Modifier.height(6.dp))
         LampTextField(
@@ -354,7 +369,7 @@ fun SignInScreen(
             accent = accent,
             modifier = Modifier
                 .onFocusChanged { emailFocused = it.isFocused }
-                .lampFloat(floatPhase, 2.65f, 1.2f.dp, busyOrError || emailFocused),
+                .lampFloat(floatPhase, 2.65f, 2.2f.dp, busyOrError || emailFocused),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -367,7 +382,7 @@ fun SignInScreen(
 
         LampFieldLabel(
             text = "Password",
-            modifier = Modifier.lampFloat(floatPhase, 3.0f, 2f.dp, busyOrError),
+            modifier = Modifier.lampFloat(floatPhase, 3.0f, 3f.dp, busyOrError),
             trailing = {
                 if (!registerMode) {
                     Text(
@@ -389,7 +404,7 @@ fun SignInScreen(
             accent = accent,
             modifier = Modifier
                 .onFocusChanged { passwordFocused = it.isFocused }
-                .lampFloat(floatPhase, 3.3f, 1.2f.dp, busyOrError || passwordFocused),
+                .lampFloat(floatPhase, 3.3f, 2.2f.dp, busyOrError || passwordFocused),
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
             } else {
@@ -420,7 +435,7 @@ fun SignInScreen(
                 checked = rememberMe,
                 accent = accent,
                 onCheckedChange = { rememberMe = it },
-                modifier = Modifier.lampFloat(floatPhase, 3.85f, 1.2f.dp, busyOrError),
+                modifier = Modifier.lampFloat(floatPhase, 3.85f, 2.0f.dp, busyOrError),
             )
         }
 
@@ -462,7 +477,7 @@ fun SignInScreen(
             modifier = Modifier.lampFloat(
                 floatPhase,
                 4.55f,
-                3f.dp,
+                5f.dp,
                 busyOrError || submitPressed,
             ),
             interactionSource = submitInteraction,
@@ -479,7 +494,7 @@ fun SignInScreen(
             color = LampRoom.Placeholder,
             modifier = Modifier
                 .fillMaxWidth()
-                .lampFloat(floatPhase, 5.0f, 1.5f.dp, busyOrError),
+                .lampFloat(floatPhase, 5.0f, 2.6f.dp, busyOrError),
         )
         Spacer(Modifier.height(6.dp))
         LampNoticePill(text = toast, accent = accent)
@@ -494,6 +509,7 @@ fun SignInScreen(
         LampRoomBackdrop(
             accent = accent,
             lit = lit,
+            reveal = reveal.value,
             modifier = Modifier.matchParentSize(),
         )
         BoxWithConstraints(
@@ -517,9 +533,9 @@ fun SignInScreen(
                 minOf(maxHeight * 0.22f, 140.dp)
             }
             val emblemSize = if (wide) {
-                minOf(maxHeight * 0.30f, 200.dp)
+                minOf(maxHeight * 0.36f, 240.dp)
             } else {
-                minOf(maxHeight * 0.17f, 104.dp)
+                minOf(maxHeight * 0.20f, 128.dp)
             }
 
             val card: @Composable (Modifier) -> Unit = { cardModifier ->
@@ -565,6 +581,7 @@ fun SignInScreen(
                         WhitelightLampEmblem(
                             accent = accent,
                             lit = lit,
+                            reveal = reveal.value,
                             modifier = Modifier.size(emblemSize),
                         )
                         Spacer(Modifier.height(10.dp))
@@ -573,6 +590,7 @@ fun SignInScreen(
                             lit = lit,
                             pull = cordPull.value,
                             onPull = { pullCord() },
+                            reveal = reveal.value,
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
@@ -586,13 +604,33 @@ fun SignInScreen(
                                 color = LampRoom.Hint,
                             )
                         }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "BAKERY MANAGEMENT",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 3.2.sp,
+                            ),
+                            color = LampRoom.Muted,
+                            modifier = Modifier
+                                .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
+                                .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                        )
                     }
                     if (lit) {
                         card(
                             Modifier
                                 .width(cardWidth)
                                 .heightIn(max = maxContentHeight)
-                                .graphicsLayer { translationX = shake.value },
+                                .graphicsLayer {
+                                    translationX = shake.value
+                                    val revealValue = reveal.value.coerceIn(0f, 1f)
+                                    alpha = revealValue
+                                    translationY = (1f - revealValue) * 28.dp.toPx()
+                                    val cardScale = 0.97f + 0.03f * revealValue
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                },
                         )
                     }
                 }
@@ -613,6 +651,7 @@ fun SignInScreen(
                             lit = lit,
                             pull = cordPull.value,
                             onPull = { pullCord() },
+                            reveal = reveal.value,
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
@@ -620,6 +659,7 @@ fun SignInScreen(
                         WhitelightLampEmblem(
                             accent = accent,
                             lit = lit,
+                            reveal = reveal.value,
                             modifier = Modifier.size(emblemSize),
                         )
                     }
@@ -632,7 +672,15 @@ fun SignInScreen(
                             Modifier
                                 .width(cardWidth)
                                 .heightIn(max = maxContentHeight)
-                                .graphicsLayer { translationX = shake.value },
+                                .graphicsLayer {
+                                    translationX = shake.value
+                                    val revealValue = reveal.value.coerceIn(0f, 1f)
+                                    alpha = revealValue
+                                    translationY = (1f - revealValue) * 28.dp.toPx()
+                                    val cardScale = 0.97f + 0.03f * revealValue
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                },
                         )
                     } else {
                         Text(
@@ -646,9 +694,14 @@ fun SignInScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "BAKERY MANAGEMENT",
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 2.4.sp,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 3.2.sp,
+                        ),
                         color = LampRoom.Muted,
+                        modifier = Modifier
+                            .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
+                            .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
                     )
                 }
             }

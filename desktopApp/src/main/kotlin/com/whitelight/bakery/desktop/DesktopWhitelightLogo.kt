@@ -1,21 +1,22 @@
 package com.whitelight.bakery.desktop
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.desktop.lamp.WhitelightLampEmblem
 
 /**
- * Official Whitelight Bakery EST. 2019 circular emblem.
+ * Animated Whitelight Bakery EST. 2019 emblem used everywhere the old blue PNG
+ * appeared. It renders the same Canvas emblem as the login screen, tinted with
+ * the active in-app lamp accent and gently breathing while lit.
  *
- * The source PNG is square, so the box keeps a strict 1:1 aspect ratio. The
- * [showMonogram] parameter is retained for call-site compatibility.
+ * The [showMonogram] parameter is retained for call-site compatibility.
  */
 @Composable
 fun WhitelightLogo(
@@ -23,11 +24,14 @@ fun WhitelightLogo(
     size: Dp = 40.dp,
     showMonogram: Boolean = true,
 ) {
-    Box(modifier = modifier.size(size)) {
-        Image(
-            painter = painterResource("whitelight_emblem.png"),
-            contentDescription = "Whitelight Bakery EST. 2019 emblem",
-            contentScale = ContentScale.Fit,
+    Box(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = "Whitelight Bakery EST. 2019 emblem" },
+    ) {
+        WhitelightLampEmblem(
+            accent = LocalLampAccent.current,
+            lit = true,
             modifier = Modifier.fillMaxSize(),
         )
     }

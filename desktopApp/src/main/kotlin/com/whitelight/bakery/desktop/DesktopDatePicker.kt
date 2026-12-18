@@ -184,7 +184,7 @@ private fun DesktopPickerDropdown(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
             ) {
                 Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
             }
@@ -279,7 +279,7 @@ private fun DesktopPickerNavButton(
         modifier = Modifier.height(44.dp).padding(horizontal = 2.dp),
         border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
@@ -386,7 +386,7 @@ fun DesktopDatePickerField(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -535,7 +535,7 @@ private fun DesktopCalendarDialog(
                     OutlinedButton(
                         onClick = { selected = normalizedDesktopDate(null) },
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("Today", fontWeight = FontWeight.SemiBold)
                     }
@@ -632,7 +632,7 @@ fun DesktopMonthPickerField(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -709,7 +709,7 @@ fun DesktopMonthPickerField(
                             year = today.get(Calendar.YEAR).coerceDesktopPickerYear()
                         },
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("This month", fontWeight = FontWeight.SemiBold)
                     }

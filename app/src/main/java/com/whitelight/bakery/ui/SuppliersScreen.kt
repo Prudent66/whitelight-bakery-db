@@ -143,7 +143,7 @@ fun SuppliersScreen(state: BakeryAppState) {
                                 Text(
                                     text = "Outstanding: ${money(balance?.outstanding ?: 0.0)}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                 )
                                 val credit = balance?.overpaid ?: 0.0
                                 if (credit > 0.0) {

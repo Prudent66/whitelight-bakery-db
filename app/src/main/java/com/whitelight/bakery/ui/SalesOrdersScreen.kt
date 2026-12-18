@@ -151,7 +151,7 @@ fun SalesOrdersScreen(
                         Text(
                             text = "${formatWholeQuantity(quantity ?: 0.0)} ${stockUnitLabel(selectedItem)} × ${formatWholeQuantity(price)} = ${money(total)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                     Spacer(Modifier.height(8.dp))

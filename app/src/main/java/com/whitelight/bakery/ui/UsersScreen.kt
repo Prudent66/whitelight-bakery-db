@@ -75,7 +75,7 @@ fun UsersScreen(state: BakeryAppState) {
             Text(
                 text = "User approval & roles ($totalCount) - $pendingCount pending, $removedCount removed",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
             )
         }
         item {
@@ -132,7 +132,7 @@ private fun InviteStaffCard(state: BakeryAppState) {
             Text(
                 text = "Add / Invite Staff",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
             )
             Text(
                 text = "Create a staff account and assign its role and factory immediately.",

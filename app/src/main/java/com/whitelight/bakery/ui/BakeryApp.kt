@@ -180,7 +180,7 @@ private fun BakeryShell(
 
     Scaffold(
         topBar = {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 2.dp) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
                 Column {
                     Box(
                         modifier = Modifier
@@ -262,16 +262,17 @@ private fun BakeryShell(
                             }
                         }
                         Row(
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 72.dp),
+                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // Keep the signed-in header as clear as the sign-in screen.
-                            WhitelightLogo(size = 34.dp, showMonogram = false)
-                            Spacer(Modifier.width(7.dp))
+                            // The old blue PNG is now the animated lamp emblem at a
+                            // larger app-bar size; the header control keeps only the lamp.
+                            WhitelightLogo(size = 46.dp, showMonogram = false)
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Whitelight Bakery",
                                 style = BakeryHeadingStyle(
-                                    base = MaterialTheme.typography.titleLarge,
+                                    base = MaterialTheme.typography.titleMedium,
                                     color = BrandPrimary,
                                 ),
                                 maxLines = 1,
@@ -283,18 +284,19 @@ private fun BakeryShell(
                             stage = lampStage,
                             onStageChange = onLampStageChanged,
                             compact = true,
+                            showEmblem = false,
                             modifier = Modifier.align(Alignment.CenterEnd),
                         )
                     }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(1.dp)
+                            .height(2.dp)
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        lampAccent(lampStage).copy(alpha = 0.72f),
+                                        lampAccent(lampStage).copy(alpha = 1f),
                                         Color.Transparent,
                                     ),
                                 ),

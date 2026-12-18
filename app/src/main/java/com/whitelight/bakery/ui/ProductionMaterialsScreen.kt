@@ -155,7 +155,7 @@ fun ProductionMaterialsScreen(state: BakeryAppState) {
                                     item?.let { stockBalanceText(it, balance.quantity) }
                                         ?: "${formatWholeQuantity(balance.quantity)} ${balance.itemUnit}",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                 )
                             }
                         }
@@ -327,7 +327,7 @@ fun ProductionMaterialsScreen(state: BakeryAppState) {
                                 Text(
                                     issueQuantityText(issue.itemId, issue.quantity, issue.itemUnit),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                 )
                                 Text(
                                     statusLabel(issue.status),
@@ -346,7 +346,7 @@ fun ProductionMaterialsScreen(state: BakeryAppState) {
                             Text(
                                 text = "Approved by ${issue.approvedByName ?: "production supervisor"}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.secondary,
                             )
                         }
                         if (issue.rejectedAt != null) {

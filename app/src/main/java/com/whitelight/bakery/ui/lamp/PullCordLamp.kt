@@ -45,6 +45,7 @@ fun PullCordLamp(
     modifier: Modifier = Modifier,
     description: String = "Desk lamp with a pull cord",
     onClickLabel: String = "Pull the lamp cord",
+    reveal: Float = 1f,
 ) {
     val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
     val pulsePhase by pulse.animateFloat(
@@ -65,6 +66,7 @@ fun PullCordLamp(
             val offsetX = (size.width - 180f * scale) / 2f
             val offsetY = (size.height - 268f * scale) / 2f
             val travel = CORD_TRAVEL * pull
+            val illumination = if (lit) reveal.coerceIn(0f, 1f) else 0f
 
             withTransform({
                 translate(offsetX, offsetY)
@@ -72,10 +74,13 @@ fun PullCordLamp(
                 translate(0f, -92f)
             }) {
                 // Floor pool of light.
-                if (lit) {
+                if (lit && illumination > 0f) {
                     drawOval(
                         brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.42f), Color.Transparent),
+                            colors = listOf(
+                                accent.copy(alpha = 0.42f * illumination),
+                                Color.Transparent,
+                            ),
                             center = Offset(82f, 352f),
                             radius = 100f,
                         ),
@@ -85,7 +90,7 @@ fun PullCordLamp(
                 }
 
                 // Cone of light.
-                if (lit) {
+                if (lit && illumination > 0f) {
                     val coneA = Path().apply {
                         moveTo(62f, 153f)
                         lineTo(129f, 153f)
@@ -97,9 +102,9 @@ fun PullCordLamp(
                         coneA,
                         Brush.linearGradient(
                             colorStops = arrayOf(
-                                0f to accent.copy(alpha = 0.78f),
-                                0.55f to accent.copy(alpha = 0.5f),
-                                1f to accent.copy(alpha = 0.16f),
+                                0f to accent.copy(alpha = 0.78f * illumination),
+                                0.55f to accent.copy(alpha = 0.5f * illumination),
+                                1f to accent.copy(alpha = 0.16f * illumination),
                             ),
                             start = Offset(0f, 153f),
                             end = Offset(0f, 352f),
@@ -116,8 +121,8 @@ fun PullCordLamp(
                         coneB,
                         Brush.linearGradient(
                             colorStops = arrayOf(
-                                0f to accent.copy(alpha = 0.55f),
-                                1f to accent.copy(alpha = 0.05f),
+                                0f to accent.copy(alpha = 0.55f * illumination),
+                                1f to accent.copy(alpha = 0.05f * illumination),
                             ),
                             start = Offset(0f, 153f),
                             end = Offset(0f, 352f),
@@ -200,10 +205,14 @@ fun PullCordLamp(
                     size = Size(80f, 15f),
                     style = Stroke(2f),
                 )
-                if (lit) {
+                if (lit && illumination > 0f) {
                     drawOval(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color.White, Color.White.copy(alpha = 0.9f), Color.Transparent),
+                            colors = listOf(
+                                Color.White.copy(alpha = illumination),
+                                Color.White.copy(alpha = 0.9f * illumination),
+                                Color.Transparent,
+                            ),
                             center = Offset(92f, 152f),
                             radius = 30f,
                         ),
@@ -211,7 +220,7 @@ fun PullCordLamp(
                         size = Size(64f, 12f),
                     )
                     drawOval(
-                        accent.copy(alpha = 0.35f),
+                        accent.copy(alpha = 0.35f * illumination),
                         topLeft = Offset(44f, 141.5f),
                         size = Size(96f, 21f),
                     )
@@ -246,9 +255,9 @@ fun PullCordLamp(
                 drawCircle(accent, radius = 2f, center = knob)
 
                 // Metal rim highlight on the cone opening.
-                if (lit) {
+                if (lit && illumination > 0f) {
                     drawOval(
-                        accent.copy(alpha = 0.5f),
+                        accent.copy(alpha = 0.5f * illumination),
                         topLeft = Offset(52f, 149f),
                         size = Size(80f, 8f),
                         style = Stroke(1f, join = StrokeJoin.Round),
