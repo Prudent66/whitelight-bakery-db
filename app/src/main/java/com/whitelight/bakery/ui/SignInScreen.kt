@@ -540,7 +540,10 @@ fun SignInScreen(state: BakeryAppState) {
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    card(Modifier.width(cardWidth))
+                    // The compact layout scrolls the whole page, which measures its
+                    // children with unbounded height. Bound the card here so the
+                    // inner verticalScroll always has a finite viewport constraint.
+                    card(Modifier.width(cardWidth).heightIn(max = maxContentHeight))
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "BAKERY MANAGEMENT",

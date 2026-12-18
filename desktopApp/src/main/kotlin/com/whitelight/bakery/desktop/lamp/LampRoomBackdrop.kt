@@ -21,21 +21,24 @@ fun LampRoomBackdrop(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier) {
+        val width = size.width
+        val height = size.height
+        if (width <= 0f || height <= 0f) return@Canvas
         drawRect(LampRoom.Background)
         if (lit) {
             drawRect(
                 Brush.radialGradient(
                     colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width * 0.26f, size.height * 0.58f),
-                    radius = maxOf(size.width, size.height) * 0.62f,
+                    center = Offset(width * 0.26f, height * 0.58f),
+                    radius = maxOf(width, height) * 0.62f,
                 ),
             )
         }
         // Fixed pseudo-random dust so the room keeps the same grain on every frame.
         val random = Random(7)
         repeat(28) {
-            val x = random.nextFloat() * size.width
-            val y = random.nextFloat() * size.height
+            val x = random.nextFloat() * width
+            val y = random.nextFloat() * height
             val alpha = 0.10f + random.nextFloat() * 0.20f
             drawCircle(Color.White.copy(alpha = alpha), radius = 1.1f, center = Offset(x, y))
         }
