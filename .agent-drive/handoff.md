@@ -1,4 +1,21 @@
-# Whitelight Bakery — lamp UI experiment handoff (pass 3)
+# Whitelight Bakery — lamp UI experiment handoff (pass 4)
+
+
+Pass 4 visual & UX fixes build on the pass 3 lamp UI experiment, bringing:
+
+**Starfield & Login Blackout State:**
+- Replace circular dot-only stars with actual multi-point star shapes (4/5-point stars with soft glow halos) in the background, fading out smoothly as the lamp lights up and returning in blackout.
+- In the login **off (blackout)** state, hide the login card, title/subtitles, tag, and non-lamp chrome so only the lamp (and its pull cord/hint) remains visible until pulled.
+
+**In-App Logo, Title & Lamp:**
+- Replace the old circular blue logo in the top header and across dashboards/drawers with the animated `WHITE LIGHT BAKERY` emblem, scaled up so the emblem and its text stay legible.
+- Rename the header title from `Whitelight Bakery` to `White Light Bakery`.
+- Increase the in-app lamp size, orient/turn it left, and boost lamp color saturation/intensity so it matches the login dashboard rather than looking faded.
+
+**Navigation Drawer Reactivity & Motion:**
+- Make the sidebar/navigation drawer strongly reactive to the active lamp color (richer tinted container/border/active highlight and high-intensity accents).
+- Add subtle floating motion on drawer labels plus animated, lamp-reactive destination buttons/rows (preserving all role/module visibility rules, including Production Supervisor hiding Stock, Ledger, and Transfers).
+
 
 Branch: `ux/lamp-theme-experiment` (work started from `fba2be7` and was synced
 with current `main` at `f8b23a6`; never pushed to `main`).
@@ -303,6 +320,20 @@ Verified on 2026-12-18 for `ux/lamp-theme-experiment`. `main` remains untouched
 at `f8b23a6`.
 
 Local `./gradlew` builds were intentionally not run, per instruction to use
+
+## Pass 4 verification
+
+- Branch: `ux/lamp-theme-experiment`
+- Trigger: GitHub Actions workflow_dispatch on `ux/lamp-theme-experiment`
+- Jobs: `Android debug APK` and `Windows desktop EXE` must both pass
+- Rollback: `git checkout main` to abandon; branch is isolated, `main` untouched
+- Visual review items: blackout stars fade-in/out, `WHITE LIGHT BAKERY` emblem in header, larger serif brand heading, tab layout adjustments, vivid accent contrast, pausing float/breathing motion, reduced motion behavior
+
+Update `.agent-drive/handoff.md` with rollback instructions and trigger
+`build-artifacts.yml` on `ux/lamp-theme-experiment` so both Android debug APK
+and Windows desktop EXE pass.
+
+
 GitHub Actions only. CI proves both modules compile and package; on-device /
 on-desktop visual review of blackout stars, the 1000ms reveal, larger serif
 brand heading, tab layout, enlarged animated emblem in the header, vivid accent

@@ -16,9 +16,9 @@ fun main() = application {
     val scope = rememberCoroutineScope()
     val state = remember(scope) { DesktopAppState(scope) }
     val title = if (state.hasConfig && state.isSignedIn && !state.isRemoved && state.isApproved) {
-        "Whitelight Bakery - Owner Dashboard"
+        "White Light Bakery - Owner Dashboard"
     } else {
-        "Whitelight Bakery"
+        "White Light Bakery"
     }
 
     Window(

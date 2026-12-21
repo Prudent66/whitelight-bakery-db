@@ -180,7 +180,7 @@ private fun BakeryShell(
 
     Scaffold(
         topBar = {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
+            Surface(color = lampAccent(lampStage), shadowElevation = 4.dp) {
                 Column {
                     Box(
                         modifier = Modifier
@@ -270,7 +270,7 @@ private fun BakeryShell(
                             WhitelightLogo(size = 46.dp, showMonogram = false)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Whitelight Bakery",
+                                text = "White Light Bakery",
                                 style = BakeryHeadingStyle(
                                     base = MaterialTheme.typography.titleMedium,
                                     color = BrandPrimary,
@@ -306,7 +306,10 @@ private fun BakeryShell(
             }
         },
         bottomBar = {
-            Surface(color = Color.White, shadowElevation = 8.dp) {
+            Surface(
+    color = lampAccent(lampStage).copy(alpha = 0.05f),
+    shadowElevation = 8.dp
+) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -512,12 +512,50 @@ fun SignInScreen(
             reveal = reveal.value,
             modifier = Modifier.matchParentSize(),
         )
+    // Form content visibility driven by lamp reveal:
+    // - reveal ~ 0 (blackout): form fades out, lamp + pull-cord hint remain
+    // - reveal ~ 1 (lit): full sign-in form visible
+    val formAlpha = reveal.value.coerceIn(0f, 1f)
+    if (formAlpha < 0.05) {
+        // Blackout: show minimal hint only
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 32.dp)
+                .alpha(formAlpha),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontically,
+        ) {
+            Text(
+                text = "Pull the cord to light the lamp",
+                style = MaterialTheme.typography.labelMedium,
+                letterSpacing = 1.4.sp,
+                color = LampRoom.Hint,
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "WHITE LIGHT BAKERY",
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp,
+                ),
+                color = LampRoom.Foreground,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Sign in to continue to your bakery workspace",
+                style = MaterialTheme.typography.bodySmall,
+                color = LampRoom.Muted,
+            )
+        }
+    } else {
+        // Lit: show the sign-in form with full alpha
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().alpha(1f),
             contentAlignment = Alignment.Center,
         ) {
-            val wide = maxWidth >= 780.dp
-            val compact = maxWidth < 600.dp
+            val wide = maxWidth >= 780.dp            val compact = maxWidth < 600.dp
             val horizontalMargin = if (compact) 14.dp else 26.dp
             val verticalMargin = if (compact) 10.dp else 22.dp
             val maxContentHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(160.dp)
