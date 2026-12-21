@@ -316,7 +316,7 @@ debug APK and Windows desktop EXE jobs succeeded. Any subsequent handoff-only
 commit does not change compiled sources. Re-run the workflow after any further
 code change and add a new row.
 
-Verified on 2026-12-18 for `ux/lamp-theme-experiment`. `main` remains untouched
+Verified on 2026-12-21 for `ux/lamp-theme-experiment`. Commit `1075e10` (pass 4) local; not yet pushed to origin. `main` remains untouched at `f8b23a6`. CI pending manual push+trigger.
 at `f8b23a6`.
 
 Local `./gradlew` builds were intentionally not run, per instruction to use
@@ -328,10 +328,16 @@ Local `./gradlew` builds were intentionally not run, per instruction to use
 - Jobs: `Android debug APK` and `Windows desktop EXE` must both pass
 - Rollback: `git checkout main` to abandon; branch is isolated, `main` untouched
 - Visual review items: blackout stars fade-in/out, `WHITE LIGHT BAKERY` emblem in header, larger serif brand heading, tab layout adjustments, vivid accent contrast, pausing float/breathing motion, reduced motion behavior
+- CI run: Run `gh workflow run build-artifacts.yml --ref ux/lamp-theme-experiment` to trigger; monitor `gh run list --branch ux/lamp-theme-experiment -L 3` until both Android debug APK and Windows desktop EXE jobs are green.
 
-Update `.agent-drive/handoff.md` with rollback instructions and trigger
-`build-artifacts.yml` on `ux/lamp-theme-experiment` so both Android debug APK
+Once green, update `.agent-drive/handoff.md` with the new commit hash and verified CI run ID so both Android debug APK
 and Windows desktop EXE pass.
+
+GitHub Actions only. CI proves both modules compile and package; on-device /
+on-desktop visual review of blackout stars, the 1000ms reveal, larger serif
+brand heading, tab layout, enlarged animated emblem in the header, vivid accent
+contrast, pausing float/breathing motion and reduced motion still needs a manual
+run of the produced APK/EXE.
 
 
 GitHub Actions only. CI proves both modules compile and package; on-device /
