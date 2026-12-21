@@ -87,10 +87,7 @@ fun BakeryApp() {
     WhitelightTheme(accent = lampAccent(lampStage)) {
         Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
             when {
-                !state.isSignedIn -> SignInScreen(
-                    state = state,
-                    onLampStageChanged = updateLampStage,
-                )
+                !state.isSignedIn -> SignInScreen(state = state)
                 state.isRemoved -> RemovedFromAppScreen(state)
                 !state.isApproved -> AwaitingApprovalScreen(state)
                 else -> BakeryShell(
