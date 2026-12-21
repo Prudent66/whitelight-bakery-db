@@ -1,20 +1,9 @@
 package com.whitelight.bakery.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,720 +15,362 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.whitelight.bakery.BuildConfig
 import com.whitelight.bakery.state.BakeryAppState
-import com.whitelight.bakery.ui.lamp.LAMP_START_STAGE
-import com.whitelight.bakery.ui.lamp.LampDemoStep
-import com.whitelight.bakery.ui.lamp.LampErrorText
-import com.whitelight.bakery.ui.lamp.LampFieldLabel
-import com.whitelight.bakery.ui.lamp.LampGlassCard
-import com.whitelight.bakery.ui.lamp.LampLoginDemo
-import com.whitelight.bakery.ui.lamp.LampNoticePill
-import com.whitelight.bakery.ui.lamp.LampPasswordToggle
-import com.whitelight.bakery.ui.lamp.LampPrimaryButton
-import com.whitelight.bakery.ui.lamp.LampRememberRow
-import com.whitelight.bakery.ui.lamp.LampRoom
-import com.whitelight.bakery.ui.lamp.LampRoomBackdrop
-import com.whitelight.bakery.ui.lamp.LampScriptedDemo
-import com.whitelight.bakery.ui.lamp.LampTabs
-import com.whitelight.bakery.ui.lamp.LampTextField
-import com.whitelight.bakery.ui.lamp.PullCordLamp
-import com.whitelight.bakery.ui.lamp.RememberedSignIn
-import com.whitelight.bakery.ui.lamp.WhitelightLampEmblem
-import com.whitelight.bakery.ui.lamp.lampAccent
-import com.whitelight.bakery.ui.lamp.lampBreathe
-import com.whitelight.bakery.ui.lamp.lampFloat
-import com.whitelight.bakery.ui.lamp.nextLampStage
-import com.whitelight.bakery.ui.lamp.rememberLampFloatPhase
-import com.whitelight.bakery.ui.lamp.rememberReducedMotion
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.whitelight.bakery.theme.BakeryHeadingStyle
+import com.whitelight.bakery.theme.BrandPrimary
+import com.whitelight.bakery.theme.BrandPrimaryDark
+import com.whitelight.bakery.theme.Golden
+import com.whitelight.bakery.theme.GoldenDark
+import com.whitelight.bakery.theme.MutedText
+import com.whitelight.bakery.theme.White
+import androidx.compose.ui.draw.alpha
 
-/**
- * Staff sign-in as a dark room lit by a pull-cord desk lamp.
- *
- * Pulling the cord cycles blue, white, amber, cyan, pink and green before
- * switching the lamp off; that one accent then drives the lamp glow, the cone,
- * the card accent, the tabs and the primary button. Login / Sign Up, forgot
- * password, password visibility and Remember me all keep using the existing
- * [BakeryAppState] Supabase auth calls unchanged.
- */
+/** Responsive staff sign-in: sky-blue field, white card, centred official EST. 2019 emblem. */
 @Composable
-fun SignInScreen(
-    state: BakeryAppState,
-    onLampStageChanged: (Int) -> Unit = {},
-) {
-    val context = LocalContext.current
+fun SignInScreen(state: BakeryAppState) {
     var registerMode by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
-    var email by remember(context) { mutableStateOf(RememberedSignIn.email(context)) }
+    var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var rememberMe by remember { mutableStateOf(true) }
     var submitError by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var toast by remember { mutableStateOf<String?>(null) }
     var configNoticeDismissed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-
-    // Lamp state: which shade is on, and the spring progress of the cord.
-    var stage by remember { mutableStateOf(LAMP_START_STAGE) }
-    val cordPull = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val accent = lampAccent(stage)
-    val lit = stage >= 0
-
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
-    val reducedMotion = rememberReducedMotion()
-    val floatPhase = rememberLampFloatPhase()
-    var nameFocused by remember { mutableStateOf(false) }
-    var emailFocused by remember { mutableStateOf(false) }
-    var passwordFocused by remember { mutableStateOf(false) }
-    val submitInteraction = remember { MutableInteractionSource() }
-    val submitPressed by submitInteraction.collectIsPressedAsState()
-    val shake = remember { Animatable(0f) }
-    val reveal = remember { Animatable(if (lit) 1f else 0f) }
-    val busyOrError = busy || submitError != null
-
-    LaunchedEffect(lit, reducedMotion) {
-        val target = if (lit) 1f else 0f
-        if (reducedMotion) {
-            reveal.snapTo(target)
-        } else {
-            reveal.animateTo(
-                targetValue = target,
-                animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-            )
-        }
-    }
-
-    LaunchedEffect(toast) {
-        if (toast != null) {
-            delay(2600)
-            toast = null
-        }
-    }
-
-    LaunchedEffect(submitError, reducedMotion) {
-        if (submitError != null && !reducedMotion) {
-            shake.snapTo(0f)
-            shake.animateTo(
-                targetValue = 0f,
-                animationSpec = keyframes {
-                    durationMillis = 340
-                    -6f at 45
-                    6f at 95
-                    -4f at 145
-                    4f at 195
-                    -2f at 245
-                    0f at 295
-                },
-            )
-        } else {
-            shake.snapTo(0f)
-        }
-    }
-
-    fun pullCord() {
-        val next = nextLampStage(stage)
-        stage = next
-        onLampStageChanged(next)
-        scope.launch {
-            // Quick tug down, then a springy return — the prototype's animation.
-            cordPull.animateTo(1f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
-            cordPull.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = 0.28f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-        }
-    }
-
-    fun switchMode(toRegister: Boolean) {
-        registerMode = toRegister
-        submitError = null
-        notice = null
-        password = ""
-        if (!toRegister) fullName = ""
-    }
-
-    fun attemptSignIn() {
-        if (email.isBlank() || password.isBlank()) {
-            submitError = "Enter your email and password to continue."
-            return
-        }
-        if (!state.hasConfig) {
-            submitError = "Sign-in is not configured. Contact your administrator."
-            return
-        }
-        focusManager.clearFocus()
-        busy = true
-        submitError = null
-        state.signIn(email.trim(), password) { error ->
-            submitError = error
-            busy = false
-            if (error == null) {
-                // "Remember me" only remembers the address on this device.
-                if (rememberMe) RememberedSignIn.remember(context, email) else RememberedSignIn.forget(context)
-            }
-        }
-    }
-
-    fun attemptRegister() {
-        if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
-            submitError = "Enter your full name, email and password to create an account."
-            return
-        }
-        if (password.length < 6) {
-            submitError = "Choose a password with at least 6 characters."
-            return
-        }
-        if (!state.hasConfig) {
-            submitError = "Registration is not configured. Contact your administrator."
-            return
-        }
-        focusManager.clearFocus()
-        busy = true
-        submitError = null
-        notice = null
-        state.registerStaff(fullName.trim(), email.trim(), password) { error ->
-            submitError = error
-            busy = false
-            if (error == null) {
-                notice = "Account created in pending approval. No email confirmation is needed; " +
-                    "the owner approves it in Users."
-                password = ""
-            }
-        }
-    }
-
-    // Scripted cursor / auto-typing demo: off in app builds, debug preview only.
-    LampScriptedDemo(enabled = LampLoginDemo.isEnabled(BuildConfig.DEBUG)) { step ->
-        when (step) {
-            LampDemoStep.PullCord -> pullCord()
-            is LampDemoStep.TypeEmail -> {
-                switchMode(false)
-                email = step.text
-            }
-            is LampDemoStep.TypePassword -> {
-                password = step.text
-            }
-            LampDemoStep.ShowSignUp -> switchMode(true)
-        }
-    }
-
-    val formContent: @Composable ColumnScope.() -> Unit = {
-        Text(
-            text = if (registerMode) "Sign Up" else "WHITE LIGHT BAKERY",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp,
-            ),
-            color = LampRoom.Foreground,
-            modifier = Modifier.lampFloat(floatPhase, 0.55f, 4f.dp, busyOrError),
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .lampFloat(floatPhase, 0f, 3.5f.dp, busyOrError),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "STAFF ACCESS",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 2.6.sp,
-                color = accent,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .background(accent, CircleShape),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (registerMode) {
-                "Create an account to get started"
-            } else {
-                "Log in to continue to your account"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = LampRoom.Muted,
-            modifier = Modifier.lampFloat(floatPhase, 1.0f, 3f.dp, busyOrError),
-        )
-        Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
-        LampTabs(
-            registerMode = registerMode,
-            accent = accent,
-            onSelectLogin = { switchMode(false) },
-            onSelectSignUp = { switchMode(true) },
-            modifier = Modifier.lampFloat(floatPhase, 1.35f, 2.2f.dp, busyOrError),
-        )
-        Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
-
-        if (!state.hasConfig && !configNoticeDismissed) {
-            Text(
-                text = "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY when building the app.",
-                style = MaterialTheme.typography.bodySmall,
-                color = LampRoom.Foreground,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .lampFloat(floatPhase, 1.55f, 2.0f.dp, busyOrError)
-                    .background(LampRoom.Field, RoundedCornerShape(10.dp))
-                    .clickable { configNoticeDismissed = true }
-                    .padding(12.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-
-        if (registerMode) {
-            LampFieldLabel(
-                "Name",
-                modifier = Modifier.lampFloat(floatPhase, 1.7f, 3f.dp, busyOrError),
-            )
-            Spacer(Modifier.height(6.dp))
-            LampTextField(
-                value = fullName,
-                onValueChange = { fullName = it },
-                placeholder = "Your name",
-                accent = accent,
-                modifier = Modifier
-                    .onFocusChanged { nameFocused = it.isFocused }
-                    .lampFloat(floatPhase, 2.0f, 2.2f.dp, busyOrError || nameFocused),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(
-                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                ),
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-
-        LampFieldLabel(
-            "Email",
-            modifier = Modifier.lampFloat(floatPhase, 2.35f, 3f.dp, busyOrError),
-        )
-        Spacer(Modifier.height(6.dp))
-        LampTextField(
-            value = email,
-            onValueChange = { email = it },
-            placeholder = "Enter your email",
-            accent = accent,
-            modifier = Modifier
-                .onFocusChanged { emailFocused = it.isFocused }
-                .lampFloat(floatPhase, 2.65f, 2.2f.dp, busyOrError || emailFocused),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Next,
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) },
-            ),
-        )
-        Spacer(Modifier.height(10.dp))
-
-        LampFieldLabel(
-            text = "Password",
-            modifier = Modifier.lampFloat(floatPhase, 3.0f, 3f.dp, busyOrError),
-            trailing = {
-                if (!registerMode) {
-                    Text(
-                        text = "Forgot?",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent,
-                        modifier = Modifier.clickable {
-                            toast = "Ask the owner to reset your password."
-                        },
-                    )
-                }
-            },
-        )
-        Spacer(Modifier.height(6.dp))
-        LampTextField(
-            value = password,
-            onValueChange = { password = it },
-            placeholder = if (registerMode) "Create password" else "Enter password",
-            accent = accent,
-            modifier = Modifier
-                .onFocusChanged { passwordFocused = it.isFocused }
-                .lampFloat(floatPhase, 3.3f, 2.2f.dp, busyOrError || passwordFocused),
-            visualTransformation = if (passwordVisible) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    focusManager.clearFocus()
-                    if (registerMode) attemptRegister() else attemptSignIn()
-                },
-            ),
-            trailing = {
-                LampPasswordToggle(
-                    visible = passwordVisible,
-                    accent = accent,
-                    onToggle = { passwordVisible = !passwordVisible },
-                )
-            },
-        )
-
-        if (!registerMode) {
-            Spacer(Modifier.height(4.dp))
-            LampRememberRow(
-                checked = rememberMe,
-                accent = accent,
-                onCheckedChange = { rememberMe = it },
-                modifier = Modifier.lampFloat(floatPhase, 3.85f, 2.0f.dp, busyOrError),
-            )
-        }
-
-        LampErrorText(submitError)
-        notice?.let { message ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = LampRoom.Foreground,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(LampRoom.Field, RoundedCornerShape(10.dp))
-                    .padding(12.dp),
-            )
-        }
-
-        Spacer(Modifier.height(6.dp))
-        if (busy) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
-                color = accent,
-                trackColor = LampRoom.Line,
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-        LampPrimaryButton(
-            text = when {
-                busy && registerMode -> "Creating account..."
-                busy -> "Signing in..."
-                registerMode -> "Create Account"
-                else -> "Log In"
-            },
-            accent = accent,
-            enabled = !busy && state.hasConfig,
-            onClick = { if (registerMode) attemptRegister() else attemptSignIn() },
-            modifier = Modifier.lampFloat(
-                floatPhase,
-                4.55f,
-                5f.dp,
-                busyOrError || submitPressed,
-            ),
-            interactionSource = submitInteraction,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = if (registerMode) {
-                "New accounts are reviewed by the owner"
-            } else {
-                "Authorized staff only"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 2.2.sp,
-            color = LampRoom.Placeholder,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lampFloat(floatPhase, 5.0f, 2.6f.dp, busyOrError),
-        )
-        Spacer(Modifier.height(6.dp))
-        LampNoticePill(text = toast, accent = accent)
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(LampRoom.Background)
+            .background(Brush.verticalGradient(listOf(BrandPrimaryDark, BrandPrimary)))
             .imePadding(),
+        contentAlignment = Alignment.Center,
     ) {
-        LampRoomBackdrop(
-            accent = accent,
-            lit = lit,
-            reveal = reveal.value,
-            modifier = Modifier.matchParentSize(),
-        )
-    // Form content visibility driven by lamp reveal:
-    // - reveal ~ 0 (blackout): form fades out, lamp + pull-cord hint remain
-    // - reveal ~ 1 (lit): full sign-in form visible
-    val formAlpha = reveal.value.coerceIn(0f, 1f)
-    if (formAlpha < 0.05) {
-        // Blackout: show minimal hint only
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 32.dp)
-                .alpha(formAlpha),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontically,
-        ) {
-            Text(
-                text = "Pull the cord to light the lamp",
-                style = MaterialTheme.typography.labelMedium,
-                letterSpacing = 1.4.sp,
-                color = LampRoom.Hint,
-            )
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = "WHITE LIGHT BAKERY",
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.2.sp,
-                ),
-                color = LampRoom.Foreground,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Sign in to continue to your bakery workspace",
-                style = MaterialTheme.typography.bodySmall,
-                color = LampRoom.Muted,
-            )
-        }
-    } else {
-        // Lit: show the sign-in form with full alpha
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().alpha(1f),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            val wide = maxWidth >= 780.dp            val compact = maxWidth < 600.dp
-            val horizontalMargin = if (compact) 14.dp else 26.dp
-            val verticalMargin = if (compact) 10.dp else 22.dp
-            val maxContentHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(160.dp)
-            val cardPadding = if (compact) 18.dp else 24.dp
-            val cardWidth = if (wide) {
-                minOf(400.dp, maxWidth * 0.46f)
-            } else {
-                (maxWidth - horizontalMargin * 2).coerceIn(0.dp, 440.dp)
-            }
-            val lampHeight = if (wide) {
-                minOf(maxHeight * 0.44f, 380.dp)
-            } else {
-                minOf(maxHeight * 0.22f, 140.dp)
-            }
-            val emblemSize = if (wide) {
-                minOf(maxHeight * 0.36f, 240.dp)
-            } else {
-                minOf(maxHeight * 0.20f, 128.dp)
-            }
+            val compact = maxWidth < 600.dp
+            val horizontalMargin = if (compact) 12.dp else 24.dp
+            val availableWidth = (maxWidth - horizontalMargin * 2).coerceAtLeast(0.dp)
+            val cardWidth = if (compact) availableWidth else minOf(460.dp, availableWidth)
+            val cardPadding = if (compact) 20.dp else 32.dp
+            // BoxWithConstraints sees the ime-padded area, so the card never hides behind the keyboard.
+            val availableHeight = maxHeight
+            val verticalMargin = if (compact) 12.dp else 32.dp
+            val maxCardHeight = (availableHeight - verticalMargin * 2).coerceAtLeast(200.dp)
+        val titleStyle = if (compact) MaterialTheme.typography.headlineSmall
+        else MaterialTheme.typography.headlineMedium
+        val bodyStyle = if (compact) MaterialTheme.typography.bodySmall
+        else MaterialTheme.typography.bodyMedium
 
-            val card: @Composable (Modifier) -> Unit = { cardModifier ->
-                LampGlassCard(
-                    accent = accent,
-                    lit = lit,
-                    modifier = cardModifier,
-                ) {
-                    Box {
-                        Column(
+        fun attemptSignIn() {
+            if (email.isBlank() || password.isBlank()) {
+                submitError = "Enter your email and password to continue."
+                return
+            }
+            if (!state.hasConfig) {
+                submitError = "Sign-in is not configured. Contact your administrator."
+                return
+            }
+            focusManager.clearFocus()
+            busy = true
+            submitError = null
+            state.signIn(email.trim(), password) { error ->
+                submitError = error
+                busy = false
+            }
+        }
+
+        fun attemptRegister() {
+            if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
+                submitError = "Enter your full name, email and password to create an account."
+                return
+            }
+            if (password.length < 6) {
+                submitError = "Choose a password with at least 6 characters."
+                return
+            }
+            if (!state.hasConfig) {
+                submitError = "Registration is not configured. Contact your administrator."
+                return
+            }
+            focusManager.clearFocus()
+            busy = true
+            submitError = null
+            notice = null
+            state.registerStaff(fullName.trim(), email.trim(), password) { error ->
+                submitError = error
+                busy = false
+                if (error == null) {
+                    notice = "Account created in pending approval. No email confirmation is needed; " +
+                        "the owner approves it in Users."
+                    password = ""
+                }
+            }
+        }
+
+            SurfaceCard(modifier = Modifier.width(cardWidth).heightIn(max = maxCardHeight)) {
+                Box {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .padding(cardPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        // Blue-to-golden brand rule.
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .verticalScroll(scrollState)
-                                .padding(horizontal = cardPadding, vertical = cardPadding),
-                            content = formContent,
+                                .height(6.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(BrandPrimary, Golden, GoldenDark),
+                                    ),
+                                ),
                         )
-                        val progress = if (scrollState.maxValue > 0) {
-                            scrollState.value.toFloat() / scrollState.maxValue
-                        } else {
-                            0f
-                        }
-                        VerticalScrollIndicator(
-                            progress = progress,
-                            viewportPx = with(density) { maxContentHeight.toPx() },
-                            maxScrollPx = scrollState.maxValue,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .fillMaxHeight(),
-                        )
-                    }
-                }
-            }
+                        Spacer(Modifier.height(if (imeVisible) 10.dp else 20.dp))
 
-            if (wide) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(44.dp),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        WhitelightLampEmblem(
-                            accent = accent,
-                            lit = lit,
-                            reveal = reveal.value,
-                            modifier = Modifier.size(emblemSize),
+                        // Official EST. 2019 emblem, kept at a strict 1:1 aspect ratio.
+                        WhitelightLogo(
+                            size = when {
+                                imeVisible && compact -> 56.dp
+                                imeVisible -> 72.dp
+                                compact -> 76.dp
+                                else -> 92.dp
+                            },
                         )
-                        Spacer(Modifier.height(10.dp))
-                        PullCordLamp(
-                            accent = accent,
-                            lit = lit,
-                            pull = cordPull.value,
-                            onPull = { pullCord() },
-                            reveal = reveal.value,
+                        Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
+                        Text(
+                            text = "Whitelight Bakery",
+                            style = BakeryHeadingStyle(
+                                base = MaterialTheme.typography.titleLarge,
+                                color = BrandPrimary,
+                            ),
+                        )
+                        Spacer(Modifier.height(if (imeVisible) 3.dp else 6.dp))
+                        Text(
+                            text = if (registerMode) "Create staff account" else "Welcome back",
+                            style = BakeryHeadingStyle(base = titleStyle, color = BrandPrimary),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (registerMode) {
+                                "Register for owner approval, then sign in"
+                            } else {
+                                "Sign in to continue to your bakery workspace"
+                            },
+                            style = bodyStyle,
+                            color = MutedText,
+                        )
+                        Spacer(Modifier.height(if (imeVisible) 8.dp else 12.dp))
+                        Box(
                             modifier = Modifier
-                                .height(lampHeight)
-                                .width(lampHeight * (180f / 268f)),
+                                .height(3.dp)
+                                .width(56.dp)
+                                .background(Golden, RoundedCornerShape(2.dp)),
                         )
-                        Spacer(Modifier.height(10.dp))
-                        if (!lit) {
+                        Spacer(Modifier.height(if (imeVisible) 10.dp else 20.dp))
+
+                        if (!state.hasConfig && !configNoticeDismissed) {
+                            Box(Modifier.fillMaxWidth()) {
+                                ErrorBanner(
+                                    "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY when building the app.",
+                                    onDismiss = { configNoticeDismissed = true },
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                        }
+
+                        if (registerMode) {
+                            OutlinedTextField(
+                                value = fullName,
+                                onValueChange = { fullName = it },
+                                label = { Text("Full name") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it },
+                            label = { Text("Email") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Next,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("Password") },
+                            singleLine = true,
+                            visualTransformation = if (passwordVisible) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    focusManager.clearFocus()
+                                    if (registerMode) attemptRegister() else attemptSignIn()
+                                },
+                            ),
+                            trailingIcon = {
+                                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    Text(
+                                        text = if (passwordVisible) "Hide" else "Show",
+                                        color = BrandPrimary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        Box(Modifier.fillMaxWidth()) {
+                            ErrorBanner(submitError, onDismiss = { submitError = null })
+                        }
+                        notice?.let { message ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                StatusPill("Pending approval", StatusTone.INFO)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrandPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        if (busy) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                color = GoldenDark,
+                                trackColor = White,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+
+                        Button(
+                            onClick = { if (registerMode) attemptRegister() else attemptSignIn() },
+                            enabled = !busy && state.hasConfig,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BrandPrimary,
+                                contentColor = White,
+                            ),
+                        ) {
                             Text(
-                                text = "Pull the cord to light up",
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 1.2.sp,
-                                color = LampRoom.Hint,
+                                when {
+                                    busy && registerMode -> "Creating account..."
+                                    busy -> "Signing in..."
+                                    registerMode -> "Create account"
+                                    else -> "Sign in"
+                                },
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "BAKERY MANAGEMENT",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 3.2.sp,
-                            ),
-                            color = LampRoom.Muted,
-                            modifier = Modifier
-                                .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                                .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                            text = if (registerMode) {
+                                "New accounts are reviewed by the owner before first sign-in."
+                            } else {
+                                "Authorized bakery staff only"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MutedText,
                         )
-                    }
-                    if (lit) {
-                        card(
-                            Modifier
-                                .width(cardWidth)
-                                .heightIn(max = maxContentHeight)
-                                .graphicsLayer {
-                                    translationX = shake.value
-                                    val revealValue = reveal.value.coerceIn(0f, 1f)
-                                    alpha = revealValue
-                                    translationY = (1f - revealValue) * 28.dp.toPx()
-                                    val cardScale = 0.97f + 0.03f * revealValue
-                                    scaleX = cardScale
-                                    scaleY = cardScale
+                        TextButton(
+                            onClick = {
+                                registerMode = !registerMode
+                                submitError = null
+                                notice = null
+                                password = ""
+                                if (!registerMode) fullName = ""
+                            },
+                        ) {
+                            Text(
+                                text = if (registerMode) {
+                                    "Back to sign in"
+                                } else {
+                                    "Register / Create Account"
                                 },
-                        )
+                                color = BrandPrimary,
+                            )
+                        }
+                        // Bottom clearance lets the keyboard push the button into view.
+                        Spacer(Modifier.height(24.dp))
                     }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = horizontalMargin, vertical = verticalMargin),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        PullCordLamp(
-                            accent = accent,
-                            lit = lit,
-                            pull = cordPull.value,
-                            onPull = { pullCord() },
-                            reveal = reveal.value,
-                            modifier = Modifier
-                                .height(lampHeight)
-                                .width(lampHeight * (180f / 268f)),
-                        )
-                        WhitelightLampEmblem(
-                            accent = accent,
-                            lit = lit,
-                            reveal = reveal.value,
-                            modifier = Modifier.size(emblemSize),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (lit) {
-                        // The compact layout scrolls the whole page, which measures its
-                        // children with unbounded height. Bound the card here so the
-                        // inner verticalScroll always has a finite viewport constraint.
-                        card(
-                            Modifier
-                                .width(cardWidth)
-                                .heightIn(max = maxContentHeight)
-                                .graphicsLayer {
-                                    translationX = shake.value
-                                    val revealValue = reveal.value.coerceIn(0f, 1f)
-                                    alpha = revealValue
-                                    translationY = (1f - revealValue) * 28.dp.toPx()
-                                    val cardScale = 0.97f + 0.03f * revealValue
-                                    scaleX = cardScale
-                                    scaleY = cardScale
-                                },
-                        )
-                    } else {
-                        Text(
-                            text = "Pull the cord to light up",
-                            style = MaterialTheme.typography.labelMedium,
-                            letterSpacing = 1.4.sp,
-                            color = LampRoom.Hint,
-                            modifier = Modifier.padding(vertical = 18.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "BAKERY MANAGEMENT",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 3.2.sp,
-                        ),
-                        color = LampRoom.Muted,
+
+                    val viewportPx = with(density) { availableHeight.toPx() }
+                    val progress = if (scrollState.maxValue > 0) {
+                        scrollState.value.toFloat() / scrollState.maxValue
+                    } else 0f
+                    VerticalScrollIndicator(
+                        progress = progress,
+                        viewportPx = viewportPx,
+                        maxScrollPx = scrollState.maxValue,
                         modifier = Modifier
-                            .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                            .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight(),
                     )
                 }
             }
