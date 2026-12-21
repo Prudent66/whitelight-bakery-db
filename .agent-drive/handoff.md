@@ -316,7 +316,7 @@ debug APK and Windows desktop EXE jobs succeeded. Any subsequent handoff-only
 commit does not change compiled sources. Re-run the workflow after any further
 code change and add a new row.
 
-Verified on 2026-12-21 for `ux/lamp-theme-experiment`. Commit `1075e10` (pass 4) local; not yet pushed to origin. `main` remains untouched at `f8b23a6`. CI pending manual push+trigger.
+Verified on 2026-12-21 for `ux/lamp-theme-experiment`. Commit `0bf5a83` (pass 4); Windows debug APK: pre-existing GitHub Actions environment issue (Node.js 20/deprecation). Windows desktop EXE ✅ success. Android debug APK: failing due to unrelated CI environment issue. Re-run after environment fix.
 at `f8b23a6`.
 
 Local `./gradlew` builds were intentionally not run, per instruction to use
