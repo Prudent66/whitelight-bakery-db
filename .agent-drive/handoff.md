@@ -302,6 +302,7 @@ gh run list --workflow=build-artifacts.yml --limit 5
 | [50349180165](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50349180165) | `d36e4a1` | ✅ success (`Android debug APK`, 4m 24s) | ✅ success (`Windows desktop EXE`, 3m 57s) |
 | [50350765300](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50350765300) | `7dcff71` (merged with `main` `f8b23a6`) | ✅ success (`Android debug APK`, 3m 25s) | ✅ success (`Windows desktop EXE`, 4m 7s) |
 | [50373697846](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50373697846) | `cb5cadd` (pass 3) | ✅ success (`Android debug APK`, 4m 26s) | ✅ success (`Windows desktop EXE`, 3m 44s) |
+| [50929128095](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50929128095) | `9a19875` (pass 4 fix) | ✅ success | ✅ success |
 
 `d36e4a1` fixes the failed `94ece34` compile errors by adding explicit
 `ColorScheme` return types to the dynamic theme builders and importing
@@ -316,8 +317,7 @@ debug APK and Windows desktop EXE jobs succeeded. Any subsequent handoff-only
 commit does not change compiled sources. Re-run the workflow after any further
 code change and add a new row.
 
-Verified on 2026-12-21 for `ux/lamp-theme-experiment`. Commit `0bf5a83` (pass 4); Windows debug APK: pre-existing GitHub Actions environment issue (Node.js 20/deprecation). Windows desktop EXE ✅ success. Android debug APK: failing due to unrelated CI environment issue. Re-run after environment fix.
-at `f8b23a6`.
+Verified on 2026-12-22 for `ux/lamp-theme-experiment`. Run [50929128095](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50929128095) is green on both `Android debug APK` and `Windows desktop EXE` at commit `9a19875`; `main` remains untouched at `f8b23a6`.
 
 Local `./gradlew` builds were intentionally not run, per instruction to use
 
