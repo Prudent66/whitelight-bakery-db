@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +75,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
         item {
             Column {
         if (state.canManageProduction) {
-            Button(onClick = { showForm = !showForm }) {
+            BakeryButton(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide batch form" else "New production batch")
             }
         }
@@ -120,7 +119,7 @@ fun ProductionBatchesScreen(state: BakeryAppState) {
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(formError, onDismiss = { formError = null })
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val factor = multiplier.toDoubleOrNull()
                             if (recipeId == null || inputWarehouseId == null || outputWarehouseId == null || factor == null || factor <= 0) {
@@ -223,7 +222,7 @@ private fun BatchRow(
             }
             if (state.canManageProduction && batch.status == "planned") {
                 Row {
-                    Button(onClick = { state.startProductionBatch(batch.id, onError) }) { Text("Start") }
+                    BakeryButton(onClick = { state.startProductionBatch(batch.id, onError) }) { Text("Start") }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { state.cancelProductionBatch(batch.id, onError) }) { Text("Cancel") }
                 }
@@ -232,7 +231,7 @@ private fun BatchRow(
                 DecimalTextField(value = producedText, onValueChange = { producedText = it }, label = "Produced quantity", modifier = Modifier.fillMaxWidth())
                 DecimalTextField(value = wasteQty, onValueChange = { wasteQty = it }, label = "Waste quantity (optional)", modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = wasteReason, onValueChange = { wasteReason = it }, label = { Text("Waste reason (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button(
+                BakeryButton(
                     onClick = {
                         val produced = producedText.toDoubleOrNull()
                         val waste = wasteQty.toDoubleOrNull()

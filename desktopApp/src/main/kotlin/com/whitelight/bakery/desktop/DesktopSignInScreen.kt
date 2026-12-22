@@ -498,7 +498,9 @@ fun DesktopSignInScreen(
             val cardPadding = if (wide) 24.dp else 20.dp
             val cardWidth = if (wide) minOf(400.dp, maxWidth * 0.46f) else (maxWidth - horizontalMargin * 2).coerceIn(0.dp, 440.dp)
             val lampHeight = if (wide) minOf(maxHeight * 0.46f, 420.dp) else minOf(maxHeight * 0.22f, 150.dp)
-            val emblemSize = if (wide) minOf(maxHeight * 0.36f, 250.dp) else minOf(maxHeight * 0.20f, 132.dp)
+            // Enlarged brand emblem: the WHITE LIGHT BAKERY mark is the hero of
+            // the login room in both the wide and compact layouts.
+            val emblemSize = if (wide) minOf(maxHeight * 0.42f, 292.dp) else minOf(maxHeight * 0.27f, 160.dp)
 
             val card: @Composable (Modifier) -> Unit = { cardModifier ->
                 LampGlassCard(accent = accent, lit = lit, modifier = cardModifier) {
@@ -560,18 +562,20 @@ fun DesktopSignInScreen(
                                 color = LampRoom.Hint,
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = "BAKERY MANAGEMENT",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 3.2.sp,
-                            ),
-                            color = LampRoom.Muted,
-                            modifier = Modifier
-                                .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                                .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
-                        )
+                        if (lit) {
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = "BAKERY MANAGEMENT",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 3.2.sp,
+                                ),
+                                color = LampRoom.Muted,
+                                modifier = Modifier
+                                    .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
+                                    .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                            )
+                        }
                     }
                     if (lit) {
                         card(
@@ -647,18 +651,20 @@ fun DesktopSignInScreen(
                             modifier = Modifier.padding(vertical = 18.dp),
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "BAKERY MANAGEMENT",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 3.2.sp,
-                        ),
-                        color = LampRoom.Muted,
-                        modifier = Modifier
-                            .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                            .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
-                    )
+                    if (lit) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "BAKERY MANAGEMENT",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 3.2.sp,
+                            ),
+                            color = LampRoom.Muted,
+                            modifier = Modifier
+                                .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
+                                .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                        )
+                    }
                 }
             }
         }

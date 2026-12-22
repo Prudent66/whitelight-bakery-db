@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -202,7 +201,7 @@ fun DesktopTransferScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    DesktopBakeryButton(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             val sourceFactory = state.warehouses.firstOrNull { it.id == sourceWarehouseId }?.factoryId
@@ -289,7 +288,7 @@ fun DesktopTransferScreen(
                             }
                         }
                         when (transfer.status) {
-                            "pending" -> Button(
+                            "pending" -> DesktopBakeryButton(
                                 onClick = {
                                     state.approveTransfer(transfer.id) { error ->
                                         actionError = error
@@ -298,7 +297,7 @@ fun DesktopTransferScreen(
                                 },
                                 enabled = !state.isSaving,
                             ) { Text("Approve") }
-                            "approved" -> Button(
+                            "approved" -> DesktopBakeryButton(
                                 onClick = {
                                     state.dispatchTransfer(transfer.id) { error ->
                                         actionError = error
@@ -307,7 +306,7 @@ fun DesktopTransferScreen(
                                 },
                                 enabled = !state.isSaving,
                             ) { Text("Dispatch") }
-                            "dispatched" -> Button(
+                            "dispatched" -> DesktopBakeryButton(
                                 onClick = {
                                     state.receiveTransfer(transfer.id) { error ->
                                         actionError = error

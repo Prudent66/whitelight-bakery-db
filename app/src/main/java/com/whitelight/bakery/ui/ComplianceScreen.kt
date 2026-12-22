@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -112,7 +111,7 @@ private fun PenaltyRulesScreen(state: BakeryAppState) {
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction amount", modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 ErrorBanner(error, onDismiss = { error = null })
-                Button(
+                BakeryButton(
                     onClick = {
                         val h = hours.toDoubleOrNull()
                         val a = amount.toDoubleOrNull()
@@ -174,7 +173,7 @@ private fun RuleRow(state: BakeryAppState, rule: PenaltyRule) {
             }
             ErrorBanner(error, onDismiss = { error = null })
             Row {
-                Button(onClick = {
+                BakeryButton(onClick = {
                     val h = hours.toDoubleOrNull()
                     val a = amount.toDoubleOrNull()
                     if (h == null || !h.isFinite() || h <= 0 || a == null || !a.isFinite() || a < 0) {
@@ -241,7 +240,7 @@ private fun PenaltiesScreen(state: BakeryAppState) {
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(error, onDismiss = { error = null })
-                    Button(onClick = {
+                    BakeryButton(onClick = {
                         val selectedId = employeeId
                         val employee = selectedId?.let { id -> state.employees.firstOrNull { it.id == id } }
                         if (employee == null) {
@@ -292,7 +291,7 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
                 DecimalTextField(value = amount, onValueChange = { amount = it }, label = "Adjust deduction", modifier = Modifier.fillMaxWidth())
                 ErrorBanner(error, onDismiss = { error = null })
                 Row {
-                    Button(onClick = {
+                    BakeryButton(onClick = {
                         val value = amount.toDoubleOrNull()
                         if (value == null || !value.isFinite() || value < 0) error = "Enter a non-negative deduction."
                         else state.adjustPenaltyDeduction(penalty.id, value) { error = it }
@@ -305,7 +304,7 @@ private fun PenaltyRow(state: BakeryAppState, penalty: CompliancePenalty) {
                     selectedId = runId,
                     onSelect = { runId = it.takeIf { value -> value.isNotBlank() } },
                 )
-                Button(onClick = {
+                BakeryButton(onClick = {
                     val selectedRun = runId
                     if (selectedRun == null || draftRuns.none { it.id == selectedRun }) {
                         error = "Choose a draft payroll run."

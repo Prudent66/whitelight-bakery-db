@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +63,7 @@ fun DeliveriesScreen(state: BakeryAppState) {
         item {
             Column {
         if (state.canCreateSalesOrders) {
-            Button(onClick = { showForm = !showForm }) {
+            BakeryButton(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide delivery form" else "Schedule delivery")
             }
         }
@@ -117,7 +116,7 @@ fun DeliveriesScreen(state: BakeryAppState) {
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(formError, onDismiss = { formError = null })
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             if (orderId == null || warehouseId == null || lineId == null || quantity == null || quantity <= 0) {
@@ -200,12 +199,12 @@ private fun DeliveryRow(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(onClick = { state.dispatchDelivery(delivery.id, driverName) { onError(it) } }) {
+                BakeryButton(onClick = { state.dispatchDelivery(delivery.id, driverName) { onError(it) } }) {
                     Text("Assign driver / Dispatch")
                 }
             }
             if (state.canCreateSalesOrders && delivery.status == "dispatched") {
-                Button(onClick = { state.completeDelivery(delivery.id) { onError(it) } }) {
+                BakeryButton(onClick = { state.completeDelivery(delivery.id) { onError(it) } }) {
                     Text("Complete delivery")
                 }
             }

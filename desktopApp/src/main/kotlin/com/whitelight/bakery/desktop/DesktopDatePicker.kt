@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -551,7 +550,7 @@ private fun DesktopCalendarDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = DesktopMuted) }
-                    Button(
+                    DesktopBakeryButton(
                         onClick = { onConfirm(formatDesktopDate(selected)) },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -720,7 +719,7 @@ fun DesktopMonthPickerField(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = { showPicker = false }) { Text("Cancel", color = DesktopMuted) }
-                        Button(
+                        DesktopBakeryButton(
                             onClick = {
                                 onValueChange(formatDesktopMonth(year, month))
                                 showPicker = false

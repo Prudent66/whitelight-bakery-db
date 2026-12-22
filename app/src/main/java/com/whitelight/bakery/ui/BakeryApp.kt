@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Home
@@ -33,15 +32,16 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.state.BakeryAppState
@@ -68,9 +67,13 @@ import com.whitelight.bakery.theme.BrandPrimary
 import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.MutedText
 import com.whitelight.bakery.theme.WhitelightTheme
+import com.whitelight.bakery.theme.highContrastContent
+import com.whitelight.bakery.theme.lampAccentSurface
+import com.whitelight.bakery.theme.lampWash
 import com.whitelight.bakery.ui.lamp.LampHeaderControl
 import com.whitelight.bakery.ui.lamp.LampUiPreferences
 import com.whitelight.bakery.ui.lamp.lampAccent
+import kotlinx.coroutines.launch
 
 @Composable
 fun BakeryApp() {
@@ -87,7 +90,10 @@ fun BakeryApp() {
     WhitelightTheme(accent = lampAccent(lampStage)) {
         Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
             when {
-                !state.isSignedIn -> SignInScreen(state = state)
+                !state.isSignedIn -> SignInScreen(
+                    state = state,
+                    onLampStageChanged = updateLampStage,
+                )
                 state.isRemoved -> RemovedFromAppScreen(state)
                 !state.isApproved -> AwaitingApprovalScreen(state)
                 else -> BakeryShell(
@@ -100,7 +106,7 @@ fun BakeryApp() {
     }
 }
 
-private fun moduleIcon(title: String) = when (title) {
+internal fun moduleIcon(title: String) = when (title) {
     "Home" -> Icons.Default.Home
     "Factories" -> Icons.Default.Business
     "Settings" -> Icons.Default.Settings
@@ -158,14 +164,16 @@ private fun BakeryShell(
         add("Settings")
     }
     var selectedDestination by remember { mutableStateOf("Home") }
-    var menuExpanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var salesInitialTab by remember { mutableStateOf<String?>(null) }
     var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
     var productionInitialTab by remember { mutableStateOf<String?>(null) }
-    // Dismiss the module popup whenever navigation happens from anywhere else
-    // (bottom bar, in-screen cards) so no stale overlay lingers over content.
-    LaunchedEffect(selectedDestination) { menuExpanded = false }
     val currentModule = destinations.firstOrNull { it == selectedDestination } ?: "Home"
+    val headerSurface = lampAccentSurface(lampAccent(lampStage))
+    val onHeader = highContrastContent(headerSurface)
+    val accentFill = MaterialTheme.colorScheme.primary
+    val onAccentFill = highContrastContent(accentFill)
     val navigateToModule: (String, String?) -> Unit = { module, subTab ->
         when (module) {
             "Sales" -> salesInitialTab = subTab
@@ -174,234 +182,204 @@ private fun BakeryShell(
         }
         if (module in destinations) selectedDestination = module
     }
+    val selectDestination: (String) -> Unit = { title ->
+        salesInitialTab = null
+        purchasingInitialTab = null
+        productionInitialTab = null
+        selectedDestination = title
+    }
 
-    Scaffold(
-        topBar = {
-            Surface(color = lampAccent(lampStage), shadowElevation = 4.dp) {
-                Column {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(68.dp)
-                            .padding(horizontal = 8.dp),
-                    ) {
-                        // Menu sits at the top-left; the brand stays centered and clean.
-                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                            IconButton(onClick = { menuExpanded = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.Menu,
-                                    contentDescription = "Open module menu",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                                properties = PopupProperties(focusable = false),
-                            ) {
-                                Text(
-                                    text = "DESTINATIONS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MutedText,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                )
-                                destinations.forEach { title ->
-                                    val active = title == currentModule
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = title,
-                                                color = if (active) BrandPrimary else MaterialTheme.colorScheme.onSurface,
-                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = moduleIcon(title),
-                                                contentDescription = null,
-                                                tint = if (active) MaterialTheme.colorScheme.primary else MutedText,
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            if (active) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = "Active destination",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier.background(
-                                            if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                                        ),
-                                        onClick = {
-                                            salesInitialTab = null
-                                            purchasingInitialTab = null
-                                            productionInitialTab = null
-                                            selectedDestination = title
-                                            menuExpanded = false
-                                        },
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            LampNavigationDrawer(
+                destinations = destinations,
+                currentModule = currentModule,
+                lampStage = lampStage,
+                onStageChange = onLampStageChanged,
+                onSelect = { title ->
+                    selectDestination(title)
+                    scope.launch { drawerState.close() }
+                },
+                onSignOut = {
+                    scope.launch { drawerState.close() }
+                    state.signOut {}
+                },
+                onClose = { scope.launch { drawerState.close() } },
+            )
+        },
+    ) {
+        Scaffold(
+            topBar = {
+                Surface(color = headerSurface, shadowElevation = 4.dp) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .padding(horizontal = 8.dp),
+                        ) {
+                            // Menu sits at the top-left; it opens the lamp-themed drawer.
+                            Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Menu,
+                                        contentDescription = "Open navigation drawer",
+                                        tint = onHeader,
                                     )
                                 }
-                                Text(
-                                    text = "ACCOUNT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MutedText,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Sign out") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        state.signOut {}
-                                    },
-                                )
                             }
-                        }
-                        Row(
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            // The old blue PNG is now the animated lamp emblem at a
-                            // larger app-bar size; the header control keeps only the lamp.
-                            WhitelightLogo(size = 46.dp, showMonogram = false)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "White Light Bakery",
-                                style = BakeryHeadingStyle(
-                                    base = MaterialTheme.typography.titleMedium,
-                                    color = BrandPrimary,
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        LampHeaderControl(
-                            stage = lampStage,
-                            onStageChange = onLampStageChanged,
-                            compact = true,
-                            showEmblem = false,
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        lampAccent(lampStage).copy(alpha = 1f),
-                                        Color.Transparent,
-                                    ),
-                                ),
-                            ),
-                    )
-                }
-            }
-        },
-        bottomBar = {
-            Surface(
-    color = lampAccent(lampStage).copy(alpha = 0.05f),
-    shadowElevation = 8.dp
-) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    destinations.forEach { title ->
-                        val active = title == currentModule
-                        TextButton(
-                            onClick = {
-                                salesInitialTab = null
-                                purchasingInitialTab = null
-                                productionInitialTab = null
-                                selectedDestination = title
-                            },
-                            colors = ButtonDefaults.textButtonColors(
-                                containerColor = if (active) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    Color.Transparent
-                                },
-                                contentColor = if (active) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MutedText
-                                },
-                            ),
-                            modifier = Modifier.padding(horizontal = 2.dp),
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = moduleIcon(title),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // The old blue PNG is now the animated lamp emblem at a
+                                // larger app-bar size; the header control keeps only the lamp.
+                                WhitelightLogo(size = 46.dp, showMonogram = false)
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                    text = "White Light Bakery",
+                                    style = BakeryHeadingStyle(
+                                        base = MaterialTheme.typography.titleMedium,
+                                        color = onHeader,
+                                    ),
                                     maxLines = 1,
                                     softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                            LampHeaderControl(
+                                stage = lampStage,
+                                onStageChange = onLampStageChanged,
+                                compact = true,
+                                showEmblem = false,
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            onHeader.copy(alpha = 0.12f),
+                                            onHeader.copy(alpha = 0.55f),
+                                            onHeader.copy(alpha = 0.12f),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                }
+            },
+            bottomBar = {
+                val barSurface = lampWash(lampAccent(lampStage), 0.16f)
+                val onBar = highContrastContent(barSurface)
+                Surface(color = barSurface, shadowElevation = 8.dp) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            accentFill,
+                                            Color.Transparent,
+                                        ),
+                                    ),
+                                ),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            destinations.forEach { title ->
+                                val active = title == currentModule
+                                TextButton(
+                                    onClick = { selectDestination(title) },
+                                    colors = ButtonDefaults.textButtonColors(
+                                        containerColor = if (active) accentFill else Color.Transparent,
+                                        contentColor = if (active) {
+                                            onAccentFill
+                                        } else {
+                                            onBar.copy(alpha = 0.82f)
+                                        },
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            imageVector = moduleIcon(title),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-        containerColor = AppBackground,
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            // Only the company header remains pinned. The factory scope,
-            // destination title, tab pills and every form/list item are
-            // rendered as the first content of each screen's one page scroll.
-            CompositionLocalProvider(
-                LocalPageHeader provides {
-                    ShellPageHeader(state = state, currentModule = currentModule)
-                },
+            },
+            containerColor = AppBackground,
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
             ) {
-                when (currentModule) {
-                    "Factories" -> FactoriesScreen(state)
-                    "Settings" -> SettingsScreen(
-                        state = state,
-                        onSignOut = { state.signOut {} },
-                    )
-                    "Staff" -> StaffListScreen(state, onNavigate = navigateToModule)
-                    "Attendance" -> AttendanceScreen(state, onNavigate = navigateToModule)
-                    "Payroll" -> PayrollScreen(state, onNavigate = navigateToModule)
-                    "Stock" -> StockScreen(state, onNavigate = navigateToModule)
-                    "Ledger" -> LedgerScreen(state)
-                    "Transfers" -> TransfersScreen(state, onNavigate = navigateToModule)
-                    "Purchasing" -> PurchasingScreen(state, initialTab = purchasingInitialTab)
-                    "Production" -> ProductionScreen(state, initialTab = productionInitialTab)
-                    "Sales" -> SalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
-                    "Reports" -> ReportsScreen(state)
-                    "Users" -> UsersScreen(state)
-                    "Compliance" -> ComplianceScreen(state)
-                    "Owner Controls" -> OwnerControlsScreen(state)
-                    else -> HomeScreen(
-                        state = state,
-                        onOpenModule = { module, subTab ->
-                            when (module) {
-                                "Sales" -> salesInitialTab = subTab
-                                "Purchasing" -> purchasingInitialTab = subTab
-                                "Production" -> productionInitialTab = subTab
-                            }
-                            if (module in destinations) selectedDestination = module
-                        },
-                    )
+                // Only the company header remains pinned. The factory scope,
+                // destination title, tab pills and every form/list item are
+                // rendered as the first content of each screen's one page scroll.
+                CompositionLocalProvider(
+                    LocalPageHeader provides {
+                        ShellPageHeader(state = state, currentModule = currentModule)
+                    },
+                ) {
+                    when (currentModule) {
+                        "Factories" -> FactoriesScreen(state)
+                        "Settings" -> SettingsScreen(
+                            state = state,
+                            onSignOut = { state.signOut {} },
+                        )
+                        "Staff" -> StaffListScreen(state, onNavigate = navigateToModule)
+                        "Attendance" -> AttendanceScreen(state, onNavigate = navigateToModule)
+                        "Payroll" -> PayrollScreen(state, onNavigate = navigateToModule)
+                        "Stock" -> StockScreen(state, onNavigate = navigateToModule)
+                        "Ledger" -> LedgerScreen(state)
+                        "Transfers" -> TransfersScreen(state, onNavigate = navigateToModule)
+                        "Purchasing" -> PurchasingScreen(state, initialTab = purchasingInitialTab)
+                        "Production" -> ProductionScreen(state, initialTab = productionInitialTab)
+                        "Sales" -> SalesScreen(state, initialTab = salesInitialTab, onNavigate = navigateToModule)
+                        "Reports" -> ReportsScreen(state)
+                        "Users" -> UsersScreen(state)
+                        "Compliance" -> ComplianceScreen(state)
+                        "Owner Controls" -> OwnerControlsScreen(state)
+                        else -> HomeScreen(
+                            state = state,
+                            onOpenModule = { module, subTab ->
+                                when (module) {
+                                    "Sales" -> salesInitialTab = subTab
+                                    "Purchasing" -> purchasingInitialTab = subTab
+                                    "Production" -> productionInitialTab = subTab
+                                }
+                                if (module in destinations) selectedDestination = module
+                            },
+                        )
+                    }
                 }
             }
         }

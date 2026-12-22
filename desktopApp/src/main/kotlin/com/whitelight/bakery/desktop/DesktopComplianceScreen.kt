@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -107,7 +106,7 @@ private fun DesktopPenaltyRulesScreen(state: DesktopAppState) {
                 Column(modifier = Modifier.weight(1f)) {
                     DesktopDecimalTextField(value = amount, onValueChange = { amount = it }, label = "Deduction amount")
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    DesktopBakeryButton(
                         onClick = {
                             val h = hours.toDoubleOrNull()
                             val a = amount.toDoubleOrNull()
@@ -173,7 +172,7 @@ private fun DesktopRuleRow(state: DesktopAppState, rule: PenaltyRule) {
             }
             OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("Hours") }, singleLine = true)
             OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Deduction") }, singleLine = true)
-            Button(onClick = {
+            DesktopBakeryButton(onClick = {
                 val h = hours.toDoubleOrNull()
                 val a = amount.toDoubleOrNull()
                 if (h == null || !h.isFinite() || h <= 0 || a == null || !a.isFinite() || a < 0) {
@@ -236,7 +235,7 @@ private fun DesktopPenaltiesScreen(state: DesktopAppState) {
                         OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Button(onClick = {
+                        DesktopBakeryButton(onClick = {
                             val selectedId = employeeId
                             val employee = selectedId?.let { id -> state.employees.firstOrNull { it.id == id } }
                             if (employee == null) {
@@ -298,7 +297,7 @@ private fun DesktopPenaltyRow(state: DesktopAppState, penalty: CompliancePenalty
             }
             if (penalty.status == "pending") {
                 OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Adjust") }, singleLine = true)
-                Button(onClick = {
+                DesktopBakeryButton(onClick = {
                     val value = amount.toDoubleOrNull()
                     if (value == null || !value.isFinite() || value < 0) error = "Enter a non-negative deduction."
                     else state.adjustPenaltyDeduction(penalty.id, value) { error = it }
@@ -308,7 +307,7 @@ private fun DesktopPenaltyRow(state: DesktopAppState, penalty: CompliancePenalty
                     DesktopPickerMenu("Draft payroll", draftRuns.map { it.id to "${it.periodMonth} (draft)" }, runId) {
                         runId = it.takeIf { value -> value.isNotBlank() }
                     }
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         val selectedRun = runId
                         if (selectedRun == null || draftRuns.none { it.id == selectedRun }) {
                             error = "Choose a draft payroll run."

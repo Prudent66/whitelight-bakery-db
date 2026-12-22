@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -155,7 +154,7 @@ fun DesktopSalesOrdersScreen(
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         val quantity = quantityText.toDoubleOrNull()
                         val price = priceText.toDoubleOrNull()
                         if (customerId == null || itemId == null || quantity == null || quantity <= 0 || price == null || price < 0) {
@@ -250,7 +249,7 @@ fun DesktopSalesOrdersScreen(
                             )
                         }
                         if (order.status == "draft") {
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = {
                                     state.confirmSalesOrder(order.id) { error ->
                                         actionError = error

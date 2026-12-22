@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,7 +62,7 @@ private fun AccessDeniedScreen(role: BakeryRole?, onSignOut: () -> Unit) {
                         color = DesktopPrimary,
                     )
                     Spacer(Modifier.height(24.dp))
-                    Button(onClick = onSignOut) { Text("Sign out") }
+                    DesktopBakeryButton(onClick = onSignOut) { Text("Sign out") }
                 }
             }
         }

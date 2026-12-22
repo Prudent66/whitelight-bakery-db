@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -107,7 +106,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
         item {
             Column {
         if (state.canCreatePurchaseOrders) {
-            Button(onClick = { showForm = !showForm }) {
+            BakeryButton(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide order form" else "New purchase order")
             }
         }
@@ -248,7 +247,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     SuccessBanner(formSuccess, onDismiss = { formSuccess = null })
                     ErrorBanner(formError, onDismiss = { formError = null })
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             val cost = costText.toDoubleOrNull()
@@ -462,7 +461,7 @@ fun PurchaseOrdersScreen(state: BakeryAppState) {
                                 }
                             Row {
                                 if (state.canApprovePurchaseOrders && order.status == "draft") {
-                                    Button(
+                                    BakeryButton(
                                         onClick = { state.approvePurchaseOrder(order.id) { actionError = it } },
                                         enabled = !state.isSaving,
                                     ) { Text("Approve") }
@@ -560,7 +559,7 @@ private fun PurchaseOrderEditForm(
         )
         Spacer(Modifier.height(8.dp))
         ErrorBanner(editError, onDismiss = { editError = null })
-        Button(
+        BakeryButton(
             onClick = {
                 if (editOrderDate.length != 10) {
                     editError = "Choose a valid order date."
@@ -644,7 +643,7 @@ private fun PurchaseOrderLineEditForm(
         )
         Spacer(Modifier.height(8.dp))
         ErrorBanner(editError, onDismiss = { editError = null })
-        Button(
+        BakeryButton(
             onClick = {
                 val physicalCount = quantityText.toDoubleOrNull()
                 val physicalPrice = priceText.toDoubleOrNull()

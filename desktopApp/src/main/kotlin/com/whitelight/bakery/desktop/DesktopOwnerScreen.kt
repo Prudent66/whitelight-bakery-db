@@ -1,11 +1,16 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,6 +155,7 @@ fun DesktopOwnerScreen(
                 DesktopSidebar(
                     modules = visibleModules,
                     selectedTab = tab,
+                    lampStage = lampStage,
                     collapsed = isCollapsed,
                     expandedWidth = expandedSidebarWidth,
                     onToggle = { collapsed = !collapsed },
@@ -213,7 +220,9 @@ private fun DesktopOwnerTopBar(
     onLampStageChanged: (Int) -> Unit,
     onHome: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
+    val barSurface = desktopLampAccentSurface(lampAccent(lampStage))
+    val onBar = desktopHighContrastContent(barSurface)
+    Surface(color = barSurface, shadowElevation = 4.dp) {
         Column {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 900.dp
@@ -232,7 +241,7 @@ private fun DesktopOwnerTopBar(
                                     Icon(
                                         imageVector = Icons.Default.ArrowBack,
                                         contentDescription = "Back to Overview",
-                                        tint = DesktopPrimary,
+                                        tint = onBar,
                                     )
                                 }
                             } else {
@@ -240,12 +249,12 @@ private fun DesktopOwnerTopBar(
                                     Icon(
                                         imageVector = Icons.Default.ArrowBack,
                                         contentDescription = "Back to Overview",
-                                        tint = DesktopPrimary,
+                                        tint = onBar,
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         "Back / Home (Overview)",
-                                        color = DesktopPrimary,
+                                        color = onBar,
                                         maxLines = 1,
                                         softWrap = false,
                                     )
@@ -269,13 +278,13 @@ private fun DesktopOwnerTopBar(
                             )
                             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
                             Text(
-                                "Whitelight Bakery",
+                                "White Light Bakery",
                                 style = when {
                                     veryCompact -> MaterialTheme.typography.titleMedium
                                     compact -> MaterialTheme.typography.headlineSmall
                                     else -> MaterialTheme.typography.headlineMedium
                                 },
-                                color = DesktopPrimary,
+                                color = onBar,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -286,7 +295,7 @@ private fun DesktopOwnerTopBar(
                             Text(
                                 "EST. 2019 · Owner dashboard · $selectedTitle",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = DesktopMuted,
+                                color = onBar.copy(alpha = 0.78f),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
@@ -326,9 +335,9 @@ private fun DesktopOwnerTopBar(
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                Color.Transparent,
-                                lampAccent(lampStage).copy(alpha = 1f),
-                                Color.Transparent,
+                                onBar.copy(alpha = 0.10f),
+                                onBar.copy(alpha = 0.55f),
+                                onBar.copy(alpha = 0.10f),
                             ),
                         ),
                     ),
@@ -342,6 +351,7 @@ private fun DesktopOwnerTopBar(
 private fun DesktopSidebar(
     modules: List<DesktopModule>,
     selectedTab: Int,
+    lampStage: Int,
     collapsed: Boolean,
     expandedWidth: Dp,
     onToggle: () -> Unit,
@@ -352,145 +362,189 @@ private fun DesktopSidebar(
         animationSpec = tween(durationMillis = 180),
         label = "desktopSidebarWidth",
     )
-    Box(
+    val accent = lampAccent(lampStage)
+    val panel = desktopLampAccentSurface(accent)
+    val onPanel = desktopHighContrastContent(panel)
+    val accentFill = MaterialTheme.colorScheme.primary
+    val onAccentFill = desktopHighContrastContent(accentFill)
+    Row(
         modifier = Modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
+            .background(panel),
     ) {
-        BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
-            if (collapsed) {
-                // The collapsed rail is only 68dp wide inside its padding, so the
-                // toggle and brand mark are stacked instead of competing for width.
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    IconButton(onClick = onToggle) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Expand navigation",
-                            tint = DesktopPrimary,
-                        )
-                    }
-                    WhitelightLogo(size = 48.dp)
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WhitelightLogo(size = 54.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Whitelight Bakery",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = DesktopPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "Owner dashboard",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = DesktopMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    IconButton(onClick = onToggle) {
-                        Icon(
-                            imageVector = Icons.Default.MenuOpen,
-                            contentDescription = "Collapse navigation",
-                            tint = DesktopPrimary,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            modules.forEachIndexed { index, module ->
-                val selected = index == selectedTab
-                val itemContent: @Composable () -> Unit = {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    Color.Transparent
-                                },
-                            )
-                            .clickable { onSelect(index) }
-                            .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
-                    ) {
-                        Icon(
-                            imageVector = module.icon,
-                            contentDescription = module.title,
-                            tint = if (selected) MaterialTheme.colorScheme.primary else DesktopMuted,
-                            modifier = Modifier.size(21.dp),
-                        )
-                        if (!collapsed) {
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                module.title,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else DesktopMuted,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
+        ) {
+            BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
                 if (collapsed) {
-                    // A hover label keeps every destination discoverable without
-                    // forcing the full drawer open.
-                    TooltipArea(
-                        tooltip = {
-                            Surface(
-                                color = DesktopPrimary,
-                                contentColor = DesktopWhite,
-                                shape = RoundedCornerShape(8.dp),
-                                shadowElevation = 4.dp,
-                            ) {
-                                Text(
-                                    module.title,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        },
-                        delayMillis = 250,
-                        tooltipPlacement = TooltipPlacement.CursorPoint(
-                            offset = DpOffset(12.dp, 0.dp),
-                        ),
+                    // The collapsed rail is only 68dp wide inside its padding, so the
+                    // toggle and brand mark are stacked instead of competing for width.
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        itemContent()
+                        IconButton(onClick = onToggle) {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Expand navigation",
+                                tint = onPanel,
+                            )
+                        }
+                        WhitelightLogo(size = 48.dp)
                     }
                 } else {
-                    itemContent()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            WhitelightLogo(size = 54.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "White Light Bakery",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = onPanel,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "Owner dashboard",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = onPanel.copy(alpha = 0.74f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        IconButton(onClick = onToggle) {
+                            Icon(
+                                imageVector = Icons.Default.MenuOpen,
+                                contentDescription = "Collapse navigation",
+                                tint = onPanel,
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(14.dp))
+                modules.forEachIndexed { index, module ->
+                    val selected = index == selectedTab
+                    val itemContent: @Composable () -> Unit = {
+                        val rowFill by animateColorAsState(
+                            targetValue = if (selected) accentFill else Color.Transparent,
+                            animationSpec = tween(durationMillis = 200),
+                            label = "desktop-sidebar-row-fill",
+                        )
+                        val rowContent by animateColorAsState(
+                            targetValue = if (selected) onAccentFill else onPanel,
+                            animationSpec = tween(durationMillis = 200),
+                            label = "desktop-sidebar-row-content",
+                        )
+                        val rowScale by animateFloatAsState(
+                            targetValue = if (selected) 1f else 0.985f,
+                            animationSpec = spring(
+                                dampingRatio = 0.62f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            label = "desktop-sidebar-row-scale",
+                        )
+                        val rowShape = RoundedCornerShape(10.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = rowScale
+                                    scaleY = rowScale
+                                }
+                                .clip(rowShape)
+                                .background(rowFill, rowShape)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) {
+                                        onAccentFill.copy(alpha = 0.30f)
+                                    } else {
+                                        onPanel.copy(alpha = 0.14f)
+                                    },
+                                    shape = rowShape,
+                                )
+                                .clickable { onSelect(index) }
+                                .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
+                        ) {
+                            Icon(
+                                imageVector = module.icon,
+                                contentDescription = module.title,
+                                tint = rowContent,
+                                modifier = Modifier.size(21.dp),
+                            )
+                            if (!collapsed) {
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    module.title,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = rowContent,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    if (collapsed) {
+                        // A hover label keeps every destination discoverable without
+                        // forcing the full drawer open.
+                        TooltipArea(
+                            tooltip = {
+                                Surface(
+                                    color = accentFill,
+                                    contentColor = onAccentFill,
+                                    shape = RoundedCornerShape(8.dp),
+                                    shadowElevation = 4.dp,
+                                ) {
+                                    Text(
+                                        module.title,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            },
+                            delayMillis = 250,
+                            tooltipPlacement = TooltipPlacement.CursorPoint(
+                                offset = DpOffset(12.dp, 0.dp),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            itemContent()
+                        }
+                    } else {
+                        itemContent()
+                    }
+                    Spacer(Modifier.height(3.dp))
+                }
             }
         }
+        // Lamp-tinted trim along the sidebar's inner edge.
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .fillMaxHeight()
+                .background(onPanel.copy(alpha = 0.24f)),
+        )
     }
 }

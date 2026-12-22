@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +52,7 @@ fun PayrollScreen(
         ErrorBanner(actionError, onDismiss = { actionError = null })
 
         if (state.canCreatePayrollRun) {
-            Button(onClick = { showCreateForm = !showCreateForm }) {
+            BakeryButton(onClick = { showCreateForm = !showCreateForm }) {
                 Text(if (showCreateForm) "Hide payroll form" else "Create payroll run")
             }
             if (showCreateForm) {
@@ -96,7 +95,7 @@ fun PayrollScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         ErrorBanner(formError, onDismiss = { formError = null })
-                        Button(
+                        BakeryButton(
                             onClick = {
                                 if (formFactoryId == null) {
                                     formError = "Choose the factory for this payroll run."
@@ -176,7 +175,7 @@ fun PayrollScreen(
                             }
                             if (run.status == "draft" && state.canApprovePayroll) {
                                 Spacer(Modifier.height(8.dp))
-                                Button(onClick = {
+                                BakeryButton(onClick = {
                                     state.approvePayrollRun(run.id) { error -> actionError = error }
                                 }) {
                                     Text("Approve run")

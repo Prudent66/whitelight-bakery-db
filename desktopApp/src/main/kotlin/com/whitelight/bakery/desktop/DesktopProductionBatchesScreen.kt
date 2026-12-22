@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -100,7 +99,7 @@ fun DesktopProductionBatchesScreen(state: DesktopAppState) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         val factor = multiplier.toDoubleOrNull()
                         if (recipeId == null || inputWarehouseId == null || outputWarehouseId == null || factor == null || factor <= 0) {
                             formError = "Choose a recipe and both warehouses, then enter a positive multiplier."
@@ -203,14 +202,14 @@ private fun BatchRow(
             }
             Column {
                 if (batch.status == "planned") {
-                    Button(onClick = { state.startProductionBatch(batch.id, onError) }) { Text("Start") }
+                    DesktopBakeryButton(onClick = { state.startProductionBatch(batch.id, onError) }) { Text("Start") }
                     TextButton(onClick = { state.cancelProductionBatch(batch.id, onError) }) { Text("Cancel") }
                 }
                 if (batch.status == "in_progress") {
                     OutlinedTextField(value = producedText, onValueChange = { producedText = it }, label = { Text("Produced") }, singleLine = true)
                     OutlinedTextField(value = wasteQty, onValueChange = { wasteQty = it }, label = { Text("Waste qty") }, singleLine = true)
                     OutlinedTextField(value = wasteReason, onValueChange = { wasteReason = it }, label = { Text("Waste reason") }, singleLine = true)
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         val produced = producedText.toDoubleOrNull()
                         val waste = wasteQty.toDoubleOrNull()
                         if (produced == null || produced <= 0) {

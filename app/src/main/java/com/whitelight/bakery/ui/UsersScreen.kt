@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -208,7 +207,7 @@ private fun InviteStaffCard(state: BakeryAppState) {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Button(
+            BakeryButton(
                 onClick = {
                     when {
                         fullName.isBlank() || email.isBlank() || password.isBlank() -> {
@@ -384,18 +383,18 @@ private fun UserRow(
             Spacer(Modifier.height(8.dp))
             when {
                 profile.isRemoved -> {
-                    Button(onClick = { saveAccess() }, modifier = Modifier.fillMaxWidth()) {
+                    BakeryButton(onClick = { saveAccess() }, modifier = Modifier.fillMaxWidth()) {
                         Text("Restore / re-approve")
                     }
                 }
                 !profile.isApproved -> {
-                    Button(onClick = { saveAccess() }, modifier = Modifier.fillMaxWidth()) {
+                    BakeryButton(onClick = { saveAccess() }, modifier = Modifier.fillMaxWidth()) {
                         Text("Approve & assign")
                     }
                 }
                 else -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { saveAccess() }) { Text("Update role / factory") }
+                        BakeryButton(onClick = { saveAccess() }) { Text("Update role / factory") }
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = {
                             state.setUserAccountActive(profile.id, !profile.isActive) { message ->
@@ -429,7 +428,7 @@ private fun UserRow(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(onClick = {
+                BakeryButton(onClick = {
                     if (password.length < 6) {
                         error = "Choose a password with at least 6 characters."
                     } else {

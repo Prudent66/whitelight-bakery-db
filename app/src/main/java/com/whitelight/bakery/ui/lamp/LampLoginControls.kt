@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.theme.Danger
+import com.whitelight.bakery.theme.highContrastContent
+import com.whitelight.bakery.ui.BakeryButton
 
 /**
  * Dark glass card that holds the login / sign-up form. The accent hairline on
@@ -263,45 +264,33 @@ fun LampPrimaryButton(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
-    Box(modifier.fillMaxWidth().height(46.dp)) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            shape = RoundedCornerShape(10.dp),
-            interactionSource = source,
-            modifier = Modifier.matchParentSize(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent,
-                contentColor = LampRoom.InkOnButton,
-                disabledContainerColor = accent.copy(alpha = 0.32f),
-                disabledContentColor = LampRoom.InkOnButton.copy(alpha = 0.65f),
-            ),
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        // Subtle top highlight that survives the rounded button shape.
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 1.dp, start = 12.dp, end = 12.dp)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.46f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
+    // Shared neumorphic button: the dark room gets a bright accent face with a
+    // soft white light cast and a deep dark shadow, plus the spring press,
+    // focus ring and flat disabled state used across the rest of the app.
+    BakeryButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        interactionSource = interactionSource,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = accent,
+            contentColor = LampRoom.InkOnButton,
+            disabledContainerColor = accent.copy(alpha = 0.32f),
+            disabledContentColor = LampRoom.InkOnButton.copy(alpha = 0.65f),
+        ),
+        lightShadow = Color.White.copy(alpha = 0.24f),
+        darkShadow = Color.Black.copy(alpha = 0.62f),
+        focusRingColor = highContrastContent(accent),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

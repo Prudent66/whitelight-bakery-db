@@ -1,5 +1,6 @@
 package com.whitelight.bakery.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -257,14 +258,17 @@ fun StatusPill(text: String, tone: StatusTone = StatusTone.NEUTRAL) {
         StatusTone.POSITIVE -> com.whitelight.bakery.theme.SuccessContainer to com.whitelight.bakery.theme.Success
         StatusTone.WARNING -> com.whitelight.bakery.theme.WarningContainer to com.whitelight.bakery.theme.Warning
         StatusTone.DANGER -> com.whitelight.bakery.theme.DangerContainer to com.whitelight.bakery.theme.Danger
-        StatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to BrandPrimary
-        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to BrandPrimary
+        StatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to
+            com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.secondaryContainer)
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to
+            com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.primaryContainer)
     }
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        shadowElevation = 0.dp,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, content.copy(alpha = 0.38f)),
     ) {
         Text(
             text = text,

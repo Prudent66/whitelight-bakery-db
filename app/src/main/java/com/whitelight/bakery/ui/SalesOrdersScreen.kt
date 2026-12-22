@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +79,7 @@ fun SalesOrdersScreen(
         item {
             Column {
         if (state.canCreateSalesOrders) {
-            Button(onClick = { showForm = !showForm }) {
+            BakeryButton(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide order form" else "New sales order")
             }
         }
@@ -165,7 +164,7 @@ fun SalesOrdersScreen(
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ErrorBanner(formError, onDismiss = { formError = null })
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             val price = priceText.toDoubleOrNull()
@@ -263,7 +262,7 @@ fun SalesOrdersScreen(
                             )
                             Row {
                                 if (state.canConfirmSalesOrders && order.status == "draft") {
-                                    Button(
+                                    BakeryButton(
                                         onClick = {
                                             state.confirmSalesOrder(order.id) { error ->
                                                 actionError = error

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -88,7 +87,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
     val total = if (count != null) packagingTotal(count, unitPrice) else null
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Button(onClick = { expanded = !expanded }) {
+        DesktopBakeryButton(onClick = { expanded = !expanded }) {
             Text(if (expanded) "Hide stock entry" else "Record stock movement")
         }
         if (expanded) {
@@ -230,7 +229,7 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                             Spacer(Modifier.height(8.dp))
                             DesktopSuccessCard(formSuccess, onDismiss = { formSuccess = null })
                             DesktopErrorCard(formError, onDismiss = { formError = null })
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = {
                                     val quantity = quantityText.toDoubleOrNull()
                                     val price = unitCostText.toDoubleOrNull() ?: 0.0

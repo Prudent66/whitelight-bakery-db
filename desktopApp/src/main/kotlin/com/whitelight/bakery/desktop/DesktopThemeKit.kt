@@ -1,5 +1,6 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.background
@@ -269,14 +270,17 @@ fun DesktopStatusPill(text: String, tone: DesktopStatusTone = DesktopStatusTone.
         DesktopStatusTone.POSITIVE -> DesktopSuccessContainer to DesktopSuccess
         DesktopStatusTone.WARNING -> DesktopWarningContainer to DesktopWarning
         DesktopStatusTone.DANGER -> DesktopDangerContainer to DesktopDanger
-        DesktopStatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to DesktopPrimary
-        DesktopStatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to DesktopPrimary
+        DesktopStatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to
+            desktopHighContrastContent(MaterialTheme.colorScheme.secondaryContainer)
+        DesktopStatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to
+            desktopHighContrastContent(MaterialTheme.colorScheme.primaryContainer)
     }
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        shadowElevation = 0.dp,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, content.copy(alpha = 0.38f)),
     ) {
         Text(
             text,

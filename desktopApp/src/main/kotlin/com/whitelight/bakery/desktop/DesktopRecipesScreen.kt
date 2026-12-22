@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -148,7 +147,7 @@ fun DesktopRecipesScreen(state: DesktopAppState) {
                     onDismiss = { formError = null },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                Button(onClick = {
+                DesktopBakeryButton(onClick = {
                     val quantity = outputQuantity.toDoubleOrNull()
                     val lines = drafts.mapNotNull { draft ->
                         val qty = draft.quantity.toDoubleOrNull()
@@ -372,7 +371,7 @@ private fun DesktopRecipeEditForm(
         }
         TextButton(onClick = { drafts.add(DesktopIngredientDraft()) }) { Text("+ Add ingredient") }
         DesktopErrorCard(formError, onDismiss = { formError = null })
-        Button(
+        DesktopBakeryButton(
             onClick = {
                 val quantity = outputQuantity.toDoubleOrNull()
                 val lines = drafts.mapNotNull { draft ->

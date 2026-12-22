@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -557,7 +556,7 @@ private fun BakeryCalendarDialog(
                 ) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = MutedText) }
                     Spacer(Modifier.height(0.dp))
-                    Button(
+                    BakeryButton(
                         onClick = { onConfirm(formatIsoDate(selected)) },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -722,7 +721,7 @@ fun BakeryMonthPickerField(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = { showPicker = false }) { Text("Cancel", color = MutedText) }
-                        Button(
+                        BakeryButton(
                             onClick = {
                                 onValueChange(formatIsoMonth(year, month))
                                 showPicker = false

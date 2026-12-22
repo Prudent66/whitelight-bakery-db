@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -340,7 +339,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    DesktopBakeryButton(
                         onClick = {
                             val factoryId = resetFactoryId
                             val warehouseId = resetWarehouseId
@@ -457,7 +456,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Button(
+                    DesktopBakeryButton(
                         onClick = {
                             if (grantTarget == "user" && grantUserId == null) {
                                 error = "Choose a user for this permission."
@@ -754,7 +753,7 @@ fun DesktopOwnerControlsScreen(state: DesktopAppState) {
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Button(
+                    DesktopBakeryButton(
                         onClick = {
                             correctionSuccess = null
                             correctionError = null

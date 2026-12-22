@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -239,7 +238,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                             )
                             Spacer(Modifier.height(8.dp))
                             DesktopErrorCard(formError, onDismiss = { formError = null })
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = {
                                     val target = selectedItem
                                     val wh = effectiveWarehouseId
@@ -371,7 +370,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
+                                DesktopBakeryButton(
                                     onClick = {
                                         state.approveProductionMaterialIssue(issue.issueId) { error ->
                                             actionError = error

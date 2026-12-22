@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +46,7 @@ fun DesktopSuppliersScreen(state: DesktopAppState) {
                     Text("Suppliers (${state.suppliers.size})", style = MaterialTheme.typography.titleLarge, color = DesktopPrimary)
                     Spacer(Modifier.weight(1f))
                     if (state.canCreatePurchaseOrders) {
-                        Button(onClick = { showForm = !showForm }) {
+                        DesktopBakeryButton(onClick = { showForm = !showForm }) {
                             Text(if (showForm) "Hide supplier form" else "New supplier")
                         }
                     }
@@ -249,7 +248,7 @@ fun DesktopSupplierEntryForm(
                 )
                 Spacer(Modifier.height(8.dp))
                 DesktopErrorCard(formError, onDismiss = { formError = null })
-                Button(
+                DesktopBakeryButton(
                     onClick = {
                         val terms = termsText.trim().toIntOrNull()
                         if (factoryId == null || name.isBlank() || terms == null || terms < 0) {
