@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
@@ -33,15 +34,19 @@ val LocalLampAccent = staticCompositionLocalOf { BrandAccent }
  * Normalises the near-white lamp shade to a cool slate tone so its containers,
  * borders and badges stay visible instead of washing out against white cards.
  */
+private fun safeLuminance(color: Color): Float =
+    if (color.isSpecified) color.luminance().takeIf { it.isFinite() } ?: 0f else 0f
+
 private fun accentTone(accent: Color): Color =
-    if (accent.luminance() > 0.86f) lerp(accent, WhiteTone, 0.55f) else accent
+    if (safeLuminance(accent) > 0.86f) lerp(accent, WhiteTone, 0.55f) else accent
 
 private fun contrastRatio(a: Color, b: Color): Float {
-    val la = a.luminance()
-    val lb = b.luminance()
+    val la = safeLuminance(a)
+    val lb = safeLuminance(b)
     val hi = maxOf(la, lb)
     val lo = minOf(la, lb)
-    return (hi + 0.05f) / (lo + 0.05f)
+    val ratio = (hi + 0.05f) / (lo + 0.05f)
+    return if (ratio.isFinite()) ratio else 1f
 }
 
 /**
@@ -61,8 +66,10 @@ fun highContrastContent(background: Color): Color =
  * accent tone. Used for containers, badges and bars so tints stay deliberately
  * saturated instead of pale washes.
  */
-fun lampWash(accent: Color, strength: Float): Color =
-    lerp(White, accentTone(accent), strength.coerceIn(0f, 1f))
+fun lampWash(accent: Color, strength: Float): Color {
+    val safeStrength = if (strength.isFinite()) strength.coerceIn(0f, 1f) else 0f
+    return lerp(White, accentTone(accent), safeStrength)
+}
 
 /**
  * Strong lamp-reactive fill for navigation drawers, sidebars and header bars.
@@ -71,7 +78,7 @@ fun lampWash(accent: Color, strength: Float): Color =
  * Pair with [highContrastContent] for text and icons.
  */
 fun lampAccentSurface(accent: Color): Color {
-    val lum = accent.luminance()
+    val lum = safeLuminance(accent)
     return when {
         lum > 0.80f -> lampWash(accent, 0.26f)
         lum > 0.42f -> lerp(White, accentTone(accent), 0.88f)
@@ -85,9 +92,9 @@ fun lampAccentSurface(accent: Color): Color {
  * being muddied by heavy ink mixing.
  */
 private fun vividAccent(accent: Color): Color = when {
-    accent.luminance() > 0.86f -> lerp(accent, WhiteTone, 0.42f)
-    accent.luminance() > 0.55f -> lerp(accent, LagoonInk, 0.34f)
-    accent.luminance() > 0.20f -> lerp(accent, LagoonInk, 0.08f)
+    safeLuminance(accent) > 0.86f -> lerp(accent, WhiteTone, 0.42f)
+    safeLuminance(accent) > 0.55f -> lerp(accent, LagoonInk, 0.34f)
+    safeLuminance(accent) > 0.20f -> lerp(accent, LagoonInk, 0.08f)
     else -> lerp(accent, LagoonInk, 0.06f)
 }
 
@@ -96,9 +103,9 @@ private fun vividAccent(accent: Color): Color = when {
  * amber, cyan, green and white stay legible without losing their hue.
  */
 private fun readableAccent(accent: Color): Color = when {
-    accent.luminance() > 0.86f -> WhiteReadable
-    accent.luminance() > 0.55f -> lerp(accent, LagoonInk, 0.62f)
-    accent.luminance() > 0.20f -> lerp(accent, LagoonInk, 0.52f)
+    safeLuminance(accent) > 0.86f -> WhiteReadable
+    safeLuminance(accent) > 0.55f -> lerp(accent, LagoonInk, 0.62f)
+    safeLuminance(accent) > 0.20f -> lerp(accent, LagoonInk, 0.52f)
     else -> lerp(accent, LagoonInk, 0.38f)
 }
 

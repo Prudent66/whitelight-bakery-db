@@ -25,10 +25,11 @@ fun LampScrollBar(
     BoxWithConstraints(modifier) {
         val thumbHeight = (maxHeight * 0.28f).coerceAtLeast(28.dp)
         val travel = (maxHeight - thumbHeight).coerceAtLeast(0.dp)
+        val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset(y = travel * progress.coerceIn(0f, 1f))
+                .offset(y = travel * safeProgress)
                 .width(6.dp)
                 .height(thumbHeight)
                 .background(LampRoom.Muted.copy(alpha = 0.35f), RoundedCornerShape(3.dp)),

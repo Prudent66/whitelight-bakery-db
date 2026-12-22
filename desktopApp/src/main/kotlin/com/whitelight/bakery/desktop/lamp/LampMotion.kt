@@ -74,18 +74,21 @@ fun Modifier.lampFloat(
 ): Modifier {
     val reducedMotion = rememberReducedMotion()
     val density = LocalDensity.current
-    val target = if (reducedMotion || paused) 0f else with(density) { amplitude.toPx() }
+    val rawTarget = if (reducedMotion || paused) 0f else with(density) { amplitude.toPx() }
+    val target = if (rawTarget.isFinite()) rawTarget.coerceIn(0f, 4096f) else 0f
     val amplitudePx by animateFloatAsState(
         targetValue = target,
         animationSpec = tween(durationMillis = 240),
         label = "lamp-float-amplitude",
     )
     return this.graphicsLayer {
-        translationY = if (amplitudePx == 0f) {
-            0f
+        val safePhase = phase.value.takeIf { it.isFinite() } ?: 0f
+        val raw = if (amplitudePx.isFinite() && amplitudePx != 0f) {
+            sin(safePhase + offset) * amplitudePx
         } else {
-            sin(phase.value + offset) * amplitudePx
+            0f
         }
+        translationY = if (raw.isFinite()) raw.coerceIn(-4096f, 4096f) else 0f
     }
 }
 
@@ -108,10 +111,13 @@ fun Modifier.lampBreathe(
         label = "lamp-breathe-weight",
     )
     return this.graphicsLayer {
-        val wave = ((sin(phase.value + offset) + 1f) * 0.5f).coerceIn(0f, 1f)
-        val scale = 1f + amount * weight * wave
+        val safePhase = phase.value.takeIf { it.isFinite() } ?: 0f
+        val safeWeight = if (weight.isFinite()) weight.coerceIn(0f, 1f) else 0f
+        val safeAmount = if (amount.isFinite()) amount.coerceIn(0f, 0.5f) else 0f
+        val wave = ((sin(safePhase + offset) + 1f) * 0.5f).coerceIn(0f, 1f)
+        val scale = (1f + safeAmount * safeWeight * wave).coerceIn(0.5f, 1.5f)
         scaleX = scale
         scaleY = scale
-        alpha = 1f - 0.12f * weight * wave
+        alpha = (1f - 0.12f * safeWeight * wave).coerceIn(0f, 1f)
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -131,6 +132,7 @@ fun SignInScreen(
 
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    val pageScrollState = rememberScrollState()
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
@@ -144,6 +146,18 @@ fun SignInScreen(
     val shake = remember { Animatable(0f) }
     val reveal = remember { Animatable(if (lit) 1f else 0f) }
     val busyOrError = busy || submitError != null
+
+    // The compact layout scrolls beneath the keyboard. When "Signing in..."
+    // clears focus and the IME collapses, the viewport grows again; pin both
+    // the page and card scroll positions to the top after the next frame so
+    // the lamp/emblem and the top of the form are never left clipped.
+    LaunchedEffect(imeVisible, busy) {
+        if (busy || !imeVisible) {
+            withFrameNanos { }
+            pageScrollState.scrollTo(0)
+            scrollState.scrollTo(0)
+        }
+    }
 
     LaunchedEffect(lit, reducedMotion) {
         val target = if (lit) 1f else 0f
@@ -633,11 +647,15 @@ fun SignInScreen(
                                 .width(cardWidth)
                                 .heightIn(max = maxContentHeight)
                                 .graphicsLayer {
-                                    translationX = shake.value
-                                    val revealValue = reveal.value.coerceIn(0f, 1f)
+                                    val shakeValue = shake.value.takeIf { it.isFinite() } ?: 0f
+                                    val revealValue = reveal.value
+                                        .takeIf { it.isFinite() }
+                                        ?.coerceIn(0f, 1f)
+                                        ?: 0f
+                                    translationX = shakeValue.coerceIn(-24f, 24f)
                                     alpha = revealValue
                                     translationY = (1f - revealValue) * 28.dp.toPx()
-                                    val cardScale = 0.97f + 0.03f * revealValue
+                                    val cardScale = (0.97f + 0.03f * revealValue).coerceIn(0.9f, 1f)
                                     scaleX = cardScale
                                     scaleY = cardScale
                                 },
@@ -648,7 +666,7 @@ fun SignInScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(pageScrollState)
                         .padding(horizontal = horizontalMargin, vertical = verticalMargin),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -683,11 +701,15 @@ fun SignInScreen(
                                 .width(cardWidth)
                                 .heightIn(max = maxContentHeight)
                                 .graphicsLayer {
-                                    translationX = shake.value
-                                    val revealValue = reveal.value.coerceIn(0f, 1f)
+                                    val shakeValue = shake.value.takeIf { it.isFinite() } ?: 0f
+                                    val revealValue = reveal.value
+                                        .takeIf { it.isFinite() }
+                                        ?.coerceIn(0f, 1f)
+                                        ?: 0f
+                                    translationX = shakeValue.coerceIn(-24f, 24f)
                                     alpha = revealValue
                                     translationY = (1f - revealValue) * 28.dp.toPx()
-                                    val cardScale = 0.97f + 0.03f * revealValue
+                                    val cardScale = (0.97f + 0.03f * revealValue).coerceIn(0.9f, 1f)
                                     scaleX = cardScale
                                     scaleY = cardScale
                                 },

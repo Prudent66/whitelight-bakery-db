@@ -45,11 +45,12 @@ fun WhitelightLampEmblem(
 ) {
     val measurer = rememberTextMeasurer()
     val phase = rememberLampFloatPhase()
-    val illumination = if (lit) reveal.coerceIn(0f, 1f) else 0f
+    val illumination = if (lit && reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
     Canvas(
         modifier = modifier.graphicsLayer {
-            val breath = ((sin(phase.value) + 1f) * 0.5f).coerceIn(0f, 1f)
-            val scale = 1f + 0.015f * illumination * breath
+            val safePhase = phase.value.takeIf { it.isFinite() } ?: 0f
+            val breath = ((sin(safePhase) + 1f) * 0.5f).coerceIn(0f, 1f)
+            val scale = (1f + 0.015f * illumination * breath).coerceIn(0.9f, 1.1f)
             scaleX = scale
             scaleY = scale
         },

@@ -51,6 +51,7 @@ fun HomeScreen(
             title = "Signed in as",
             value = state.email ?: "unknown",
             subtitle = "Scope: $factoryLabel",
+            valueMaxLines = 1,
         )
 
         Spacer(Modifier.height(12.dp))

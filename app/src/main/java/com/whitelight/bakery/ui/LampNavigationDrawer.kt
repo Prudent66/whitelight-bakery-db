@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -217,7 +218,7 @@ internal fun LampNavigationDrawer(
                         color = onBackground.copy(alpha = 0.22f),
                         shape = RoundedCornerShape(14.dp),
                     )
-                    .clickable(onClick = onSignOut)
+                    .clickable(role = Role.Button, onClick = onSignOut)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -280,10 +281,13 @@ private fun LampDrawerRow(
     } else {
         onBackground.copy(alpha = 0.14f)
     }
+    // A spring can briefly overshoot its target; keep the start inset finite
+    // and non-negative so the animated row never feeds an invalid padding value.
+    val safeInset = if (inset.isFinite()) inset.coerceIn(0f, 12f) else 0f
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = inset.dp)
+            .padding(start = safeInset.dp)
             .graphicsLayer {
                 val scale = if (active) 1f else 0.985f
                 scaleX = scale
@@ -292,7 +296,7 @@ private fun LampDrawerRow(
             .clip(shape)
             .background(rowFill, shape)
             .border(1.dp, rowBorder, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

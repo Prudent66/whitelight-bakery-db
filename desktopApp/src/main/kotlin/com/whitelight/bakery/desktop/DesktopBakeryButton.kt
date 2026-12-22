@@ -3,40 +3,30 @@ package com.whitelight.bakery.desktop
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.dp
 
 /**
@@ -45,6 +35,10 @@ import androidx.compose.ui.unit.dp
  * action row. Dual soft light/dark shadows, a spring press scale + shadow sink,
  * crisp focus ring and a flat disabled state, while keeping the Material 3
  * `Button` parameter vocabulary so call sites stay unchanged.
+ *
+ * Mirrors the Android crash hardening: an unconditional non-null interaction
+ * source, Material 3 click handling, and finite/clamped press and shadow values
+ * drawn with plain rounded rectangles.
  */
 @Composable
 fun DesktopBakeryButton(
@@ -60,16 +54,17 @@ fun DesktopBakeryButton(
     focusRingColor: Color = MaterialTheme.colorScheme.primary,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val fallbackSource = remember { MutableInteractionSource() }
+    val source = interactionSource ?: fallbackSource
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
-    val press by animateFloatAsState(
+    val rawPress by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
         label = "desktop-bakery-button-press",
     )
+    val press = if (rawPress.isFinite()) rawPress.coerceIn(0f, 1f) else 0f
     val container = if (enabled) colors.containerColor else colors.disabledContainerColor
-    val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
     val shadowWeight = if (enabled) 1f else 0f
     val borderWidth = if (focused && enabled) 2.dp else 1.dp
     val borderColor = when {
@@ -78,76 +73,97 @@ fun DesktopBakeryButton(
         else -> desktopHighContrastContent(container).copy(alpha = 0.10f)
     }
 
-    Box(
+    Button(
+        onClick = onClick,
         modifier = modifier
             .defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
             .graphicsLayer {
-                val pressedScale = 1f - 0.035f * press
+                val pressedScale = (1f - 0.035f * press).coerceIn(0.9f, 1f)
                 scaleX = pressedScale
                 scaleY = pressedScale
-                translationY = 1.2.dp.toPx() * press
+                val offset = 1.2.dp.toPx()
+                translationY = if (offset.isFinite()) {
+                    (offset * press).coerceIn(-offset, offset)
+                } else {
+                    0f
+                }
             }
             .drawBehind {
                 drawDesktopButtonShadows(
-                    shape = shape,
-                    light = lightShadow.copy(alpha = lightShadow.alpha * shadowWeight),
-                    dark = darkShadow.copy(alpha = darkShadow.alpha * shadowWeight),
+                    light = lightShadow,
+                    dark = darkShadow,
                     press = press,
+                    weight = shadowWeight,
                 )
-            }
-            .clip(shape)
-            .background(container, shape)
-            .border(borderWidth, borderColor, shape)
-            .clickable(
-                interactionSource = source,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(contentPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content,
-            )
-        }
-    }
+            },
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        elevation = null,
+        border = BorderStroke(borderWidth, borderColor),
+        contentPadding = contentPadding,
+        interactionSource = source,
+        content = content,
+    )
 }
 
 private fun DrawScope.drawDesktopButtonShadows(
-    shape: Shape,
     light: Color,
     dark: Color,
     press: Float,
+    weight: Float,
 ) {
-    if (size.width <= 0f || size.height <= 0f) return
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = Path().apply { addOutline(outline) }
-    val lift = 4.dp.toPx() * (1f - 0.55f * press)
-    repeat(5) { layer ->
-        val spread = lift * (0.30f + layer * 0.55f)
-        val scaleX = 1f + (spread * 2f) / size.width
-        val scaleY = 1f + (spread * 2f) / size.height
+    val width = size.width
+    val height = size.height
+    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return
+    val safePress = if (press.isFinite()) press.coerceIn(0f, 1f) else 0f
+    val safeWeight = if (weight.isFinite()) weight.coerceIn(0f, 1f) else 0f
+    if (safeWeight <= 0f) return
+    val baseLift = 4.dp.toPx()
+    if (!baseLift.isFinite() || baseLift <= 0f) return
+    val maxLift = (minOf(width, height) * 0.25f).coerceAtLeast(0f)
+    if (maxLift <= 0f) return
+    val lift = (baseLift * (1f - 0.55f * safePress)).let {
+        if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
+    }
+    val darkAlphaBase = if (dark.isSpecified) dark.alpha else 0f
+    val lightAlphaBase = if (light.isSpecified) light.alpha else 0f
+    val maxLayerSize = 8192f
+    repeat(4) { layer ->
+        val spread = (lift * (0.30f + layer * 0.45f)).let {
+            if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
+        }
         val falloff = 0.34f / (layer + 1.35f)
-        val darkAlpha = (dark.alpha * falloff * (1f - 0.35f * press)).coerceIn(0f, 1f)
-        val lightAlpha = (light.alpha * falloff * (1f - 0.25f * press)).coerceIn(0f, 1f)
+        val darkAlpha = (darkAlphaBase * safeWeight * falloff * (1f - 0.35f * safePress)).let {
+            if (it.isFinite()) it.coerceIn(0f, 1f) else 0f
+        }
+        val lightAlpha = (lightAlphaBase * safeWeight * falloff * (1f - 0.25f * safePress)).let {
+            if (it.isFinite()) it.coerceIn(0f, 1f) else 0f
+        }
+        val shadowWidth = (width + spread * 2f).let {
+            if (it.isFinite()) it.coerceIn(1f, maxLayerSize) else width
+        }
+        val shadowHeight = (height + spread * 2f).let {
+            if (it.isFinite()) it.coerceIn(1f, maxLayerSize) else height
+        }
+        val dx = ((shadowWidth - width) / 2f).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+        val dy = ((shadowHeight - height) / 2f).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+        val corner = (minOf(shadowWidth, shadowHeight) / 2f).coerceAtLeast(0f)
         if (darkAlpha > 0.002f) {
-            translate(lift, lift) {
-                scale(scaleX, scaleY) {
-                    drawPath(path, dark.copy(alpha = darkAlpha))
-                }
-            }
+            drawRoundRect(
+                color = dark.copy(alpha = darkAlpha),
+                topLeft = Offset(lift - dx, lift - dy),
+                size = Size(shadowWidth, shadowHeight),
+                cornerRadius = CornerRadius(corner, corner),
+            )
         }
         if (lightAlpha > 0.002f) {
-            translate(-lift, -lift) {
-                scale(scaleX, scaleY) {
-                    drawPath(path, light.copy(alpha = lightAlpha))
-                }
-            }
+            drawRoundRect(
+                color = light.copy(alpha = lightAlpha),
+                topLeft = Offset(-lift - dx, -lift - dy),
+                size = Size(shadowWidth, shadowHeight),
+                cornerRadius = CornerRadius(corner, corner),
+            )
         }
     }
 }

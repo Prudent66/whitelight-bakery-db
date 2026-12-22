@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
@@ -211,9 +212,20 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Highlighted metric card used by dashboards and summary rows. */
+/**
+ * Highlighted metric card used by dashboards and summary rows. The container
+ * tint stays reactive to the active lamp shade via `primaryContainer`.
+ * [valueMaxLines] lets identity cards keep an email address on one line with
+ * an ellipsis instead of wrapping mid-domain.
+ */
 @Composable
-fun InfoCard(title: String, value: String, subtitle: String? = null) {
+fun InfoCard(
+    title: String,
+    value: String,
+    subtitle: String? = null,
+    valueMaxLines: Int = Int.MAX_VALUE,
+) {
+    val singleLineValue = valueMaxLines == 1
     SurfaceCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -237,6 +249,9 @@ fun InfoCard(title: String, value: String, subtitle: String? = null) {
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
                 color = BrandPrimary,
+                maxLines = if (valueMaxLines < 1) 1 else valueMaxLines,
+                softWrap = !singleLineValue,
+                overflow = if (singleLineValue) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (subtitle != null) {
@@ -500,6 +515,7 @@ internal fun VerticalScrollIndicator(
     // The indicator box hugs the far right edge; TopEnd keeps the thumb flush
     // against it instead of centring it with a gap. The 12dp track stays inside
     // the standard page padding so it never sits over text or numbers.
+    val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
     Box(
         modifier = modifier
             .width(12.dp)
@@ -531,7 +547,8 @@ internal fun VerticalScrollIndicator(
         Box(
             modifier = Modifier
                 .graphicsLayer {
-                    translationY = (safeViewportPx - thumbPx) * progress.coerceIn(0f, 1f)
+                    val offset = (safeViewportPx - thumbPx) * safeProgress
+                    translationY = if (offset.isFinite()) offset else 0f
                 }
                 .width(6.dp)
                 .height(with(density) { thumbPx.toDp() })

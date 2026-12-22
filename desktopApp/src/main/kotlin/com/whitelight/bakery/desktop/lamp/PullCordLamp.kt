@@ -62,11 +62,12 @@ fun PullCordLamp(
     ) {
         Canvas(Modifier.matchParentSize()) {
             val scale = min(size.width / 180f, size.height / 268f)
-            if (scale <= 0f) return@Canvas
+            if (!scale.isFinite() || scale <= 0f) return@Canvas
             val offsetX = (size.width - 180f * scale) / 2f
             val offsetY = (size.height - 268f * scale) / 2f
-            val travel = CORD_TRAVEL * pull
-            val illumination = if (lit) reveal.coerceIn(0f, 1f) else 0f
+            val safePull = if (pull.isFinite()) pull.coerceIn(0f, 2f) else 0f
+            val travel = CORD_TRAVEL * safePull
+            val illumination = if (lit && reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
 
             withTransform({
                 translate(offsetX, offsetY)

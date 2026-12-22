@@ -60,8 +60,8 @@ fun LampRoomBackdrop(
         if (width <= 0f || height <= 0f) return@Canvas
         drawRect(LampRoom.Background)
 
-        val motion = phase.value
-        val revealAmount = reveal.coerceIn(0f, 1f)
+        val motion = phase.value.takeIf { it.isFinite() } ?: 0f
+        val revealAmount = if (reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
 
         if (lit && revealAmount > 0.001f) {
             val breath = ((sin(motion) + 1f) * 0.5f).coerceIn(0f, 1f)
