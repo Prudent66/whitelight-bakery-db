@@ -1,5 +1,35 @@
-# Whitelight Bakery — lamp UI experiment handoff (pass 4)
+# Whitelight Bakery — lamp UI experiment handoff (pass 5)
 
+## Pass 5 changes (latest) — walkthrough UX fixes
+
+Applied on top of pass 4 (commit `bb603b1`, CI run `50934928289` green):
+
+1. **Login restored to the lamp experience** — `SignInScreen` is back to the
+   pull-cord dark-room lamp with starfield blackout and eased 1000ms reveal
+   (the old white/blue card login was removed). In blackout all non-lamp chrome
+   is hidden; only stars, dim brass emblem, lamp + hint remain. The
+   `WHITE LIGHT BAKERY` emblem is enlarged (wide up to 292dp, compact up to
+   160dp) on Android and desktop, and the chosen lamp shade is synced to the
+   in-app shell via `onLampStageChanged`.
+2. **Stronger lamp-tinted theme** — `Theme.kt` / `DesktopTheme.kt` now use
+   `lampWash` strengths instead of pale alpha washes: containers 42%/62%,
+   surfaceVariant 20%, crisp full-opacity accent outlines, vivid accents and
+   `highContrastContent` (WCAG contrast choice of dark/light ink). Status pills
+   get stronger tinted containers, light shadow and a crisp accent border.
+3. **Lamp-reactive navigation** — Android replaces the dropdown with a
+   `ModalNavigationDrawer` (`LampNavigationDrawer.kt`) whose background,
+   border, headers, rows and sign-out action follow the lamp shade with
+   animated fills/scales and high-contrast text; the top bar and bottom bar are
+   lamp-tinted with adaptive ink. The desktop `DesktopSidebar` and top bar use
+   `desktopLampAccentSurface` + `desktopHighContrastContent` with a tinted
+   trim, animated selected rows and adaptive text. Role/module visibility is
+   unchanged (Production Supervisors still hide Stock/Ledger/Transfers).
+4. **Shared neumorphic animated buttons** — new `BakeryButton.kt` (Android) and
+   `DesktopBakeryButton.kt` (desktop) keep the Material 3 `Button` parameter
+   vocabulary and add dual soft light/dark shadows, a spring press scale with
+   shadow sink, a crisp 2dp focus ring and a flat disabled state. Applied to
+   the lamp login primary button and all in-app `Button(` action call sites on
+   both platforms.
 
 Pass 4 visual & UX fixes build on the pass 3 lamp UI experiment, bringing:
 
@@ -303,6 +333,7 @@ gh run list --workflow=build-artifacts.yml --limit 5
 | [50350765300](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50350765300) | `7dcff71` (merged with `main` `f8b23a6`) | ✅ success (`Android debug APK`, 3m 25s) | ✅ success (`Windows desktop EXE`, 4m 7s) |
 | [50373697846](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50373697846) | `cb5cadd` (pass 3) | ✅ success (`Android debug APK`, 4m 26s) | ✅ success (`Windows desktop EXE`, 3m 44s) |
 | [50929128095](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50929128095) | `9a19875` (pass 4 fix) | ✅ success | ✅ success |
+| [50934928289](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50934928289) | `bb603b1` (pass 5 UX fixes) | ✅ success | ✅ success |
 
 `d36e4a1` fixes the failed `94ece34` compile errors by adding explicit
 `ColorScheme` return types to the dynamic theme builders and importing
@@ -317,7 +348,7 @@ debug APK and Windows desktop EXE jobs succeeded. Any subsequent handoff-only
 commit does not change compiled sources. Re-run the workflow after any further
 code change and add a new row.
 
-Verified on 2026-12-22 for `ux/lamp-theme-experiment`. Run [50929128095](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50929128095) is green on both `Android debug APK` and `Windows desktop EXE` at commit `9a19875`; `main` remains untouched at `f8b23a6`.
+Verified on 2026-12-22 for `ux/lamp-theme-experiment`. Run [50934928289](https://github.com/Prudent66/whitelight-bakery-db/actions/runs/50934928289) is green on both `Android debug APK` and `Windows desktop EXE` at commit `bb603b1`; earlier run `50929128095` was green at `9a19875`. `main` remains untouched at `f8b23a6`.
 
 Local `./gradlew` builds were intentionally not run, per instruction to use
 
