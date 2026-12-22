@@ -76,6 +76,7 @@ import com.whitelight.bakery.desktop.lamp.PullCordLamp
 import com.whitelight.bakery.desktop.lamp.RememberedSignIn
 import com.whitelight.bakery.desktop.lamp.WhitelightLampEmblem
 import com.whitelight.bakery.desktop.lamp.lampAccent
+import com.whitelight.bakery.desktop.lamp.lampBeamDirection
 import com.whitelight.bakery.desktop.lamp.lampBreathe
 import com.whitelight.bakery.desktop.lamp.lampFloat
 import com.whitelight.bakery.desktop.lamp.nextLampStage
@@ -549,6 +550,7 @@ fun DesktopSignInScreen(
                             pull = cordPull.value,
                             onPull = { pullCord() },
                             reveal = reveal.value,
+                            direction = lampBeamDirection(stage),
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
@@ -612,6 +614,7 @@ fun DesktopSignInScreen(
                             pull = cordPull.value,
                             onPull = { pullCord() },
                             reveal = reveal.value,
+                            direction = lampBeamDirection(stage),
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),

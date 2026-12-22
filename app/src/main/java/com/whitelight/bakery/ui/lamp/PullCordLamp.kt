@@ -23,7 +23,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /** Full pull distance in the prototype's viewBox units. */
 private const val CORD_TRAVEL = 52f
@@ -34,7 +36,8 @@ private const val CORD_TRAVEL = 52f
  * [pull] is the 0..1 spring progress of the cord: it yanks down quickly and
  * springs back, so the knob and the cord stretch follow it. [lit] turns on the
  * bulb, the glow and the cone of light; [accent] colours the metalwork trim,
- * the bulb halo and the light cone.
+ * the bulb halo and the light cone. [direction] (clamped to -1..1) swivels the
+ * lamp head and beam so each lamp shade casts light in its own direction.
  */
 @Composable
 fun PullCordLamp(
@@ -46,6 +49,7 @@ fun PullCordLamp(
     description: String = "Desk lamp with a pull cord",
     onClickLabel: String = "Pull the lamp cord",
     reveal: Float = 1f,
+    direction: Float = 0f,
 ) {
     val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
     val pulsePhase by pulse.animateFloat(
@@ -68,67 +72,74 @@ fun PullCordLamp(
             val safePull = if (pull.isFinite()) pull.coerceIn(0f, 2f) else 0f
             val travel = CORD_TRAVEL * safePull
             val illumination = if (lit && reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
+            val safeDirection = if (direction.isFinite()) direction.coerceIn(-1f, 1f) else 0f
+            val headPivot = Offset(92f, 150f)
+            // Positive directions swing the beam to the right on screen.
+            val headRotation = -safeDirection * 16f
+            val poolCenterX = 82f + safeDirection * 52f
 
             withTransform({
                 translate(offsetX, offsetY)
                 scale(scale, scale, Offset.Zero)
                 translate(0f, -92f)
             }) {
-                // Floor pool of light.
+                // Floor pool of light, following the swivelled beam.
                 if (lit && illumination > 0f) {
                     drawOval(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.42f * illumination),
+                                accent.copy(alpha = 0.46f * illumination),
                                 Color.Transparent,
                             ),
-                            center = Offset(82f, 352f),
+                            center = Offset(poolCenterX, 352f),
                             radius = 100f,
                         ),
-                        topLeft = Offset(-18f, 336f),
+                        topLeft = Offset(poolCenterX - 100f, 336f),
                         size = Size(200f, 32f),
                     )
                 }
 
-                // Cone of light.
+                // Cone of light, rotating with the lamp head.
                 if (lit && illumination > 0f) {
-                    val coneA = Path().apply {
-                        moveTo(62f, 153f)
-                        lineTo(129f, 153f)
-                        lineTo(125f, 352f)
-                        lineTo(-34f, 352f)
-                        close()
-                    }
-                    drawPath(
-                        coneA,
-                        Brush.linearGradient(
-                            colorStops = arrayOf(
-                                0f to accent.copy(alpha = 0.78f * illumination),
-                                0.55f to accent.copy(alpha = 0.5f * illumination),
-                                1f to accent.copy(alpha = 0.16f * illumination),
+                    withTransform({ rotate(degrees = headRotation, pivot = headPivot) }) {
+                        val coneA = Path().apply {
+                            moveTo(62f, 153f)
+                            lineTo(129f, 153f)
+                            lineTo(125f, 352f)
+                            lineTo(-34f, 352f)
+                            close()
+                        }
+                        drawPath(
+                            coneA,
+                            Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0f to accent.copy(alpha = 0.86f * illumination),
+                                    0.55f to accent.copy(alpha = 0.58f * illumination),
+                                    1f to accent.copy(alpha = 0.18f * illumination),
+                                ),
+                                start = Offset(0f, 153f),
+                                end = Offset(0f, 352f),
                             ),
-                            start = Offset(0f, 153f),
-                            end = Offset(0f, 352f),
-                        ),
-                    )
-                    val coneB = Path().apply {
-                        moveTo(80f, 153f)
-                        lineTo(122f, 153f)
-                        lineTo(120f, 352f)
-                        lineTo(14f, 352f)
-                        close()
-                    }
-                    drawPath(
-                        coneB,
-                        Brush.linearGradient(
-                            colorStops = arrayOf(
-                                0f to accent.copy(alpha = 0.55f * illumination),
-                                1f to accent.copy(alpha = 0.05f * illumination),
+                        )
+                        val coneB = Path().apply {
+                            moveTo(80f, 153f)
+                            lineTo(122f, 153f)
+                            lineTo(120f, 352f)
+                            lineTo(14f, 352f)
+                            close()
+                        }
+                        drawPath(
+                            coneB,
+                            Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0f to accent.copy(alpha = 0.62f * illumination),
+                                    1f to accent.copy(alpha = 0.06f * illumination),
+                                ),
+                                start = Offset(0f, 153f),
+                                end = Offset(0f, 352f),
                             ),
-                            start = Offset(0f, 153f),
-                            end = Offset(0f, 352f),
-                        ),
-                    )
+                        )
+                    }
                 }
 
                 // Base, arms and joints.
@@ -180,69 +191,90 @@ fun PullCordLamp(
                     style = Stroke(2f),
                 )
 
-                // Lamp head.
-                val head = Path().apply {
-                    moveTo(52f, 151f)
-                    cubicTo(52f, 121f, 66f, 105f, 92f, 105f)
-                    cubicTo(118f, 105f, 132f, 121f, 132f, 151f)
-                    close()
-                }
-                drawPath(head, metal)
-                val highlight = Path().apply {
-                    moveTo(62f, 128f)
-                    cubicTo(66f, 116f, 76f, 110f, 88f, 108f)
-                }
-                drawPath(
-                    highlight,
-                    Color.White.copy(alpha = 0.1f),
-                    style = Stroke(2f, cap = StrokeCap.Round),
-                )
+                // Lamp head, rim and bulb swivel around the arm joint so each
+                // shade aims its silhouette and beam in a distinct direction.
+                withTransform({ rotate(degrees = headRotation, pivot = headPivot) }) {
+                    val head = Path().apply {
+                        moveTo(52f, 151f)
+                        cubicTo(52f, 121f, 66f, 105f, 92f, 105f)
+                        cubicTo(118f, 105f, 132f, 121f, 132f, 151f)
+                        close()
+                    }
+                    drawPath(head, metal)
+                    val highlight = Path().apply {
+                        moveTo(62f, 128f)
+                        cubicTo(66f, 116f, 76f, 110f, 88f, 108f)
+                    }
+                    drawPath(
+                        highlight,
+                        Color.White.copy(alpha = 0.1f),
+                        style = Stroke(2f, cap = StrokeCap.Round),
+                    )
 
-                // Rim, bulb and head joint.
-                drawOval(LampRoom.JointFill, topLeft = Offset(52f, 144.5f), size = Size(80f, 15f))
-                drawOval(
-                    accent,
-                    topLeft = Offset(52f, 144.5f),
-                    size = Size(80f, 15f),
-                    style = Stroke(2f),
-                )
-                if (lit && illumination > 0f) {
+                    // Rim, bulb and head joint.
+                    drawOval(LampRoom.JointFill, topLeft = Offset(52f, 144.5f), size = Size(80f, 15f))
                     drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = illumination),
-                                Color.White.copy(alpha = 0.9f * illumination),
-                                Color.Transparent,
+                        accent,
+                        topLeft = Offset(52f, 144.5f),
+                        size = Size(80f, 15f),
+                        style = Stroke(2f),
+                    )
+                    if (lit && illumination > 0f) {
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = illumination),
+                                    Color.White.copy(alpha = 0.9f * illumination),
+                                    Color.Transparent,
+                                ),
+                                center = Offset(92f, 152f),
+                                radius = 30f,
                             ),
-                            center = Offset(92f, 152f),
-                            radius = 30f,
-                        ),
-                        topLeft = Offset(60f, 146f),
-                        size = Size(64f, 12f),
+                            topLeft = Offset(60f, 146f),
+                            size = Size(64f, 12f),
+                        )
+                        drawOval(
+                            accent.copy(alpha = 0.38f * illumination),
+                            topLeft = Offset(44f, 141.5f),
+                            size = Size(96f, 21f),
+                        )
+                    }
+                    drawCircle(LampRoom.JointFill, radius = 3.6f, center = Offset(92f, 154f))
+                    drawCircle(
+                        accent,
+                        radius = 3.6f,
+                        center = Offset(92f, 154f),
+                        style = Stroke(1.6f),
                     )
-                    drawOval(
-                        accent.copy(alpha = 0.35f * illumination),
-                        topLeft = Offset(44f, 141.5f),
-                        size = Size(96f, 21f),
-                    )
-                }
-                drawCircle(LampRoom.JointFill, radius = 3.6f, center = Offset(92f, 154f))
-                drawCircle(
-                    accent,
-                    radius = 3.6f,
-                    center = Offset(92f, 154f),
-                    style = Stroke(1.6f),
-                )
 
-                // Pull cord: stretches down, then springs back.
+                    // Metal rim highlight on the cone opening.
+                    if (lit && illumination > 0f) {
+                        drawOval(
+                            accent.copy(alpha = 0.55f * illumination),
+                            topLeft = Offset(52f, 149f),
+                            size = Size(80f, 8f),
+                            style = Stroke(1f, join = StrokeJoin.Round),
+                        )
+                    }
+                }
+
+                // Pull cord: anchored to the swivelled rim, stretches down and
+                // then springs back.
+                val tiltRad = Math.toRadians(headRotation.toDouble())
+                val anchorDx = 115f - headPivot.x
+                val anchorDy = 155f - headPivot.y
+                val cordAnchor = Offset(
+                    headPivot.x + (anchorDx * cos(tiltRad) - anchorDy * sin(tiltRad)).toFloat(),
+                    headPivot.y + (anchorDx * sin(tiltRad) + anchorDy * cos(tiltRad)).toFloat(),
+                )
                 drawLine(
                     accent,
-                    Offset(115f, 155f),
-                    Offset(115f, 155f + 57f * (1f + travel / 59f)),
+                    cordAnchor,
+                    Offset(cordAnchor.x, cordAnchor.y + 57f * (1f + travel / 59f)),
                     strokeWidth = 1.6f,
                     cap = StrokeCap.Round,
                 )
-                val knob = Offset(115f, 212f + travel)
+                val knob = Offset(cordAnchor.x, cordAnchor.y + 57f + travel)
                 if (!lit) {
                     drawCircle(
                         accent.copy(alpha = (1f - pulsePhase) * 0.7f),
@@ -254,16 +286,6 @@ fun PullCordLamp(
                 drawCircle(LampRoom.KnobFill, radius = 6.5f, center = knob)
                 drawCircle(accent, radius = 6.5f, center = knob, style = Stroke(2f))
                 drawCircle(accent, radius = 2f, center = knob)
-
-                // Metal rim highlight on the cone opening.
-                if (lit && illumination > 0f) {
-                    drawOval(
-                        accent.copy(alpha = 0.5f * illumination),
-                        topLeft = Offset(52f, 149f),
-                        size = Size(80f, 8f),
-                        style = Stroke(1f, join = StrokeJoin.Round),
-                    )
-                }
             }
         }
     }

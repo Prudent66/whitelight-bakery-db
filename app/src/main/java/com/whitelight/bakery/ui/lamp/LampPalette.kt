@@ -48,6 +48,23 @@ fun lampIsLit(stage: Int): Boolean = stage in LampShades.indices
 fun lampAccent(stage: Int): Color =
     if (stage in LampShades.indices) LampShades[stage].color else LampOffGold
 
+/**
+ * Beam aim for [stage], in -1..1. Each lamp shade swivels the head and light
+ * cone to a distinct direction so cycling shades visibly changes the lamp's
+ * orientation as well as its colour:
+ * blue -> far left, white -> straight down, amber -> far right,
+ * cyan -> left, pink -> right, green -> slight right, off -> straight.
+ */
+fun lampBeamDirection(stage: Int): Float = when (stage) {
+    0 -> -1f
+    1 -> 0f
+    2 -> 1f
+    3 -> -0.55f
+    4 -> 0.65f
+    5 -> 0.25f
+    else -> 0f
+}
+
 /** Dark-room palette ported from the prototype (single dark look by choice). */
 object LampRoom {
     val Background = Color(0xFF04060A)

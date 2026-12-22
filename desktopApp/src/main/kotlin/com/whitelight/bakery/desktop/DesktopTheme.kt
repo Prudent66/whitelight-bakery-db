@@ -59,6 +59,18 @@ private fun safeLuminance(color: Color): Float =
 private fun accentTone(accent: Color): Color =
     if (safeLuminance(accent) > 0.86f) lerp(accent, WhiteTone, 0.55f) else accent
 
+/** Pushes channels away from luminance so lamp pigments stay vivid and rich. */
+private fun boostSaturation(color: Color, amount: Float): Color {
+    if (!color.isSpecified) return color
+    val safeAmount = if (amount.isFinite()) amount.coerceIn(0f, 1f) else 0f
+    if (safeAmount <= 0f) return color
+    val l = safeLuminance(color)
+    val r = (color.red + (color.red - l) * safeAmount).coerceIn(0f, 1f)
+    val g = (color.green + (color.green - l) * safeAmount).coerceIn(0f, 1f)
+    val b = (color.blue + (color.blue - l) * safeAmount).coerceIn(0f, 1f)
+    return Color(r, g, b, color.alpha)
+}
+
 private fun contrastRatio(a: Color, b: Color): Float {
     val la = safeLuminance(a)
     val lb = safeLuminance(b)
@@ -83,46 +95,49 @@ fun desktopHighContrastContent(background: Color): Color =
 /** Mixes the lamp accent into white: 0 is pure white, 1 is the full accent tone. */
 fun desktopLampWash(accent: Color, strength: Float): Color {
     val safeStrength = if (strength.isFinite()) strength.coerceIn(0f, 1f) else 0f
-    return lerp(DesktopWhite, accentTone(accent), safeStrength)
+    val tone = boostSaturation(accentTone(accent), 0.18f)
+    return boostSaturation(lerp(DesktopWhite, tone, safeStrength), 0.06f)
 }
 
 /**
- * Strong lamp-reactive fill for the desktop sidebar and header bars. Dark
- * shades become deep saturated panels with light ink; bright shades stay vivid
- * with dark ink. Pair with [desktopHighContrastContent] for text and icons.
+ * Strong lamp-reactive fill for the desktop sidebar, header bars and cards.
+ * Dark shades become deep saturated panels with light ink; bright shades stay
+ * vivid with dark ink. Pair with [desktopHighContrastContent] for text/icons.
  */
 fun desktopLampAccentSurface(accent: Color): Color {
     val lum = safeLuminance(accent)
+    val tone = boostSaturation(accentTone(accent), 0.24f)
     return when {
-        lum > 0.80f -> desktopLampWash(accent, 0.26f)
-        lum > 0.42f -> lerp(DesktopWhite, accentTone(accent), 0.88f)
-        else -> lerp(accent, LagoonInk, 0.52f)
+        lum > 0.80f -> boostSaturation(lerp(DesktopWhite, tone, 0.50f), 0.10f)
+        lum > 0.42f -> boostSaturation(lerp(DesktopWhite, tone, 0.86f), 0.06f)
+        else -> boostSaturation(lerp(accent, LagoonInk, 0.38f), 0.18f)
     }
 }
 
 private fun vividAccent(accent: Color): Color = when {
-    safeLuminance(accent) > 0.86f -> lerp(accent, WhiteTone, 0.42f)
-    safeLuminance(accent) > 0.55f -> lerp(accent, LagoonInk, 0.34f)
-    safeLuminance(accent) > 0.20f -> lerp(accent, LagoonInk, 0.08f)
-    else -> lerp(accent, LagoonInk, 0.06f)
+    safeLuminance(accent) > 0.86f -> lerp(accent, WhiteTone, 0.58f)
+    else -> boostSaturation(accent, 0.22f)
 }
 
-private fun readableAccent(accent: Color): Color = when {
-    safeLuminance(accent) > 0.86f -> WhiteReadable
-    safeLuminance(accent) > 0.55f -> lerp(accent, LagoonInk, 0.62f)
-    safeLuminance(accent) > 0.20f -> lerp(accent, LagoonInk, 0.52f)
-    else -> lerp(accent, LagoonInk, 0.38f)
+private fun readableAccent(accent: Color): Color {
+    if (safeLuminance(accent) > 0.86f) return boostSaturation(WhiteReadable, 0.12f)
+    var color = boostSaturation(accent, 0.18f)
+    var steps = 0
+    while (contrastRatio(color, DesktopWhite) < 4.5f && steps < 24) {
+        color = lerp(color, LagoonInk, 0.10f)
+        steps++
+    }
+    return color
 }
 
 private fun desktopColorScheme(accent: Color): ColorScheme {
     val tone = accentTone(accent)
     val vivid = vividAccent(accent)
     val readable = readableAccent(accent)
-    // Containers and borders carry far more of the lamp pigment than the old
-    // pale alpha washes while staying light enough for dark ink.
-    val primaryContainer = desktopLampWash(accent, 0.42f)
-    val secondaryContainer = desktopLampWash(accent, 0.62f)
-    val surfaceVariant = desktopLampWash(accent, 0.20f)
+    // Rich, chroma-boosted lamp containers instead of pale alpha washes.
+    val primaryContainer = boostSaturation(desktopLampWash(accent, 0.60f), 0.06f)
+    val secondaryContainer = boostSaturation(desktopLampWash(accent, 0.80f), 0.04f)
+    val surfaceVariant = boostSaturation(desktopLampWash(accent, 0.36f), 0.06f)
     val mutedOnVariant = lerp(desktopHighContrastContent(surfaceVariant), surfaceVariant, 0.20f)
     return lightColorScheme(
         primary = vivid,
@@ -141,8 +156,8 @@ private fun desktopColorScheme(accent: Color): ColorScheme {
         onSurface = DesktopPrimaryDark,
         surfaceVariant = surfaceVariant,
         onSurfaceVariant = mutedOnVariant,
-        outline = lerp(tone, LagoonInk, 0.16f),
-        outlineVariant = lerp(tone, DesktopWhite, 0.32f),
+        outline = boostSaturation(lerp(tone, LagoonInk, 0.18f), 0.20f),
+        outlineVariant = boostSaturation(lerp(tone, DesktopWhite, 0.48f), 0.16f),
         error = DesktopDanger,
         onError = DesktopWhite,
         errorContainer = DesktopDangerContainer,

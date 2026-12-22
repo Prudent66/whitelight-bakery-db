@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.PrecisionManufacturing
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -134,9 +136,9 @@ fun DesktopOwnerScreen(
         val selectedModule = visibleModules.getOrNull(tab) ?: visibleModules.firstOrNull()
         val selectedTitle = selectedModule?.title ?: "Overview"
         val expandedSidebarWidth = when {
-            maxWidth < 560.dp -> 200.dp
-            compactWindow -> 220.dp
-            else -> 252.dp
+            maxWidth < 560.dp -> 208.dp
+            compactWindow -> 232.dp
+            else -> 268.dp
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -156,6 +158,7 @@ fun DesktopOwnerScreen(
                     modules = visibleModules,
                     selectedTab = tab,
                     lampStage = lampStage,
+                    onLampStageChange = onLampStageChanged,
                     collapsed = isCollapsed,
                     expandedWidth = expandedSidebarWidth,
                     onToggle = { collapsed = !collapsed },
@@ -230,7 +233,7 @@ private fun DesktopOwnerTopBar(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (compact) 92.dp else 112.dp)
+                        .height(if (compact) 108.dp else 128.dp)
                         .padding(horizontal = if (compact) 12.dp else 24.dp),
                 ) {
                     // Back navigation sits at the start so the centred brand owns the header.
@@ -271,9 +274,9 @@ private fun DesktopOwnerTopBar(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             WhitelightLogo(
                                 size = when {
-                                    veryCompact -> 44.dp
-                                    compact -> 56.dp
-                                    else -> 72.dp
+                                    veryCompact -> 52.dp
+                                    compact -> 64.dp
+                                    else -> 82.dp
                                 },
                             )
                             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
@@ -352,6 +355,7 @@ private fun DesktopSidebar(
     modules: List<DesktopModule>,
     selectedTab: Int,
     lampStage: Int,
+    onLampStageChange: (Int) -> Unit,
     collapsed: Boolean,
     expandedWidth: Dp,
     onToggle: () -> Unit,
@@ -382,7 +386,7 @@ private fun DesktopSidebar(
             BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
                 if (collapsed) {
                     // The collapsed rail is only 68dp wide inside its padding, so the
-                    // toggle and brand mark are stacked instead of competing for width.
+                    // toggle, brand mark and lamp are stacked instead of competing.
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -394,7 +398,14 @@ private fun DesktopSidebar(
                                 tint = onPanel,
                             )
                         }
-                        WhitelightLogo(size = 48.dp)
+                        WhitelightLogo(size = 54.dp)
+                        Spacer(Modifier.height(8.dp))
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChange,
+                            compact = true,
+                            showEmblem = false,
+                        )
                     }
                 } else {
                     Row(
@@ -406,7 +417,7 @@ private fun DesktopSidebar(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            WhitelightLogo(size = 54.dp)
+                            WhitelightLogo(size = 62.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -436,13 +447,44 @@ private fun DesktopSidebar(
                             )
                         }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "LAMP SHADE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = onPanel.copy(alpha = 0.82f),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Text(
+                                "Pull the cord to cycle colors",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onPanel.copy(alpha = 0.72f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChange,
+                            compact = false,
+                            showEmblem = false,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 modules.forEachIndexed { index, module ->
                     val selected = index == selectedTab
                     val itemContent: @Composable () -> Unit = {
+                        val lightPanel = onPanel.red < 0.5f
+                        val idleFill = onPanel.copy(alpha = if (lightPanel) 0.10f else 0.12f)
                         val rowFill by animateColorAsState(
-                            targetValue = if (selected) accentFill else Color.Transparent,
+                            targetValue = if (selected) accentFill else idleFill,
                             animationSpec = tween(durationMillis = 200),
                             label = "desktop-sidebar-row-fill",
                         )
@@ -451,56 +493,61 @@ private fun DesktopSidebar(
                             animationSpec = tween(durationMillis = 200),
                             label = "desktop-sidebar-row-content",
                         )
-                        val rowScale by animateFloatAsState(
-                            targetValue = if (selected) 1f else 0.985f,
-                            animationSpec = spring(
-                                dampingRatio = 0.62f,
-                                stiffness = Spring.StiffnessMediumLow,
+                        DesktopBakeryButton(
+                            onClick = { onSelect(index) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(
+                                horizontal = if (collapsed) 0.dp else 12.dp,
+                                vertical = 11.dp,
                             ),
-                            label = "desktop-sidebar-row-scale",
-                        )
-                        val rowShape = RoundedCornerShape(10.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = rowScale
-                                    scaleY = rowScale
-                                }
-                                .clip(rowShape)
-                                .background(rowFill, rowShape)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (selected) {
-                                        onAccentFill.copy(alpha = 0.30f)
-                                    } else {
-                                        onPanel.copy(alpha = 0.14f)
-                                    },
-                                    shape = rowShape,
-                                )
-                                .clickable { onSelect(index) }
-                                .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = rowFill,
+                                contentColor = rowContent,
+                                disabledContainerColor = rowFill.copy(alpha = 0.55f),
+                                disabledContentColor = rowContent.copy(alpha = 0.55f),
+                            ),
+                            lightShadow = Color.White.copy(
+                                alpha = if (selected) {
+                                    if (lightPanel) 0.84f else 0.28f
+                                } else {
+                                    if (lightPanel) 0.68f else 0.22f
+                                },
+                            ),
+                            darkShadow = Color.Black.copy(
+                                alpha = if (selected) {
+                                    if (lightPanel) 0.24f else 0.44f
+                                } else {
+                                    if (lightPanel) 0.18f else 0.30f
+                                },
+                            ),
+                            focusRingColor = onPanel,
                         ) {
-                            Icon(
-                                imageVector = module.icon,
-                                contentDescription = module.title,
-                                tint = rowContent,
-                                modifier = Modifier.size(21.dp),
-                            )
-                            if (!collapsed) {
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    module.title,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = rowContent,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement =
+                                    if (collapsed) Arrangement.Center else Arrangement.Start,
+                            ) {
+                                Icon(
+                                    imageVector = module.icon,
+                                    contentDescription = module.title,
+                                    tint = rowContent,
+                                    modifier = Modifier.size(21.dp),
                                 )
+                                if (!collapsed) {
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        module.title,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = rowContent,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }

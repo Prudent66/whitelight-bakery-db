@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
@@ -40,9 +41,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,11 +58,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,12 +90,15 @@ import kotlinx.coroutines.launch
 /** Tones shared by badges and banners across every screen. */
 enum class StatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
 
-/** Standard card: subtle border, rounded corners and soft elevation everywhere. */
+/**
+ * Standard card: lamp-reactive vivid container, crisp border, rounded corners
+ * and soft elevation everywhere. Explicit call-site [colors] still win.
+ */
 @Composable
 fun SurfaceCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = White,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = BrandPrimary,
     ),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
@@ -226,10 +230,11 @@ fun InfoCard(
     valueMaxLines: Int = Int.MAX_VALUE,
 ) {
     val singleLineValue = valueMaxLines == 1
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
     SurfaceCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = BrandPrimary,
+            contentColor = content,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
@@ -239,16 +244,16 @@ fun InfoCard(
                 .height(4.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(BrandPrimary, MaterialTheme.colorScheme.primary),
+                        listOf(content, MaterialTheme.colorScheme.primary),
                     ),
                 ),
         )
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = title, style = MaterialTheme.typography.labelLarge, color = BrandPrimary)
+            Text(text = title, style = MaterialTheme.typography.labelLarge, color = content)
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
-                color = BrandPrimary,
+                color = content,
                 maxLines = if (valueMaxLines < 1) 1 else valueMaxLines,
                 softWrap = !singleLineValue,
                 overflow = if (singleLineValue) TextOverflow.Ellipsis else TextOverflow.Clip,
@@ -258,7 +263,7 @@ fun InfoCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = content.copy(alpha = 0.78f),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -273,17 +278,17 @@ fun StatusPill(text: String, tone: StatusTone = StatusTone.NEUTRAL) {
         StatusTone.POSITIVE -> com.whitelight.bakery.theme.SuccessContainer to com.whitelight.bakery.theme.Success
         StatusTone.WARNING -> com.whitelight.bakery.theme.WarningContainer to com.whitelight.bakery.theme.Warning
         StatusTone.DANGER -> com.whitelight.bakery.theme.DangerContainer to com.whitelight.bakery.theme.Danger
-        StatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to
+        StatusTone.INFO -> MaterialTheme.colorScheme.primary to
+            com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.primary)
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.secondaryContainer to
             com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.secondaryContainer)
-        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to
-            com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.primaryContainer)
     }
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, content.copy(alpha = 0.38f)),
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, content.copy(alpha = 0.42f)),
     ) {
         Text(
             text = text,
@@ -354,11 +359,12 @@ fun SuccessBanner(message: String?, onDismiss: (() -> Unit)? = null) {
 /** Intentional empty state instead of blank space or a lonely line of text. */
 @Composable
 fun EmptyState(text: String) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
     SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = BrandPrimary,
+            contentColor = content,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -371,7 +377,7 @@ fun EmptyState(text: String) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = BrandPrimary,
+                color = content,
             )
         }
     }
@@ -406,27 +412,67 @@ private fun EmptyStateIllustration() {
     }
 }
 
-/** Horizontally scrollable sub-tabs whose labels never wrap mid-word. */
+/**
+ * Horizontally scrollable neumorphic segmented tabs. Each segment is a
+ * [BakeryButton] (safe Material 3 click path, dual soft light/dark extrusion,
+ * spring press-sink) with a crisp vivid fill + dot when selected. Labels stay
+ * single-line and never wrap mid-word.
+ */
 @Composable
 fun SubTabRow(
     selectedTabIndex: Int,
     tabs: List<String>,
     onSelect: (Int) -> Unit,
 ) {
-    ScrollableTabRow(selectedTabIndex = selectedTabIndex, edgePadding = 12.dp) {
+    val selectedFill = MaterialTheme.colorScheme.primary
+    val selectedInk = MaterialTheme.colorScheme.onPrimary
+    val idleFill = MaterialTheme.colorScheme.secondaryContainer
+    val idleInk = MaterialTheme.colorScheme.onSecondaryContainer
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         tabs.forEachIndexed { index, title ->
-            Tab(
-                selected = selectedTabIndex == index,
+            val selected = selectedTabIndex == index
+            BakeryButton(
                 onClick = { onSelect(index) },
-                text = {
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selected) selectedFill else idleFill,
+                    contentColor = if (selected) selectedInk else idleInk,
+                    disabledContainerColor = idleFill.copy(alpha = 0.55f),
+                    disabledContentColor = idleInk.copy(alpha = 0.55f),
+                ),
+                lightShadow = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
+                darkShadow = Color.Black.copy(alpha = if (selected) 0.34f else 0.20f),
+                focusRingColor = selectedInk,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(selectedInk),
+                        )
+                    }
                     Text(
                         text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        overflow = TextOverflow.Ellipsis,
                     )
-                },
-            )
+                }
+            }
         }
     }
 }

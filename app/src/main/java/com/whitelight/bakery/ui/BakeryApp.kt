@@ -216,7 +216,7 @@ private fun BakeryShell(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(68.dp)
+                                .height(82.dp)
                                 .padding(horizontal = 8.dp),
                         ) {
                             // Menu sits at the top-left; it opens the lamp-themed drawer.
@@ -230,12 +230,12 @@ private fun BakeryShell(
                                 }
                             }
                             Row(
-                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp),
+                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 68.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 // The old blue PNG is now the animated lamp emblem at a
                                 // larger app-bar size; the header control keeps only the lamp.
-                                WhitelightLogo(size = 46.dp, showMonogram = false)
+                                WhitelightLogo(size = 54.dp, showMonogram = false)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "White Light Bakery",
@@ -274,7 +274,7 @@ private fun BakeryShell(
                 }
             },
             bottomBar = {
-                val barSurface = lampWash(lampAccent(lampStage), 0.16f)
+                val barSurface = lampWash(lampAccent(lampStage), 0.55f)
                 val onBar = highContrastContent(barSurface)
                 Surface(color = barSurface, shadowElevation = 8.dp) {
                     Column {

@@ -50,7 +50,7 @@ fun DesktopBakeryButton(
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     lightShadow: Color = Color.White.copy(alpha = 0.92f),
-    darkShadow: Color = Color.Black.copy(alpha = 0.26f),
+    darkShadow: Color = Color.Black.copy(alpha = 0.30f),
     focusRingColor: Color = MaterialTheme.colorScheme.primary,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -60,7 +60,7 @@ fun DesktopBakeryButton(
     val focused by source.collectIsFocusedAsState()
     val rawPress by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
         label = "desktop-bakery-button-press",
     )
     val press = if (rawPress.isFinite()) rawPress.coerceIn(0f, 1f) else 0f
@@ -70,7 +70,7 @@ fun DesktopBakeryButton(
     val borderColor = when {
         !enabled -> container.copy(alpha = 0.9f)
         focused -> focusRingColor
-        else -> desktopHighContrastContent(container).copy(alpha = 0.10f)
+        else -> desktopHighContrastContent(container).copy(alpha = 0.16f)
     }
 
     Button(
@@ -78,10 +78,10 @@ fun DesktopBakeryButton(
         modifier = modifier
             .defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
             .graphicsLayer {
-                val pressedScale = (1f - 0.035f * press).coerceIn(0.9f, 1f)
+                val pressedScale = (1f - 0.045f * press).coerceIn(0.9f, 1f)
                 scaleX = pressedScale
                 scaleY = pressedScale
-                val offset = 1.2.dp.toPx()
+                val offset = 2.dp.toPx()
                 translationY = if (offset.isFinite()) {
                     (offset * press).coerceIn(-offset, offset)
                 } else {
@@ -119,25 +119,26 @@ private fun DrawScope.drawDesktopButtonShadows(
     val safePress = if (press.isFinite()) press.coerceIn(0f, 1f) else 0f
     val safeWeight = if (weight.isFinite()) weight.coerceIn(0f, 1f) else 0f
     if (safeWeight <= 0f) return
-    val baseLift = 4.dp.toPx()
+    val baseLift = 5.dp.toPx()
     if (!baseLift.isFinite() || baseLift <= 0f) return
-    val maxLift = (minOf(width, height) * 0.25f).coerceAtLeast(0f)
+    val maxLift = (minOf(width, height) * 0.28f).coerceAtLeast(0f)
     if (maxLift <= 0f) return
-    val lift = (baseLift * (1f - 0.55f * safePress)).let {
+    // Pressing collapses the extrusion so the face appears to sink into the surface.
+    val lift = (baseLift * (1f - 0.72f * safePress)).let {
         if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
     }
     val darkAlphaBase = if (dark.isSpecified) dark.alpha else 0f
     val lightAlphaBase = if (light.isSpecified) light.alpha else 0f
     val maxLayerSize = 8192f
     repeat(4) { layer ->
-        val spread = (lift * (0.30f + layer * 0.45f)).let {
+        val spread = (lift * (0.34f + layer * 0.55f)).let {
             if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
         }
-        val falloff = 0.34f / (layer + 1.35f)
-        val darkAlpha = (darkAlphaBase * safeWeight * falloff * (1f - 0.35f * safePress)).let {
+        val falloff = 0.44f / (layer + 1.35f)
+        val darkAlpha = (darkAlphaBase * safeWeight * falloff * (1f - 0.50f * safePress)).let {
             if (it.isFinite()) it.coerceIn(0f, 1f) else 0f
         }
-        val lightAlpha = (lightAlphaBase * safeWeight * falloff * (1f - 0.25f * safePress)).let {
+        val lightAlpha = (lightAlphaBase * safeWeight * falloff * (1f - 0.40f * safePress)).let {
             if (it.isFinite()) it.coerceIn(0f, 1f) else 0f
         }
         val shadowWidth = (width + spread * 2f).let {

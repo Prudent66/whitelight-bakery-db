@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,9 +42,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,8 +60,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,12 +94,15 @@ private val DesktopBlueScrollbarStyle = ScrollbarStyle(
     hoverColor = DesktopPrimary.copy(alpha = 0.58f),
 )
 
-/** Standard desktop card: rounded, subtly bordered and softly elevated. */
+/**
+ * Standard desktop card: lamp-reactive vivid container, crisp border, rounded
+ * corners and soft elevation. Explicit call-site [colors] still win.
+ */
 @Composable
 fun DesktopSurfaceCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = DesktopWhite,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = DesktopPrimary,
     ),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
@@ -226,11 +230,12 @@ fun DesktopInfoCard(
     subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
     DesktopSurfaceCard(
         modifier = modifier,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = DesktopPrimary,
+            contentColor = content,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
@@ -240,23 +245,23 @@ fun DesktopInfoCard(
                 .height(4.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(DesktopPrimary, MaterialTheme.colorScheme.primary),
+                        listOf(content, MaterialTheme.colorScheme.primary),
                     ),
                 ),
         )
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
+            Text(title, style = MaterialTheme.typography.labelLarge, color = content)
             Text(
                 value,
                 style = MaterialTheme.typography.headlineSmall,
-                color = DesktopPrimary,
+                color = content,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = DesktopMuted,
+                    color = content.copy(alpha = 0.78f),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -270,17 +275,17 @@ fun DesktopStatusPill(text: String, tone: DesktopStatusTone = DesktopStatusTone.
         DesktopStatusTone.POSITIVE -> DesktopSuccessContainer to DesktopSuccess
         DesktopStatusTone.WARNING -> DesktopWarningContainer to DesktopWarning
         DesktopStatusTone.DANGER -> DesktopDangerContainer to DesktopDanger
-        DesktopStatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to
+        DesktopStatusTone.INFO -> MaterialTheme.colorScheme.primary to
+            desktopHighContrastContent(MaterialTheme.colorScheme.primary)
+        DesktopStatusTone.NEUTRAL -> MaterialTheme.colorScheme.secondaryContainer to
             desktopHighContrastContent(MaterialTheme.colorScheme.secondaryContainer)
-        DesktopStatusTone.NEUTRAL -> MaterialTheme.colorScheme.primaryContainer to
-            desktopHighContrastContent(MaterialTheme.colorScheme.primaryContainer)
     }
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, content.copy(alpha = 0.38f)),
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, content.copy(alpha = 0.42f)),
     ) {
         Text(
             text,
@@ -389,27 +394,66 @@ private fun DesktopEmptyStateIllustration() {
     }
 }
 
-/** Horizontally scrollable sub-tabs with single-line labels. */
+/**
+ * Horizontally scrollable neumorphic desktop segmented tabs, mirroring Android
+ * [SubTabRow]: safe [DesktopBakeryButton] clicks, dual soft shadows, spring
+ * press-sink and a crisp vivid fill + dot on the selected segment.
+ */
 @Composable
 fun DesktopSubTabRow(
     selectedTabIndex: Int,
     tabs: List<String>,
     onSelect: (Int) -> Unit,
 ) {
-    ScrollableTabRow(selectedTabIndex = selectedTabIndex, edgePadding = 12.dp) {
+    val selectedFill = MaterialTheme.colorScheme.primary
+    val selectedInk = MaterialTheme.colorScheme.onPrimary
+    val idleFill = MaterialTheme.colorScheme.secondaryContainer
+    val idleInk = MaterialTheme.colorScheme.onSecondaryContainer
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         tabs.forEachIndexed { index, title ->
-            Tab(
-                selected = selectedTabIndex == index,
+            val selected = selectedTabIndex == index
+            DesktopBakeryButton(
                 onClick = { onSelect(index) },
-                text = {
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selected) selectedFill else idleFill,
+                    contentColor = if (selected) selectedInk else idleInk,
+                    disabledContainerColor = idleFill.copy(alpha = 0.55f),
+                    disabledContentColor = idleInk.copy(alpha = 0.55f),
+                ),
+                lightShadow = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
+                darkShadow = Color.Black.copy(alpha = if (selected) 0.34f else 0.20f),
+                focusRingColor = selectedInk,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(selectedInk),
+                        )
+                    }
                     Text(
                         text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        overflow = TextOverflow.Ellipsis,
                     )
-                },
-            )
+                }
+            }
         }
     }
 }
