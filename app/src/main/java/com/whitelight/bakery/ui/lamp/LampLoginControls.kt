@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.theme.Danger
 import com.whitelight.bakery.theme.highContrastContent
 import com.whitelight.bakery.ui.BakeryButton
