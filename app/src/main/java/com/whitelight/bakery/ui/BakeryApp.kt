@@ -176,7 +176,6 @@ private fun BakeryShell(
     val headerSurface = palette.header
     val onHeader = palette.headerText
     val accentFill = palette.accent
-    val onAccentFill = palette.on
     val lampBeam = palette.lamp
     val navigateToModule: (String, String?) -> Unit = { module, subTab ->
         when (module) {
@@ -216,6 +215,7 @@ private fun BakeryShell(
         Scaffold(
             topBar = {
                 val headerRim = onHeader.copy(alpha = 0.22f)
+                val headerSheenPhase = rememberLampSheenPhase("lamp-header-sheen")
                 Surface(color = Color.Transparent, shadowElevation = 0.dp) {
                     Column(
                         modifier = Modifier
@@ -229,6 +229,7 @@ private fun BakeryShell(
                                     ),
                                 ),
                             )
+                            .lampGlassSheen(headerSheenPhase)
                             .statusBarsPadding(),
                     ) {
                         // Crisp 1dp top rim for the clean glass header.
@@ -306,24 +307,28 @@ private fun BakeryShell(
             },
             bottomBar = {
                 val onBar = palette.dark
-                val barRim = palette.dark.copy(alpha = 0.16f)
-                // Translucent lamp-tinted navigation shelf with a 1dp rim and
-                // safe-area padding for gesture / 3-button navigation bars.
+                val barRim = palette.dark.copy(alpha = 0.20f)
+                val activeBarContent = highContrastContent(accentFill)
+                val barSheenPhase = rememberLampSheenPhase("lamp-bottom-bar-sheen")
+                // Translucent lamp-tinted navigation shelf with 1dp top/bottom
+                // rims, safe-area padding and a subtle periodic glass sweep.
                 Surface(
-                    color = palette.background.copy(alpha = 0.92f),
-                    shadowElevation = 8.dp,
+                    color = Color.Transparent,
+                    shadowElevation = 4.dp,
                 ) {
                     Column(
                         modifier = Modifier
+                            .background(palette.background.copy(alpha = 0.94f))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color.White.copy(alpha = 0.56f),
+                                        palette.header.copy(alpha = 0.18f),
+                                        palette.header.copy(alpha = 0.06f),
                                         Color.Transparent,
                                     ),
                                 ),
                             )
-                            .navigationBarsPadding(),
+                            .lampGlassSheen(barSheenPhase),
                     ) {
                         Box(
                             modifier = Modifier
@@ -348,6 +353,7 @@ private fun BakeryShell(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .navigationBarsPadding()
                                 .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -360,27 +366,28 @@ private fun BakeryShell(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (active) accentFill else Color.Transparent,
-                                        contentColor = if (active) onAccentFill else onBar.copy(alpha = 0.80f),
+                                        contentColor = if (active) activeBarContent else onBar.copy(alpha = 0.80f),
                                         disabledContainerColor = if (active) {
                                             accentFill.copy(alpha = 0.5f)
                                         } else {
                                             Color.Transparent
                                         },
-                                        disabledContentColor = onBar.copy(alpha = 0.4f),
+                                        disabledContentColor = if (active) {
+                                            activeBarContent.copy(alpha = 0.55f)
+                                        } else {
+                                            onBar.copy(alpha = 0.4f)
+                                        },
                                     ),
-                                    lightShadow = if (active) {
-                                        Color.White.copy(alpha = 0.72f)
-                                    } else {
-                                        Color.Transparent
-                                    },
+                                    lightShadow = Color.Transparent,
                                     darkShadow = if (active) {
-                                        Color.Black.copy(alpha = 0.24f)
+                                        Color.Black.copy(alpha = 0.28f)
                                     } else {
                                         Color.Transparent
                                     },
-                                    focusRingColor = if (active) onAccentFill else palette.accent,
+                                    tightShadow = active,
+                                    focusRingColor = if (active) activeBarContent else palette.accent,
                                     rimColor = if (active) {
-                                        onAccentFill.copy(alpha = 0.28f)
+                                        activeBarContent.copy(alpha = 0.32f)
                                     } else {
                                         Color.Transparent
                                     },
@@ -405,6 +412,12 @@ private fun BakeryShell(
                                 }
                             }
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(barRim),
+                        )
                     }
                 }
             },

@@ -1,5 +1,16 @@
 package com.whitelight.bakery.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.whitelight.bakery.ui.lamp.rememberReducedMotion
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -102,6 +113,85 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTightGlassShado
             topLeft = Offset(lift - dx, lift - dy),
             size = Size(shadowWidth, shadowHeight),
             cornerRadius = CornerRadius(radius, radius),
+        )
+    }
+}
+
+/**
+ * Shared slow phase for the periodic glass sheen sweep. Returns -1 when
+ * reduced motion is requested so callers can skip the sweep entirely.
+ */
+@Composable
+internal fun rememberLampSheenPhase(label: String): Float {
+    val reducedMotion = rememberReducedMotion()
+    if (reducedMotion) return -1f
+    val transition = rememberInfiniteTransition(label = label)
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 3600,
+                delayMillis = 1800,
+                easing = LinearEasing,
+            ),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "$label-phase",
+    )
+    return if (phase.isFinite()) phase.coerceIn(0f, 1f) else -1f
+}
+
+/**
+ * Subtle diagonal glass highlight sweeping across a glass header or nav bar.
+ * Drawn behind children, clipped to the layout bounds, and every animated
+ * value is finite-checked and clamped so it can never escape the surface.
+ */
+internal fun Modifier.lampGlassSheen(
+    phase: Float,
+    highlight: Color = Color.White,
+    alpha: Float = 0.12f,
+): Modifier = drawBehind {
+    if (!phase.isFinite() || phase < 0f) return@drawBehind
+    val width = size.width
+    val height = size.height
+    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@drawBehind
+    val safePhase = phase.coerceIn(0f, 1f)
+    val safeAlpha = if (alpha.isFinite()) alpha.coerceIn(0f, 0.25f) else 0f
+    if (safeAlpha <= 0.002f) return@drawBehind
+    val minBand = 18.dp.toPx().coerceAtMost(width * 0.5f)
+    val maxBand = (96.dp.toPx()).coerceAtMost(width * 0.6f)
+    val lowerBand = minOf(minBand, maxBand)
+    val bandWidth = (width * 0.16f).let {
+        if (it.isFinite()) it.coerceIn(lowerBand, maxBand) else lowerBand
+    }
+    val skew = (height * 0.55f).let {
+        if (it.isFinite()) it.coerceIn(0f, 4096f) else 0f
+    }
+    val travel = width + bandWidth * 2f + skew * 2f
+    if (!travel.isFinite() || travel <= 0f) return@drawBehind
+    val center = (-bandWidth - skew + safePhase * travel).let {
+        if (it.isFinite()) it.coerceIn(-bandWidth - skew, width + bandWidth + skew) else 0f
+    }
+    val path = Path().apply {
+        moveTo(center - skew, 0f)
+        lineTo(center + bandWidth - skew, 0f)
+        lineTo(center + bandWidth + skew, height)
+        lineTo(center + skew, height)
+        close()
+    }
+    clipRect(0f, 0f, width, height) {
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    highlight.copy(alpha = safeAlpha),
+                    Color.Transparent,
+                ),
+                start = Offset(center - bandWidth - skew, 0f),
+                end = Offset(center + bandWidth + skew, height),
+            ),
         )
     }
 }

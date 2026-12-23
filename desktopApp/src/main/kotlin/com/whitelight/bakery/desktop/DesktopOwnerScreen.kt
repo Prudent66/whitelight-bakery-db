@@ -235,6 +235,7 @@ private fun DesktopOwnerTopBar(
     val barSurface = palette.header
     val onBar = palette.headerText
     val headerRim = onBar.copy(alpha = 0.22f)
+    val headerSheenPhase = rememberLampSheenPhase("desktop-header-sheen")
     Surface(color = Color.Transparent, shadowElevation = 0.dp) {
         Column(
             modifier = Modifier
@@ -247,7 +248,8 @@ private fun DesktopOwnerTopBar(
                             barSurface.copy(alpha = 0.88f),
                         ),
                     ),
-                ),
+                )
+                .lampGlassSheen(headerSheenPhase),
         ) {
             // Crisp 1dp top rim for the clean glass header.
             Box(
@@ -408,6 +410,8 @@ private fun DesktopSidebar(
     val panelIsLight = onPanel.red < 0.5f
     val accentFill = palette.accent
     val onAccentFill = palette.on
+    val selectedRowInk = desktopHighContrastContent(accentFill)
+    val sidebarSheenPhase = rememberLampSheenPhase("desktop-sidebar-sheen")
     Row(
         modifier = Modifier
             .width(sidebarWidth)
@@ -429,6 +433,7 @@ private fun DesktopSidebar(
                         ),
                     ),
                 )
+                .lampGlassSheen(sidebarSheenPhase)
                 .border(1.dp, onPanel.copy(alpha = 0.18f))
                 .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
         ) {
@@ -534,7 +539,7 @@ private fun DesktopSidebar(
                             label = "desktop-sidebar-row-fill",
                         )
                         val rowContent by animateColorAsState(
-                            targetValue = if (selected) onAccentFill else onPanel,
+                            targetValue = if (selected) selectedRowInk else onPanel,
                             animationSpec = tween(durationMillis = 200),
                             label = "desktop-sidebar-row-content",
                         )
@@ -557,11 +562,11 @@ private fun DesktopSidebar(
                             darkShadow = Color.Black.copy(alpha = if (panelIsLight) 0.26f else 0.36f),
                             tightShadow = true,
                             glassHairline = if (selected) {
-                                onAccentFill.copy(alpha = 0.30f)
+                                selectedRowInk.copy(alpha = 0.30f)
                             } else {
                                 GlassItemHairline
                             },
-                            focusRingColor = if (selected) onAccentFill else accentFill,
+                            focusRingColor = if (selected) selectedRowInk else accentFill,
                             rimColor = Color.Transparent,
                             sheen = false,
                         ) {
