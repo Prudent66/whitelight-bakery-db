@@ -322,11 +322,19 @@ private fun DesktopOwnerTopBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Lamp sits LEFT of the logo and aims right toward it.
+                            LampHeaderControl(
+                                stage = lampStage,
+                                onStageChange = onLampStageChanged,
+                                compact = compact,
+                                showEmblem = false,
+                            )
+                            Spacer(Modifier.width(if (compact) 6.dp else 10.dp))
                             WhitelightLogo(
                                 size = when {
-                                    veryCompact -> 52.dp
-                                    compact -> 64.dp
-                                    else -> 82.dp
+                                    veryCompact -> 56.dp
+                                    compact -> 68.dp
+                                    else -> 88.dp
                                 },
                             )
                             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
@@ -356,27 +364,13 @@ private fun DesktopOwnerTopBar(
                         }
                     }
 
-                    if (compact) {
-                        LampHeaderControl(
-                            stage = lampStage,
-                            onStageChange = onLampStageChanged,
-                            compact = true,
-                            showEmblem = false,
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
-                    } else {
+                    if (!compact) {
                         Row(
                             modifier = Modifier.align(Alignment.CenterEnd),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
-                            LampHeaderControl(
-                                stage = lampStage,
-                                onStageChange = onLampStageChanged,
-                                compact = false,
-                                showEmblem = false,
-                            )
                         }
                     }
                 }
@@ -482,7 +476,7 @@ private fun DesktopSidebar(
                             sheenPhase = sidebarSheenPhase,
                             sheenHighlight = sidebarSheenHighlight,
                         )
-                        WhitelightLogo(size = 54.dp)
+                        WhitelightLogo(size = 60.dp)
                         Spacer(Modifier.height(8.dp))
                         LampHeaderControl(
                             stage = lampStage,
@@ -507,8 +501,8 @@ private fun DesktopSidebar(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            WhitelightLogo(size = 62.dp)
-                            Spacer(Modifier.width(10.dp))
+                            WhitelightLogo(size = 68.dp)
+                            Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     "White Light Bakery",
@@ -549,6 +543,13 @@ private fun DesktopSidebar(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChange,
+                            compact = false,
+                            showEmblem = false,
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "LAMP SHADE",
@@ -566,12 +567,6 @@ private fun DesktopSidebar(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        LampHeaderControl(
-                            stage = lampStage,
-                            onStageChange = onLampStageChange,
-                            compact = false,
-                            showEmblem = false,
-                        )
                     }
                 }
                 Spacer(Modifier.height(14.dp))

@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.theme.highContrastContent
 import com.whitelight.bakery.ui.lamp.LampHeaderControl
 import com.whitelight.bakery.ui.lamp.WhitelightLampEmblem
-import com.whitelight.bakery.ui.lamp.lampIsLit
 import com.whitelight.bakery.ui.lamp.lampShade
 
 private val DrawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
@@ -153,10 +152,10 @@ internal fun LampNavigationDrawer(
             ) {
                 WhitelightLampEmblem(
                     accent = accent,
-                    lit = lampIsLit(lampStage),
-                    modifier = Modifier.size(76.dp),
+                    lit = true,
+                    modifier = Modifier.size(82.dp),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "White Light Bakery",
@@ -198,6 +197,13 @@ internal fun LampNavigationDrawer(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                LampHeaderControl(
+                    stage = lampStage,
+                    onStageChange = onStageChange,
+                    compact = false,
+                    showEmblem = false,
+                )
+                Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "LAMP SHADE",
@@ -212,12 +218,6 @@ internal fun LampNavigationDrawer(
                         color = onBackground.copy(alpha = 0.68f),
                     )
                 }
-                LampHeaderControl(
-                    stage = lampStage,
-                    onStageChange = onStageChange,
-                    compact = false,
-                    showEmblem = false,
-                )
             }
 
             DrawerRule(color = onBackground)

@@ -38,9 +38,11 @@ fun LampHeaderControl(
     val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     // Prominent hero lamp silhouette mirrored from Android.
-    val lampHeight = if (compact) 58.dp else 78.dp
-    val lampWidth = lampHeight * (180f / 268f)
-    val emblemSize = if (compact) 46.dp else 58.dp
+    val lampHeight = if (compact) 64.dp else 86.dp
+    // PullCordLamp is authored in a 64 x 80 viewBox; match it so the lamp never
+    // squeezes or clips its own beam/cord artwork.
+    val lampWidth = lampHeight * (64f / 80f)
+    val emblemSize = if (compact) 52.dp else 64.dp
     val beamDirection by animateFloatAsState(
         targetValue = lampBeamDirection(stage),
         animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
@@ -64,15 +66,9 @@ fun LampHeaderControl(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
     ) {
-        if (showEmblem) {
-            WhitelightLampEmblem(
-                accent = accent,
-                lit = lit,
-                modifier = Modifier.size(emblemSize),
-            )
-        }
+        // Lamp first so the cone always shines rightwards toward the emblem/logo.
         PullCordLamp(
             accent = accent,
             lit = lit,
@@ -86,5 +82,12 @@ fun LampHeaderControl(
                 .height(lampHeight)
                 .width(lampWidth),
         )
+        if (showEmblem) {
+            WhitelightLampEmblem(
+                accent = accent,
+                lit = true,
+                modifier = Modifier.size(emblemSize),
+            )
+        }
     }
 }

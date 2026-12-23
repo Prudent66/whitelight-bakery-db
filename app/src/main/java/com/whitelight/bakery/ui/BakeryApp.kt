@@ -2,6 +2,7 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -259,12 +260,24 @@ private fun BakeryShell(
                                 )
                             }
                             Row(
-                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 68.dp),
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .fillMaxWidth()
+                                    .padding(start = 56.dp, end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
                             ) {
+                                // Lamp sits LEFT of the logo and aims right toward it.
+                                LampHeaderControl(
+                                    stage = lampStage,
+                                    onStageChange = onLampStageChanged,
+                                    compact = true,
+                                    showEmblem = false,
+                                )
+                                Spacer(Modifier.width(4.dp))
                                 // The old blue PNG is now the animated lamp emblem at a
                                 // larger app-bar size; the header control keeps only the lamp.
-                                WhitelightLogo(size = 54.dp, showMonogram = false)
+                                WhitelightLogo(size = 60.dp, showMonogram = false)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "White Light Bakery",
@@ -272,18 +285,12 @@ private fun BakeryShell(
                                         base = MaterialTheme.typography.titleMedium,
                                         color = onHeader,
                                     ),
+                                    modifier = Modifier.weight(1f, fill = false),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            LampHeaderControl(
-                                stage = lampStage,
-                                onStageChange = onLampStageChanged,
-                                compact = true,
-                                showEmblem = false,
-                                modifier = Modifier.align(Alignment.CenterEnd),
-                            )
                         }
                         // 1dp bottom rim + lamp-beam accent line feeding the surface below.
                         Box(

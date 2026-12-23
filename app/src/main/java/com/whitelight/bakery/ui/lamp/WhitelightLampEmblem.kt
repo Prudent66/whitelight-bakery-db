@@ -57,7 +57,7 @@ fun WhitelightLampEmblem(
             alpha = if (lit) {
                 (0.78f + 0.22f * illumination).coerceIn(0f, 1f)
             } else {
-                0.56f
+                0.68f
             }
         },
     ) {
@@ -66,7 +66,7 @@ fun WhitelightLampEmblem(
         val tint = if (lit) {
             accent.copy(alpha = 0.55f + 0.45f * illumination)
         } else {
-            accent.copy(alpha = 0.55f)
+            accent.copy(alpha = 0.68f)
         }
         val discFill = LampRoom.DiscFill
         val ink = if (lit) LampRoom.InkOnAccent else LampRoom.DiscFill
@@ -280,6 +280,7 @@ fun WhitelightLampEmblem(
                 fontSize = (21f * unit).toSp(),
                 letterSpacing = (4.5f * unit).toSp(),
             ),
+            maxWidth = 148f * unit,
         )
 
         // --- EST. 2019 plate ------------------------------------------------
@@ -308,6 +309,7 @@ fun WhitelightLampEmblem(
                 fontSize = (11f * unit).toSp(),
                 letterSpacing = (2.2f * unit).toSp(),
             ),
+            maxWidth = 86f * unit,
         )
     }
 }
@@ -356,13 +358,27 @@ private fun DrawScope.drawBaselineText(
     baselineY: Float,
     color: Color,
     style: TextStyle,
+    maxWidth: Float = Float.POSITIVE_INFINITY,
 ) {
     val layout = measurer.measure(AnnotatedString(text), style = style)
-    drawText(
-        textLayoutResult = layout,
-        color = color,
-        topLeft = Offset(centerX - layout.size.width / 2f, baselineY - layout.firstBaseline),
-    )
+    val textWidth = layout.size.width.toFloat()
+    val safeMaxWidth = maxWidth.takeIf { it.isFinite() && it > 0f } ?: Float.POSITIVE_INFINITY
+    val fit = if (textWidth > safeMaxWidth && textWidth > 0f) {
+        (safeMaxWidth / textWidth).coerceIn(0.5f, 1f)
+    } else {
+        1f
+    }
+    // Keep banner/plate lettering inside its inner shape even when the system
+    // font reports wider glyph metrics than expected on small emblems.
+    withTransform({
+        scale(fit, 1f, pivot = Offset(centerX, baselineY))
+    }) {
+        drawText(
+            textLayoutResult = layout,
+            color = color,
+            topLeft = Offset(centerX - textWidth / 2f, baselineY - layout.firstBaseline),
+        )
+    }
 }
 
 /**
