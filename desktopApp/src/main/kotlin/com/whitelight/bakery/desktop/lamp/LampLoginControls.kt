@@ -308,10 +308,10 @@ fun LampTextField(
             cursorColor = accent,
             focusedBorderColor = accent,
             unfocusedBorderColor = Color.White.copy(alpha = 0.10f),
-            errorBorderColor = Danger,
+            errorBorderColor = DesktopDanger,
             focusedLabelColor = accent,
             unfocusedLabelColor = LampRoom.Muted,
-            errorLabelColor = Danger,
+            errorLabelColor = DesktopDanger,
             focusedPlaceholderColor = LampRoom.Placeholder,
             unfocusedPlaceholderColor = LampRoom.Placeholder,
             focusedTrailingIconColor = accent,
@@ -587,7 +587,7 @@ fun LampErrorText(text: String?, modifier: Modifier = Modifier) {
         Text(
             text = text.orEmpty(),
             style = MaterialTheme.typography.bodySmall,
-            color = Danger,
+            color = DesktopDanger,
             modifier = modifier.fillMaxWidth(),
         )
     }
