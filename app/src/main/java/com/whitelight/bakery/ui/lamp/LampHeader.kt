@@ -82,6 +82,7 @@ fun LampHeaderControl(
             description = "Header lamp control",
             onClickLabel = "Cycle lamp accent",
             direction = beamDirection,
+            beamColor = lampBeamColor(stage),
             modifier = Modifier
                 .height(lampHeight)
                 .width(lampWidth),

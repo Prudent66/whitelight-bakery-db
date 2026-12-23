@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Home
@@ -73,7 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.desktop.lamp.LampHeaderControl
-import com.whitelight.bakery.desktop.lamp.lampAccent
+import com.whitelight.bakery.desktop.lamp.lampShade
 
 private data class DesktopModule(
     val title: String,
@@ -173,7 +174,7 @@ fun DesktopOwnerScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(DesktopBackground),
+                        .background(MaterialTheme.colorScheme.background),
                 ) {
                     // The content inset lives inside each screen's scroll
                     // container, so the right-hand scrollbar sits at the true
@@ -223,9 +224,10 @@ private fun DesktopOwnerTopBar(
     onLampStageChanged: (Int) -> Unit,
     onHome: () -> Unit,
 ) {
-    val barSurface = desktopLampAccentSurface(lampAccent(lampStage))
-    val onBar = desktopHighContrastContent(barSurface)
-    Surface(color = barSurface, shadowElevation = 4.dp) {
+    val palette = lampShade(lampStage)
+    val barSurface = palette.header
+    val onBar = palette.headerText
+    Surface(color = barSurface, shadowElevation = 6.dp) {
         Column {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 900.dp
@@ -331,6 +333,13 @@ private fun DesktopOwnerTopBar(
                     }
                 }
             }
+            // 1dp rim + lamp-beam accent line separating header from content.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(onBar.copy(alpha = 0.20f)),
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -338,9 +347,9 @@ private fun DesktopOwnerTopBar(
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                onBar.copy(alpha = 0.10f),
-                                onBar.copy(alpha = 0.55f),
-                                onBar.copy(alpha = 0.10f),
+                                Color.Transparent,
+                                palette.lamp.copy(alpha = 0.80f),
+                                Color.Transparent,
                             ),
                         ),
                     ),
@@ -366,21 +375,34 @@ private fun DesktopSidebar(
         animationSpec = tween(durationMillis = 180),
         label = "desktopSidebarWidth",
     )
-    val accent = lampAccent(lampStage)
-    val panel = desktopLampAccentSurface(accent)
-    val onPanel = desktopHighContrastContent(panel)
-    val accentFill = MaterialTheme.colorScheme.primary
-    val onAccentFill = desktopHighContrastContent(accentFill)
+    val palette = lampShade(lampStage)
+    val panelBase = palette.background
+    val panelHeader = palette.header
+    val onPanel = palette.headerText
+    val accentFill = palette.accent
+    val onAccentFill = palette.on
     Row(
         modifier = Modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .background(panel),
+            .background(panelBase),
     ) {
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                // Translucent header gradient matching the Android drawer and
+                // the prototype `aside`, with a 1dp rim.
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            panelHeader.copy(alpha = 0.94f),
+                            panelHeader.copy(alpha = 0.88f),
+                            panelHeader.copy(alpha = 0.82f),
+                        ),
+                    ),
+                )
+                .border(1.dp, onPanel.copy(alpha = 0.18f))
                 .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
         ) {
             BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
@@ -482,7 +504,7 @@ private fun DesktopSidebar(
                     val selected = index == selectedTab
                     val itemContent: @Composable () -> Unit = {
                         val lightPanel = onPanel.red < 0.5f
-                        val idleFill = onPanel.copy(alpha = if (lightPanel) 0.10f else 0.12f)
+                        val idleFill = Color.White.copy(alpha = if (lightPanel) 0.24f else 0.12f)
                         val rowFill by animateColorAsState(
                             targetValue = if (selected) accentFill else idleFill,
                             animationSpec = tween(durationMillis = 200),
@@ -521,7 +543,13 @@ private fun DesktopSidebar(
                                     if (lightPanel) 0.18f else 0.30f
                                 },
                             ),
-                            focusRingColor = onPanel,
+                            focusRingColor = if (selected) onAccentFill else accentFill,
+                            rimColor = if (selected) {
+                                onAccentFill.copy(alpha = 0.30f)
+                            } else {
+                                onPanel.copy(alpha = 0.16f)
+                            },
+                            sheen = false,
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -547,6 +575,14 @@ private fun DesktopSidebar(
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Active destination",
+                                            tint = rowContent,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -586,12 +622,12 @@ private fun DesktopSidebar(
                 }
             }
         }
-        // Lamp-tinted trim along the sidebar's inner edge.
+        // 1dp lamp-tinted rim along the sidebar's inner edge.
         Box(
             modifier = Modifier
-                .width(2.dp)
+                .width(1.dp)
                 .fillMaxHeight()
-                .background(onPanel.copy(alpha = 0.24f)),
+                .background(onPanel.copy(alpha = 0.30f)),
         )
     }
 }

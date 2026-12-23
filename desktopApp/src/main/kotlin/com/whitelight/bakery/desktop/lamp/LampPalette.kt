@@ -3,24 +3,100 @@ package com.whitelight.bakery.desktop.lamp
 import androidx.compose.ui.graphics.Color
 
 /**
- * One step of the pull-cord colour cycle. The colour at the current step drives
- * the lamp bulb + glow, the light cone, the card accent, the tabs and the
- * primary button, exactly like the `--rgb` custom property in the prototype.
+ * One lamp shade palette. The seven tokens mirror the shared `bakery_ui.html`
+ * design table exactly: active accent, dark ink, app background, ink on the
+ * accent, header/sidebar surface, header/sidebar text and the lamp beam colour.
  */
-data class LampShade(val key: String, val color: Color)
+data class LampShade(
+    val key: String,
+    val accent: Color,
+    val dark: Color,
+    val background: Color,
+    val on: Color,
+    val header: Color,
+    val headerText: Color,
+    val lamp: Color,
+) {
+    /** Backwards-compatible alias for the raw accent colour. */
+    val color: Color get() = accent
+}
 
-/** Blue, white, amber, cyan, pink, green — the pull order from the prototype. */
+/** Blue, white, amber, cyan, pink, green, brass — the seven pull order shades. */
 val LampShades: List<LampShade> = listOf(
-    LampShade("blue", Color(0xFF4A96FF)),
-    LampShade("white", Color(0xFFF0F6FF)),
-    LampShade("amber", Color(0xFFFABE32)),
-    LampShade("cyan", Color(0xFF22D3DC)),
-    LampShade("pink", Color(0xFFF03E80)),
-    LampShade("green", Color(0xFF46DE8C)),
+    LampShade(
+        key = "blue",
+        accent = Color(0xFF3D86E8),
+        dark = Color(0xFF27497F),
+        background = Color(0xFFE9EEF7),
+        on = Color(0xFFFFFFFF),
+        header = Color(0xFF27497F),
+        headerText = Color(0xFFFFFFFF),
+        lamp = Color(0xFF6FB0FF),
+    ),
+    LampShade(
+        key = "white",
+        accent = Color(0xFF53627F),
+        dark = Color(0xFF27344F),
+        background = Color(0xFFEEF0F4),
+        on = Color(0xFFFFFFFF),
+        header = Color(0xFFE6E9EE),
+        headerText = Color(0xFF1C2740),
+        lamp = Color(0xFFFFFFFF),
+    ),
+    LampShade(
+        key = "amber",
+        accent = Color(0xFFD9A425),
+        dark = Color(0xFF6E5012),
+        background = Color(0xFFF7F1E2),
+        on = Color(0xFF2B2000),
+        header = Color(0xFFFAC658),
+        headerText = Color(0xFF2B2000),
+        lamp = Color(0xFFFFE9A0),
+    ),
+    LampShade(
+        key = "cyan",
+        accent = Color(0xFF14A3AF),
+        dark = Color(0xFF0D555C),
+        background = Color(0xFFE5F5F6),
+        on = Color(0xFFFFFFFF),
+        header = Color(0xFF55D9E0),
+        headerText = Color(0xFF00363A),
+        lamp = Color(0xFFD5FDFF),
+    ),
+    LampShade(
+        key = "pink",
+        accent = Color(0xFFD93D72),
+        dark = Color(0xFF7E2444),
+        background = Color(0xFFF8E9EE),
+        on = Color(0xFFFFFFFF),
+        header = Color(0xFF702A43),
+        headerText = Color(0xFFFFFFFF),
+        lamp = Color(0xFFFF5C9A),
+    ),
+    LampShade(
+        key = "green",
+        accent = Color(0xFF23995A),
+        dark = Color(0xFF14603A),
+        background = Color(0xFFE8F6EE),
+        on = Color(0xFFFFFFFF),
+        header = Color(0xFF69E399),
+        headerText = Color(0xFF073B1E),
+        lamp = Color(0xFFE0FFEC),
+    ),
+    LampShade(
+        key = "brass",
+        accent = Color(0xFFB59A48),
+        dark = Color(0xFF54461F),
+        background = Color(0xFFEFECE2),
+        on = Color(0xFF1F1800),
+        header = Color(0xFF5B5036),
+        headerText = Color(0xFFFFFFFF),
+        lamp = Color(0xFFE2CD88),
+    ),
 )
 
-/** Warm brass shown once the cord has been pulled past the last shade. */
-val LampOffGold = Color(0xFFC4A656)
+/** Warm brass used while the lamp is switched off. */
+val LampOffGold = Color(0xFFB59A48)
 
 /** Blackout stage: no cone, bulb, floor glow or login card until the cord is pulled. */
 const val LAMP_OFF_STAGE: Int = -1
@@ -33,7 +109,7 @@ const val LAMP_START_STAGE: Int = LAMP_OFF_STAGE
 
 /**
  * Index reached after one more pull from [stage]. The full cycle is
- * off (-1) -> blue -> white -> amber -> cyan -> pink -> green -> off.
+ * off (-1) -> blue -> white -> amber -> cyan -> pink -> green -> brass -> off.
  */
 fun nextLampStage(stage: Int): Int = when {
     stage < LAMP_DEFAULT_STAGE -> LAMP_DEFAULT_STAGE
@@ -41,16 +117,38 @@ fun nextLampStage(stage: Int): Int = when {
     else -> stage + 1
 }
 
-/** Whether [stage] is one of the lit shades. */
+/** Whether [stage] is one of the seven lit shades. */
 fun lampIsLit(stage: Int): Boolean = stage in LampShades.indices
 
-/** Accent for [stage]; the off state falls back to muted brass. */
-fun lampAccent(stage: Int): Color =
-    if (stage in LampShades.indices) LampShades[stage].color else LampOffGold
+/** Full token palette for [stage]; the off state reuses the muted brass palette. */
+fun lampShade(stage: Int): LampShade =
+    LampShades.getOrNull(stage) ?: LampShades.last()
+
+/** Accent for [stage] (`--a`); the off state falls back to muted brass. */
+fun lampAccent(stage: Int): Color = lampShade(stage).accent
+
+/** Dark ink / default foreground token (`--d`). */
+fun lampDark(stage: Int): Color = lampShade(stage).dark
+
+/** App background token (`--bg`). */
+fun lampBackground(stage: Int): Color = lampShade(stage).background
+
+/** Ink painted on an accent fill (`--on`). */
+fun lampOn(stage: Int): Color = lampShade(stage).on
+
+/** Header and sidebar surface token (`--h`). */
+fun lampHeader(stage: Int): Color = lampShade(stage).header
+
+/** Header and sidebar foreground token (`--ht`). */
+fun lampHeaderText(stage: Int): Color = lampShade(stage).headerText
+
+/** Bulb, light cone and floor-pool colour token (`--l`). */
+fun lampBeamColor(stage: Int): Color = lampShade(stage).lamp
 
 /**
- * Beam aim for [stage], in -1..1. Mirrors the Android lamp: each shade swivels
- * the head and light cone so cycling shades visibly changes the beam direction.
+ * Beam aim for [stage], in -1..1. Mirrors Android: each shade swivels the
+ * head and light cone to a distinct direction so cycling visibly re-aims the
+ * lamp as well as recolouring it.
  */
 fun lampBeamDirection(stage: Int): Float = when (stage) {
     0 -> -1f
@@ -59,6 +157,7 @@ fun lampBeamDirection(stage: Int): Float = when (stage) {
     3 -> -0.55f
     4 -> 0.65f
     5 -> 0.25f
+    6 -> -0.78f
     else -> 0f
 }
 

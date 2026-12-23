@@ -10,7 +10,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.whitelight.bakery.desktop.lamp.LampUiPreferences
-import com.whitelight.bakery.desktop.lamp.lampAccent
+import com.whitelight.bakery.desktop.lamp.lampShade
 
 fun main() = application {
     val scope = rememberCoroutineScope()
@@ -31,7 +31,7 @@ fun main() = application {
             lampStage = stage
             LampUiPreferences.writeStage(stage)
         }
-        WhitelightDesktopTheme(accent = lampAccent(lampStage)) {
+        WhitelightDesktopTheme(palette = lampShade(lampStage)) {
             DesktopRoot(
                 state = state,
                 lampStage = lampStage,

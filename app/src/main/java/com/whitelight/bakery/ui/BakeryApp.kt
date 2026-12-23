@@ -4,14 +4,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
@@ -68,11 +72,10 @@ import com.whitelight.bakery.theme.Highlight
 import com.whitelight.bakery.theme.MutedText
 import com.whitelight.bakery.theme.WhitelightTheme
 import com.whitelight.bakery.theme.highContrastContent
-import com.whitelight.bakery.theme.lampAccentSurface
-import com.whitelight.bakery.theme.lampWash
 import com.whitelight.bakery.ui.lamp.LampHeaderControl
 import com.whitelight.bakery.ui.lamp.LampUiPreferences
 import com.whitelight.bakery.ui.lamp.lampAccent
+import com.whitelight.bakery.ui.lamp.lampShade
 import kotlinx.coroutines.launch
 
 @Composable
@@ -87,8 +90,8 @@ fun BakeryApp() {
         lampStage = stage
         LampUiPreferences.writeStage(context, stage)
     }
-    WhitelightTheme(accent = lampAccent(lampStage)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
+    WhitelightTheme(palette = lampShade(lampStage)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
                 !state.isSignedIn -> SignInScreen(
                     state = state,
@@ -170,10 +173,12 @@ private fun BakeryShell(
     var purchasingInitialTab by remember { mutableStateOf<String?>(null) }
     var productionInitialTab by remember { mutableStateOf<String?>(null) }
     val currentModule = destinations.firstOrNull { it == selectedDestination } ?: "Home"
-    val headerSurface = lampAccentSurface(lampAccent(lampStage))
-    val onHeader = highContrastContent(headerSurface)
-    val accentFill = MaterialTheme.colorScheme.primary
-    val onAccentFill = highContrastContent(accentFill)
+    val palette = lampShade(lampStage)
+    val headerSurface = palette.header
+    val onHeader = palette.headerText
+    val accentFill = palette.accent
+    val onAccentFill = palette.on
+    val lampBeam = palette.lamp
     val navigateToModule: (String, String?) -> Unit = { module, subTab ->
         when (module) {
             "Sales" -> salesInitialTab = subTab
@@ -211,8 +216,8 @@ private fun BakeryShell(
     ) {
         Scaffold(
             topBar = {
-                Surface(color = headerSurface, shadowElevation = 4.dp) {
-                    Column {
+                Surface(color = headerSurface, shadowElevation = 6.dp) {
+                    Column(modifier = Modifier.statusBarsPadding()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -256,16 +261,23 @@ private fun BakeryShell(
                                 modifier = Modifier.align(Alignment.CenterEnd),
                             )
                         }
+                        // 1dp rim + lamp-beam accent line feeding the surface below.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp)
+                                .height(1.dp)
+                                .background(onHeader.copy(alpha = 0.18f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            onHeader.copy(alpha = 0.12f),
-                                            onHeader.copy(alpha = 0.55f),
-                                            onHeader.copy(alpha = 0.12f),
+                                            Color.Transparent,
+                                            lampBeam.copy(alpha = 0.80f),
+                                            Color.Transparent,
                                         ),
                                     ),
                                 ),
@@ -274,19 +286,41 @@ private fun BakeryShell(
                 }
             },
             bottomBar = {
-                val barSurface = lampWash(lampAccent(lampStage), 0.55f)
-                val onBar = highContrastContent(barSurface)
-                Surface(color = barSurface, shadowElevation = 8.dp) {
-                    Column {
+                val onBar = palette.dark
+                val barRim = palette.dark.copy(alpha = 0.16f)
+                // Translucent lamp-tinted navigation shelf with a 1dp rim and
+                // safe-area padding for gesture / 3-button navigation bars.
+                Surface(
+                    color = palette.background.copy(alpha = 0.92f),
+                    shadowElevation = 8.dp,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.56f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            )
+                            .navigationBarsPadding(),
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp)
+                                .height(1.dp)
+                                .background(barRim),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
                                             Color.Transparent,
-                                            accentFill,
+                                            palette.accent.copy(alpha = 0.85f),
                                             Color.Transparent,
                                         ),
                                     ),
@@ -301,16 +335,37 @@ private fun BakeryShell(
                         ) {
                             destinations.forEach { title ->
                                 val active = title == currentModule
-                                TextButton(
+                                BakeryButton(
                                     onClick = { selectDestination(title) },
-                                    colors = ButtonDefaults.textButtonColors(
+                                    shape = RoundedCornerShape(18.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.buttonColors(
                                         containerColor = if (active) accentFill else Color.Transparent,
-                                        contentColor = if (active) {
-                                            onAccentFill
+                                        contentColor = if (active) onAccentFill else onBar.copy(alpha = 0.80f),
+                                        disabledContainerColor = if (active) {
+                                            accentFill.copy(alpha = 0.5f)
                                         } else {
-                                            onBar.copy(alpha = 0.82f)
+                                            Color.Transparent
                                         },
+                                        disabledContentColor = onBar.copy(alpha = 0.4f),
                                     ),
+                                    lightShadow = if (active) {
+                                        Color.White.copy(alpha = 0.72f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    darkShadow = if (active) {
+                                        Color.Black.copy(alpha = 0.24f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    focusRingColor = if (active) onAccentFill else palette.accent,
+                                    rimColor = if (active) {
+                                        onAccentFill.copy(alpha = 0.28f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    sheen = false,
                                     modifier = Modifier.padding(horizontal = 2.dp),
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -334,7 +389,7 @@ private fun BakeryShell(
                     }
                 }
             },
-            containerColor = AppBackground,
+            containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
             Box(
                 modifier = Modifier
@@ -442,20 +497,20 @@ private fun ShellPageHeader(state: BakeryAppState, currentModule: String) {
             Icon(
                 imageVector = moduleIcon(currentModule),
                 contentDescription = null,
-                tint = BrandPrimary,
+                tint = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(
                     text = "CURRENT DESTINATION",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MutedText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = currentModule,
                     style = BakeryHeadingStyle(
                         base = MaterialTheme.typography.titleLarge,
-                        color = BrandPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                     ),
                 )
             }

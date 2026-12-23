@@ -3,6 +3,7 @@ package com.whitelight.bakery.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +100,7 @@ fun SurfaceCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = BrandPrimary,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     content: @Composable ColumnScope.() -> Unit,
@@ -123,7 +124,7 @@ fun BakeryFormCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = BrandPrimary,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -160,7 +161,7 @@ fun PageHeader(
                 text = title,
                 style = if (compact) MaterialTheme.typography.headlineSmall
                 else MaterialTheme.typography.headlineMedium,
-                color = BrandPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
             )
             if (subtitle != null) {
                 Text(
@@ -203,7 +204,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
             Text(
                 text = text.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = BrandPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -279,9 +280,9 @@ fun StatusPill(text: String, tone: StatusTone = StatusTone.NEUTRAL) {
         StatusTone.WARNING -> com.whitelight.bakery.theme.WarningContainer to com.whitelight.bakery.theme.Warning
         StatusTone.DANGER -> com.whitelight.bakery.theme.DangerContainer to com.whitelight.bakery.theme.Danger
         StatusTone.INFO -> MaterialTheme.colorScheme.primary to
-            com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.primary)
+            MaterialTheme.colorScheme.onPrimary
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.secondaryContainer to
-            com.whitelight.bakery.theme.highContrastContent(MaterialTheme.colorScheme.secondaryContainer)
+            MaterialTheme.colorScheme.onSecondaryContainer
     }
     Surface(
         color = container,
@@ -413,10 +414,12 @@ private fun EmptyStateIllustration() {
 }
 
 /**
- * Horizontally scrollable neumorphic segmented tabs. Each segment is a
- * [BakeryButton] (safe Material 3 click path, dual soft light/dark extrusion,
- * spring press-sink) with a crisp vivid fill + dot when selected. Labels stay
- * single-line and never wrap mid-word.
+ * Horizontally scrollable neumorphic segmented tabs synced to the lamp
+ * palette. The recessed pill track uses the shade foreground/outline tokens;
+ * each segment is a safe [BakeryButton] with dual soft shadows and spring
+ * press-sink. The selected segment lifts onto the exact `--bg` surface with a
+ * crisp accent dot + rim and bold `--d` ink, while idle segments stay
+ * translucent and readable.
  */
 @Composable
 fun SubTabRow(
@@ -424,53 +427,69 @@ fun SubTabRow(
     tabs: List<String>,
     onSelect: (Int) -> Unit,
 ) {
-    val selectedFill = MaterialTheme.colorScheme.primary
-    val selectedInk = MaterialTheme.colorScheme.onPrimary
-    val idleFill = MaterialTheme.colorScheme.secondaryContainer
-    val idleInk = MaterialTheme.colorScheme.onSecondaryContainer
-    Row(
+    val scheme = MaterialTheme.colorScheme
+    val trackFill = scheme.secondaryContainer.copy(alpha = 0.58f)
+    val trackRim = scheme.onBackground.copy(alpha = 0.14f)
+    val selectedFill = scheme.background
+    val selectedInk = scheme.onBackground
+    val selectedDot = scheme.primary
+    val idleFill = scheme.background.copy(alpha = 0.56f)
+    val idleInk = scheme.onBackground.copy(alpha = 0.80f)
+    val trackShape = RoundedCornerShape(30.dp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(trackShape)
+            .background(trackFill)
+            .border(1.dp, trackRim, trackShape),
     ) {
-        tabs.forEachIndexed { index, title ->
-            val selected = selectedTabIndex == index
-            BakeryButton(
-                onClick = { onSelect(index) },
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selected) selectedFill else idleFill,
-                    contentColor = if (selected) selectedInk else idleInk,
-                    disabledContainerColor = idleFill.copy(alpha = 0.55f),
-                    disabledContentColor = idleInk.copy(alpha = 0.55f),
-                ),
-                lightShadow = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
-                darkShadow = Color.Black.copy(alpha = if (selected) 0.34f else 0.20f),
-                focusRingColor = selectedInk,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            tabs.forEachIndexed { index, title ->
+                val selected = selectedTabIndex == index
+                BakeryButton(
+                    onClick = { onSelect(index) },
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) selectedFill else idleFill,
+                        contentColor = if (selected) selectedInk else idleInk,
+                        disabledContainerColor = idleFill.copy(alpha = 0.4f),
+                        disabledContentColor = idleInk.copy(alpha = 0.5f),
+                    ),
+                    lightShadow = Color.White.copy(alpha = if (selected) 0.92f else 0.58f),
+                    darkShadow = Color.Black.copy(alpha = if (selected) 0.32f else 0.18f),
+                    focusRingColor = selectedDot,
+                    rimColor = if (selected) selectedDot.copy(alpha = 0.52f) else selectedInk.copy(alpha = 0.14f),
+                    sheen = false,
                 ) {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(selectedInk),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        if (selected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(selectedDot),
+                            )
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
@@ -519,7 +538,11 @@ fun LoadingState(message: String = "Loading bakery data...") {
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.width(12.dp))
-            Text(text = message, style = MaterialTheme.typography.bodyMedium, color = BrandPrimary)
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }

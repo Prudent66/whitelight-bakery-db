@@ -11,7 +11,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -21,6 +20,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.whitelight.bakery.ui.lamp.LampShade
+import com.whitelight.bakery.ui.lamp.LampShades
 
 private val LagoonInk = Color(0xFF0A0D12)
 private val InkOnDark = Color(0xFFF8FAFC)
@@ -68,8 +69,8 @@ private fun contrastRatio(a: Color, b: Color): Float {
 
 /**
  * Picks near-black or near-white ink, whichever has the stronger contrast on
- * [background]. Keeps drawer, header and badge text legible in every lamp mode,
- * including the white and the vivid amber / cyan / green shades.
+ * [background]. Used for derived helper surfaces; primary lamp surfaces use
+ * the exact `on`, `dark`, `headerText` tokens from the shade table.
  */
 fun highContrastContent(background: Color): Color =
     if (contrastRatio(background, LagoonInk) >= contrastRatio(background, InkOnDark)) {
@@ -80,8 +81,7 @@ fun highContrastContent(background: Color): Color =
 
 /**
  * Mixes the lamp accent into white: [strength] 0 is pure white, 1 is the full
- * accent tone. Used for containers, badges and bars so tints stay deliberately
- * saturated instead of pale washes.
+ * accent tone. Kept for legacy helpers and badges.
  */
 fun lampWash(accent: Color, strength: Float): Color {
     val safeStrength = if (strength.isFinite()) strength.coerceIn(0f, 1f) else 0f
@@ -89,12 +89,7 @@ fun lampWash(accent: Color, strength: Float): Color {
     return boostSaturation(lerp(White, tone, safeStrength), 0.06f)
 }
 
-/**
- * Strong lamp-reactive fill for navigation drawers, sidebars, top bars and
- * cards. Dark shades (blue, pink, off brass) become deep saturated panels
- * paired with light ink; bright shades (white, amber, cyan, green) stay vivid
- * with dark ink. Pair with [highContrastContent] for text and icons.
- */
+/** Strong lamp-reactive fill for legacy calls that only have an accent colour. */
 fun lampAccentSurface(accent: Color): Color {
     val lum = safeLuminance(accent)
     val tone = boostSaturation(accentTone(accent), 0.24f)
@@ -106,65 +101,58 @@ fun lampAccentSurface(accent: Color): Color {
 }
 
 /**
- * Vivid active lamp accent for filled buttons, borders, dots and selected
- * states. Keeps the raw lamp hue at full chroma instead of nudging bright
- * shades toward muddy brown, and relies on [highContrastContent] for ink.
+ * Lamp-tinted card face: the palette `bg` lifted toward white like the
+ * translucent `.card` in `bakery_ui.html`, keeping the shade visible while
+ * preserving the exact dark ink token for readable copy.
  */
-private fun vividAccent(accent: Color): Color = when {
-    safeLuminance(accent) > 0.86f -> lerp(accent, WhiteTone, 0.58f)
-    else -> boostSaturation(accent, 0.22f)
-}
+private fun cardFace(palette: LampShade): Color =
+    boostSaturation(lerp(palette.background, White, 0.68f), 0.04f)
 
-/**
- * Deeper saturated tone for accent-coloured text/icons on light surfaces, so
- * amber, cyan, green and white stay legible without losing their hue. Mixes
- * just enough ink to reach a 4.5:1 contrast ratio against white.
- */
-private fun readableAccent(accent: Color): Color {
-    if (safeLuminance(accent) > 0.86f) return boostSaturation(WhiteReadable, 0.12f)
-    var color = boostSaturation(accent, 0.18f)
-    var steps = 0
-    while (contrastRatio(color, White) < 4.5f && steps < 24) {
-        color = lerp(color, LagoonInk, 0.10f)
-        steps++
-    }
-    return color
-}
+/** Recessed segmented-control track tinted by the lamp background + header. */
+private fun tabTrack(palette: LampShade): Color =
+    boostSaturation(lerp(palette.background, palette.header, 0.18f), 0.06f)
 
-private fun whitelightColorScheme(accent: Color): ColorScheme {
-    val tone = accentTone(accent)
-    val vivid = vividAccent(accent)
-    val readable = readableAccent(accent)
-    // Rich, chroma-boosted lamp containers (instead of pale washes) while the
-    // derived on* inks keep every label comfortably readable.
-    val primaryContainer = boostSaturation(lampWash(accent, 0.60f), 0.06f)
-    val secondaryContainer = boostSaturation(lampWash(accent, 0.80f), 0.04f)
-    val surfaceVariant = boostSaturation(lampWash(accent, 0.36f), 0.06f)
-    val mutedOnVariant = lerp(highContrastContent(surfaceVariant), surfaceVariant, 0.20f)
+private fun whitelightColorScheme(palette: LampShade): ColorScheme {
+    val card = cardFace(palette)
+    val track = tabTrack(palette)
+    val mutedOnVariant = lerp(palette.dark, palette.background, 0.22f)
     return lightColorScheme(
-        primary = vivid,
-        onPrimary = highContrastContent(vivid),
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = highContrastContent(primaryContainer),
-        secondary = readable,
-        onSecondary = highContrastContent(readable),
-        secondaryContainer = secondaryContainer,
-        onSecondaryContainer = highContrastContent(secondaryContainer),
-        tertiary = readable,
-        onTertiary = highContrastContent(readable),
-        background = AppBackground,
-        onBackground = BrandPrimaryDark,
-        surface = White,
-        onSurface = BrandPrimaryDark,
-        surfaceVariant = surfaceVariant,
+        primary = palette.accent,
+        onPrimary = palette.on,
+        primaryContainer = card,
+        onPrimaryContainer = palette.dark,
+        secondary = palette.dark,
+        onSecondary = palette.background,
+        secondaryContainer = track,
+        onSecondaryContainer = palette.dark,
+        tertiary = palette.accent,
+        onTertiary = palette.on,
+        tertiaryContainer = track,
+        onTertiaryContainer = palette.dark,
+        background = palette.background,
+        onBackground = palette.dark,
+        surface = card,
+        onSurface = palette.dark,
+        surfaceVariant = boostSaturation(lerp(palette.background, White, 0.34f), 0.04f),
         onSurfaceVariant = mutedOnVariant,
-        outline = boostSaturation(lerp(tone, LagoonInk, 0.18f), 0.20f),
-        outlineVariant = boostSaturation(lerp(tone, White, 0.48f), 0.16f),
+        outline = lerp(palette.dark, palette.background, 0.38f),
+        outlineVariant = lerp(palette.dark, palette.background, 0.74f),
+        inverseSurface = palette.dark,
+        inverseOnSurface = palette.background,
+        inversePrimary = palette.lamp,
+        surfaceDim = palette.background,
+        surfaceBright = White,
+        surfaceContainerLowest = White,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        surfaceContainerHigh = boostSaturation(lerp(palette.background, White, 0.46f), 0.04f),
+        surfaceContainerHighest = boostSaturation(lerp(palette.background, White, 0.30f), 0.04f),
+        scrim = LagoonInk,
         error = Danger,
         onError = White,
         errorContainer = DangerContainer,
         onErrorContainer = Danger,
-        surfaceTint = accent,
+        surfaceTint = palette.accent,
     )
 }
 
@@ -175,17 +163,18 @@ private val WhitelightShapes = Shapes(
 )
 
 /**
- * Single app-wide Material 3 theme with the Whitelight blue-and-white identity.
- * [accent] is the active in-app lamp shade from local UI preferences and drives
- * interactive controls, containers, borders and surface tint.
+ * Single app-wide Material 3 theme driven by the active seven-token [palette]
+ * from `bakery_ui.html`: accent (`primary`), dark ink (`onBackground`/`onSurface`),
+ * bg (`background`), on (`onPrimary`), header + headerText (used by the shell
+ * and drawer) and lamp (used by the beam/glow).
  */
 @Composable
 fun WhitelightTheme(
-    accent: Color = BrandAccent,
+    palette: LampShade = LampShades.first(),
     content: @Composable () -> Unit,
 ) {
-    val scheme = remember(accent) { whitelightColorScheme(accent) }
-    CompositionLocalProvider(LocalLampAccent provides accent) {
+    val scheme = remember(palette) { whitelightColorScheme(palette) }
+    CompositionLocalProvider(LocalLampAccent provides palette.accent) {
         MaterialTheme(
             colorScheme = scheme,
             typography = Typography(),

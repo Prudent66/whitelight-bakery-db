@@ -11,7 +11,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -20,6 +19,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.whitelight.bakery.desktop.lamp.LampShade
+import com.whitelight.bakery.desktop.lamp.LampShades
 
 // Same blue/white identity as the Android app, tuned for a wide desktop canvas.
 val DesktopPrimary = Color(0xFF1E3A8A)
@@ -44,15 +45,10 @@ val DesktopDangerContainer = Color(0xFFFEE2E2)
 private val LagoonInk = Color(0xFF0A0D12)
 private val InkOnDark = Color(0xFFF8FAFC)
 private val WhiteTone = Color(0xFF64748B)
-private val WhiteReadable = Color(0xFF475569)
 
 /** Raw active lamp accent, kept vivid for in-app emblems and accent tinting. */
 val LocalLampAccent = staticCompositionLocalOf { DesktopAccent }
 
-/**
- * Normalises the near-white lamp shade to a cool slate tone so its containers,
- * borders and badges stay visible instead of washing out against white cards.
- */
 private fun safeLuminance(color: Color): Float =
     if (color.isSpecified) color.luminance().takeIf { it.isFinite() } ?: 0f else 0f
 
@@ -82,8 +78,8 @@ private fun contrastRatio(a: Color, b: Color): Float {
 
 /**
  * Picks near-black or near-white ink, whichever has the stronger contrast on
- * [background]. Keeps sidebar, header and badge text legible in every lamp mode,
- * including the white and the vivid amber / cyan / green shades.
+ * [background]. Used for derived helper surfaces; primary lamp surfaces use
+ * the exact `on`, `dark`, `headerText` tokens from the shade table.
  */
 fun desktopHighContrastContent(background: Color): Color =
     if (contrastRatio(background, LagoonInk) >= contrastRatio(background, InkOnDark)) {
@@ -99,11 +95,7 @@ fun desktopLampWash(accent: Color, strength: Float): Color {
     return boostSaturation(lerp(DesktopWhite, tone, safeStrength), 0.06f)
 }
 
-/**
- * Strong lamp-reactive fill for the desktop sidebar, header bars and cards.
- * Dark shades become deep saturated panels with light ink; bright shades stay
- * vivid with dark ink. Pair with [desktopHighContrastContent] for text/icons.
- */
+/** Strong lamp-reactive fill for legacy calls that only have an accent colour. */
 fun desktopLampAccentSurface(accent: Color): Color {
     val lum = safeLuminance(accent)
     val tone = boostSaturation(accentTone(accent), 0.24f)
@@ -114,55 +106,55 @@ fun desktopLampAccentSurface(accent: Color): Color {
     }
 }
 
-private fun vividAccent(accent: Color): Color = when {
-    safeLuminance(accent) > 0.86f -> lerp(accent, WhiteTone, 0.58f)
-    else -> boostSaturation(accent, 0.22f)
-}
+/** Lamp-tinted card face mirroring the Android `.card` treatment. */
+private fun desktopCardFace(palette: LampShade): Color =
+    boostSaturation(lerp(palette.background, DesktopWhite, 0.68f), 0.04f)
 
-private fun readableAccent(accent: Color): Color {
-    if (safeLuminance(accent) > 0.86f) return boostSaturation(WhiteReadable, 0.12f)
-    var color = boostSaturation(accent, 0.18f)
-    var steps = 0
-    while (contrastRatio(color, DesktopWhite) < 4.5f && steps < 24) {
-        color = lerp(color, LagoonInk, 0.10f)
-        steps++
-    }
-    return color
-}
+/** Recessed tab/track surface tinted by the lamp background + header. */
+private fun desktopTabTrack(palette: LampShade): Color =
+    boostSaturation(lerp(palette.background, palette.header, 0.18f), 0.06f)
 
-private fun desktopColorScheme(accent: Color): ColorScheme {
-    val tone = accentTone(accent)
-    val vivid = vividAccent(accent)
-    val readable = readableAccent(accent)
-    // Rich, chroma-boosted lamp containers instead of pale alpha washes.
-    val primaryContainer = boostSaturation(desktopLampWash(accent, 0.60f), 0.06f)
-    val secondaryContainer = boostSaturation(desktopLampWash(accent, 0.80f), 0.04f)
-    val surfaceVariant = boostSaturation(desktopLampWash(accent, 0.36f), 0.06f)
-    val mutedOnVariant = lerp(desktopHighContrastContent(surfaceVariant), surfaceVariant, 0.20f)
+private fun desktopColorScheme(palette: LampShade): ColorScheme {
+    val card = desktopCardFace(palette)
+    val track = desktopTabTrack(palette)
+    val mutedOnVariant = lerp(palette.dark, palette.background, 0.22f)
     return lightColorScheme(
-        primary = vivid,
-        onPrimary = desktopHighContrastContent(vivid),
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = desktopHighContrastContent(primaryContainer),
-        secondary = readable,
-        onSecondary = desktopHighContrastContent(readable),
-        secondaryContainer = secondaryContainer,
-        onSecondaryContainer = desktopHighContrastContent(secondaryContainer),
-        tertiary = readable,
-        onTertiary = desktopHighContrastContent(readable),
-        background = DesktopBackground,
-        onBackground = DesktopPrimaryDark,
-        surface = DesktopWhite,
-        onSurface = DesktopPrimaryDark,
-        surfaceVariant = surfaceVariant,
+        primary = palette.accent,
+        onPrimary = palette.on,
+        primaryContainer = card,
+        onPrimaryContainer = palette.dark,
+        secondary = palette.dark,
+        onSecondary = palette.background,
+        secondaryContainer = track,
+        onSecondaryContainer = palette.dark,
+        tertiary = palette.accent,
+        onTertiary = palette.on,
+        tertiaryContainer = track,
+        onTertiaryContainer = palette.dark,
+        background = palette.background,
+        onBackground = palette.dark,
+        surface = card,
+        onSurface = palette.dark,
+        surfaceVariant = boostSaturation(lerp(palette.background, DesktopWhite, 0.34f), 0.04f),
         onSurfaceVariant = mutedOnVariant,
-        outline = boostSaturation(lerp(tone, LagoonInk, 0.18f), 0.20f),
-        outlineVariant = boostSaturation(lerp(tone, DesktopWhite, 0.48f), 0.16f),
+        outline = lerp(palette.dark, palette.background, 0.38f),
+        outlineVariant = lerp(palette.dark, palette.background, 0.74f),
+        inverseSurface = palette.dark,
+        inverseOnSurface = palette.background,
+        inversePrimary = palette.lamp,
+        surfaceDim = palette.background,
+        surfaceBright = DesktopWhite,
+        surfaceContainerLowest = DesktopWhite,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        surfaceContainerHigh = boostSaturation(lerp(palette.background, DesktopWhite, 0.46f), 0.04f),
+        surfaceContainerHighest = boostSaturation(lerp(palette.background, DesktopWhite, 0.30f), 0.04f),
+        scrim = LagoonInk,
         error = DesktopDanger,
         onError = DesktopWhite,
         errorContainer = DesktopDangerContainer,
         onErrorContainer = DesktopDanger,
-        surfaceTint = accent,
+        surfaceTint = palette.accent,
     )
 }
 
@@ -172,13 +164,18 @@ private val DesktopShapes = Shapes(
     large = RoundedCornerShape(24.dp),
 )
 
+/**
+ * Desktop twin of the Android theme, driven by the exact seven-token lamp
+ * palette from `bakery_ui.html` so header, cards, tabs and sidebar stay in
+ * lockstep with Android.
+ */
 @Composable
 fun WhitelightDesktopTheme(
-    accent: Color = DesktopAccent,
+    palette: LampShade = LampShades.first(),
     content: @Composable () -> Unit,
 ) {
-    val scheme = remember(accent) { desktopColorScheme(accent) }
-    CompositionLocalProvider(LocalLampAccent provides accent) {
+    val scheme = remember(palette) { desktopColorScheme(palette) }
+    CompositionLocalProvider(LocalLampAccent provides palette.accent) {
         MaterialTheme(
             colorScheme = scheme,
             typography = Typography(),

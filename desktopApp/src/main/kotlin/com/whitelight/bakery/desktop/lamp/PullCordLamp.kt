@@ -1,5 +1,7 @@
 package com.whitelight.bakery.desktop.lamp
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -9,7 +11,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -50,6 +54,7 @@ fun PullCordLamp(
     onClickLabel: String = "Pull the lamp cord",
     reveal: Float = 1f,
     direction: Float = 0f,
+    beamColor: Color = accent,
 ) {
     val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
     val pulsePhase by pulse.animateFloat(
@@ -58,6 +63,20 @@ fun PullCordLamp(
         animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Restart),
         label = "lamp-cord-pulse-phase",
     )
+    val flash = remember { Animatable(0f) }
+    // Every fresh lit shade / cord pull flashes the beam bright and settles to
+    // its steady glow, like `.lamp.lit .beam` in the prototype.
+    LaunchedEffect(lit, beamColor) {
+        if (!lit) {
+            flash.snapTo(0f)
+            return@LaunchedEffect
+        }
+        flash.snapTo(1f)
+        flash.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
+        )
+    }
 
     Box(
         modifier = modifier
@@ -72,6 +91,14 @@ fun PullCordLamp(
             val safePull = if (pull.isFinite()) pull.coerceIn(0f, 2f) else 0f
             val travel = CORD_TRAVEL * safePull
             val illumination = if (lit && reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
+            val flashValue = if (lit && flash.value.isFinite()) flash.value.coerceIn(0f, 1f) else 0f
+            val beamStrength = if (lit) {
+                (illumination * (0.62f + 0.70f * flashValue + 0.16f * illumination))
+                    .let { if (it.isFinite()) it.coerceIn(0f, 1.48f) else 0f }
+            } else {
+                0f
+            }
+            fun beamAlpha(base: Float): Float = (base * beamStrength).coerceIn(0f, 1f)
             val safeDirection = if (direction.isFinite()) direction.coerceIn(-1f, 1f) else 0f
             val headPivot = Offset(92f, 150f)
             // Positive directions swing the beam to the right on screen.
@@ -88,7 +115,7 @@ fun PullCordLamp(
                     drawOval(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.46f * illumination),
+                                beamColor.copy(alpha = beamAlpha(0.46f)),
                                 Color.Transparent,
                             ),
                             center = Offset(poolCenterX, 352f),
@@ -113,9 +140,9 @@ fun PullCordLamp(
                             coneA,
                             Brush.linearGradient(
                                 colorStops = arrayOf(
-                                    0f to accent.copy(alpha = 0.86f * illumination),
-                                    0.55f to accent.copy(alpha = 0.58f * illumination),
-                                    1f to accent.copy(alpha = 0.18f * illumination),
+                                    0f to beamColor.copy(alpha = beamAlpha(0.86f)),
+                                    0.55f to beamColor.copy(alpha = beamAlpha(0.58f)),
+                                    1f to beamColor.copy(alpha = beamAlpha(0.18f)),
                                 ),
                                 start = Offset(0f, 153f),
                                 end = Offset(0f, 352f),
@@ -132,8 +159,8 @@ fun PullCordLamp(
                             coneB,
                             Brush.linearGradient(
                                 colorStops = arrayOf(
-                                    0f to accent.copy(alpha = 0.62f * illumination),
-                                    1f to accent.copy(alpha = 0.06f * illumination),
+                                    0f to beamColor.copy(alpha = beamAlpha(0.62f)),
+                                    1f to beamColor.copy(alpha = beamAlpha(0.06f)),
                                 ),
                                 start = Offset(0f, 153f),
                                 end = Offset(0f, 352f),
@@ -214,7 +241,7 @@ fun PullCordLamp(
                     // Rim, bulb and head joint.
                     drawOval(LampRoom.JointFill, topLeft = Offset(52f, 144.5f), size = Size(80f, 15f))
                     drawOval(
-                        accent,
+                        beamColor,
                         topLeft = Offset(52f, 144.5f),
                         size = Size(80f, 15f),
                         style = Stroke(2f),
@@ -234,7 +261,7 @@ fun PullCordLamp(
                             size = Size(64f, 12f),
                         )
                         drawOval(
-                            accent.copy(alpha = 0.38f * illumination),
+                            beamColor.copy(alpha = beamAlpha(0.42f)),
                             topLeft = Offset(44f, 141.5f),
                             size = Size(96f, 21f),
                         )
@@ -250,7 +277,7 @@ fun PullCordLamp(
                     // Metal rim highlight on the cone opening.
                     if (lit && illumination > 0f) {
                         drawOval(
-                            accent.copy(alpha = 0.55f * illumination),
+                            beamColor.copy(alpha = beamAlpha(0.55f + 0.35f * flashValue)),
                             topLeft = Offset(52f, 149f),
                             size = Size(80f, 8f),
                             style = Stroke(1f, join = StrokeJoin.Round),

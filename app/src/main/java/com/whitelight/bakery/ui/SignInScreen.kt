@@ -83,6 +83,7 @@ import com.whitelight.bakery.ui.lamp.RememberedSignIn
 import com.whitelight.bakery.ui.lamp.WhitelightLampEmblem
 import com.whitelight.bakery.ui.lamp.lampAccent
 import com.whitelight.bakery.ui.lamp.lampBeamDirection
+import com.whitelight.bakery.ui.lamp.lampBeamColor
 import com.whitelight.bakery.ui.lamp.lampBreathe
 import com.whitelight.bakery.ui.lamp.lampFloat
 import com.whitelight.bakery.ui.lamp.nextLampStage
@@ -615,6 +616,7 @@ fun SignInScreen(
                             onPull = { pullCord() },
                             reveal = reveal.value,
                             direction = lampBeamDirection(stage),
+                            beamColor = lampBeamColor(stage),
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
@@ -683,6 +685,7 @@ fun SignInScreen(
                             onPull = { pullCord() },
                             reveal = reveal.value,
                             direction = lampBeamDirection(stage),
+                            beamColor = lampBeamColor(stage),
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
