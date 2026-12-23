@@ -1,11 +1,16 @@
 package com.whitelight.bakery.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -67,9 +73,12 @@ import com.whitelight.bakery.ui.lamp.LAMP_START_STAGE
 import com.whitelight.bakery.ui.lamp.LampDemoStep
 import com.whitelight.bakery.ui.lamp.LampErrorText
 import com.whitelight.bakery.ui.lamp.LampFieldLabel
+import com.whitelight.bakery.ui.lamp.LampConicHalo
+import com.whitelight.bakery.ui.lamp.LampFooterPill
 import com.whitelight.bakery.ui.lamp.LampGlassCard
 import com.whitelight.bakery.ui.lamp.LampLoginDemo
 import com.whitelight.bakery.ui.lamp.LampNoticePill
+import com.whitelight.bakery.ui.lamp.LampPasswordStrengthMeter
 import com.whitelight.bakery.ui.lamp.LampPasswordToggle
 import com.whitelight.bakery.ui.lamp.LampPrimaryButton
 import com.whitelight.bakery.ui.lamp.LampRememberRow
@@ -81,9 +90,9 @@ import com.whitelight.bakery.ui.lamp.LampTextField
 import com.whitelight.bakery.ui.lamp.PullCordLamp
 import com.whitelight.bakery.ui.lamp.RememberedSignIn
 import com.whitelight.bakery.ui.lamp.WhitelightLampEmblem
-import com.whitelight.bakery.ui.lamp.lampAccent
-import com.whitelight.bakery.ui.lamp.lampBeamDirection
-import com.whitelight.bakery.ui.lamp.lampBeamColor
+import com.whitelight.bakery.ui.lamp.loginLampAccent
+import com.whitelight.bakery.ui.lamp.loginLampBeamColor
+import com.whitelight.bakery.ui.lamp.loginLampBeamDirection
 import com.whitelight.bakery.ui.lamp.lampBreathe
 import com.whitelight.bakery.ui.lamp.lampFloat
 import com.whitelight.bakery.ui.lamp.nextLampStage
@@ -129,7 +138,7 @@ fun SignInScreen(
     var stage by remember { mutableStateOf(LAMP_START_STAGE) }
     val cordPull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val accent = lampAccent(stage)
+    val accent = loginLampAccent(stage)
     val lit = stage >= 0
 
     val focusManager = LocalFocusManager.current
@@ -357,26 +366,33 @@ fun SignInScreen(
             Spacer(Modifier.height(10.dp))
         }
 
-        if (registerMode) {
-            LampFieldLabel(
-                "Name",
-                modifier = Modifier.lampFloat(floatPhase, 1.7f, 3f.dp, busyOrError),
-            )
-            Spacer(Modifier.height(6.dp))
-            LampTextField(
-                value = fullName,
-                onValueChange = { fullName = it },
-                placeholder = "Your name",
-                accent = accent,
-                modifier = Modifier
-                    .onFocusChanged { nameFocused = it.isFocused }
-                    .lampFloat(floatPhase, 2.0f, 2.2f.dp, busyOrError || nameFocused),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(
-                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                ),
-            )
-            Spacer(Modifier.height(10.dp))
+        // Sign Up reveals the Name field with a short vertical toggle.
+        AnimatedVisibility(
+            visible = registerMode,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column {
+                LampFieldLabel(
+                    "Name",
+                    modifier = Modifier.lampFloat(floatPhase, 1.7f, 3f.dp, busyOrError),
+                )
+                Spacer(Modifier.height(6.dp))
+                LampTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    placeholder = "Your name",
+                    accent = accent,
+                    modifier = Modifier
+                        .onFocusChanged { nameFocused = it.isFocused }
+                        .lampFloat(floatPhase, 2.0f, 2.2f.dp, busyOrError || nameFocused),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                    ),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
         }
 
         LampFieldLabel(
@@ -412,7 +428,12 @@ fun SignInScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = accent,
                         modifier = Modifier.clickable {
-                            toast = "Ask the owner to reset your password."
+                            val target = email.trim()
+                            toast = if (target.isNotEmpty()) {
+                                "Password reset for $target is handled by the owner."
+                            } else {
+                                "Enter your email, then ask the owner to reset your password."
+                            }
                         },
                     )
                 }
@@ -450,6 +471,14 @@ fun SignInScreen(
                 )
             },
         )
+        if (registerMode) {
+            Spacer(Modifier.height(6.dp))
+            LampPasswordStrengthMeter(
+                password = password,
+                accent = accent,
+                modifier = Modifier.lampFloat(floatPhase, 3.62f, 2.0f.dp, busyOrError),
+            )
+        }
 
         if (!registerMode) {
             Spacer(Modifier.height(4.dp))
@@ -542,7 +571,8 @@ fun SignInScreen(
             val compact = maxWidth < 600.dp
             val horizontalMargin = if (compact) 14.dp else 26.dp
             val verticalMargin = if (compact) 10.dp else 22.dp
-            val maxContentHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(160.dp)
+            val footerReserve = if (wide && lit) 54.dp else 0.dp
+            val maxContentHeight = (maxHeight - verticalMargin * 2 - footerReserve).coerceAtLeast(160.dp)
             val cardPadding = if (compact) 18.dp else 24.dp
             val cardWidth = if (wide) {
                 minOf(400.dp, maxWidth * 0.46f)
@@ -602,12 +632,23 @@ fun SignInScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        WhitelightLampEmblem(
-                            accent = accent,
-                            lit = lit,
-                            reveal = reveal.value,
+                        Box(
                             modifier = Modifier.size(emblemSize),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LampConicHalo(
+                                accent = accent,
+                                lit = lit,
+                                reveal = reveal.value,
+                                modifier = Modifier.requiredSize(emblemSize * 1.38f),
+                            )
+                            WhitelightLampEmblem(
+                                accent = accent,
+                                lit = lit,
+                                reveal = reveal.value,
+                                modifier = Modifier.size(emblemSize),
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
                         PullCordLamp(
                             accent = accent,
@@ -615,8 +656,8 @@ fun SignInScreen(
                             pull = cordPull.value,
                             onPull = { pullCord() },
                             reveal = reveal.value,
-                            direction = lampBeamDirection(stage),
-                            beamColor = lampBeamColor(stage),
+                            direction = loginLampBeamDirection(stage),
+                            beamColor = loginLampBeamColor(stage),
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
@@ -628,20 +669,6 @@ fun SignInScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 letterSpacing = 1.2.sp,
                                 color = LampRoom.Hint,
-                            )
-                        }
-                        if (lit) {
-                            Spacer(Modifier.height(14.dp))
-                            Text(
-                                text = "BAKERY MANAGEMENT",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 3.2.sp,
-                                ),
-                                color = LampRoom.Muted,
-                                modifier = Modifier
-                                    .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                                    .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
                             )
                         }
                     }
@@ -684,18 +711,29 @@ fun SignInScreen(
                             pull = cordPull.value,
                             onPull = { pullCord() },
                             reveal = reveal.value,
-                            direction = lampBeamDirection(stage),
-                            beamColor = lampBeamColor(stage),
+                            direction = loginLampBeamDirection(stage),
+                            beamColor = loginLampBeamColor(stage),
                             modifier = Modifier
                                 .height(lampHeight)
                                 .width(lampHeight * (180f / 268f)),
                         )
-                        WhitelightLampEmblem(
-                            accent = accent,
-                            lit = lit,
-                            reveal = reveal.value,
+                        Box(
                             modifier = Modifier.size(emblemSize),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LampConicHalo(
+                                accent = accent,
+                                lit = lit,
+                                reveal = reveal.value,
+                                modifier = Modifier.requiredSize(emblemSize * 1.38f),
+                            )
+                            WhitelightLampEmblem(
+                                accent = accent,
+                                lit = lit,
+                                reveal = reveal.value,
+                                modifier = Modifier.size(emblemSize),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (lit) {
@@ -731,19 +769,22 @@ fun SignInScreen(
                     }
                     if (lit) {
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "BAKERY MANAGEMENT",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 3.2.sp,
-                            ),
-                            color = LampRoom.Muted,
+                        LampFooterPill(
                             modifier = Modifier
                                 .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
                                 .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
                         )
                     }
                 }
+            }
+            if (wide && lit) {
+                LampFooterPill(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                        .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
+                        .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                )
             }
         }
     }

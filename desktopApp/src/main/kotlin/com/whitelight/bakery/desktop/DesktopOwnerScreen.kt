@@ -65,6 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -75,13 +77,28 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.desktop.lamp.LampHeaderControl
 import com.whitelight.bakery.desktop.lamp.lampShade
 
-/** `.item` glass pill: white 14% -> 4% sheen over the lamp header surface. */
-private val GlassItemFill = Brush.verticalGradient(
-    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)),
-)
+/** Lamp-tinted translucent glass fill used by every sidebar row and button. */
+private fun sidebarGlassFill(onPanel: Color, accent: Color): Brush {
+    val lightPanel = onPanel.red < 0.5f
+    return Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (lightPanel) 0.44f else 0.16f),
+            accent.copy(alpha = if (lightPanel) 0.10f else 0.08f),
+            Color.White.copy(alpha = if (lightPanel) 0.16f else 0.045f),
+        ),
+    )
+}
 
-/** Single sharp 1dp inner top hairline from `.item`. */
-private val GlassItemHairline = Color.White.copy(alpha = 0.27f)
+/** Active accent glass gradient that only moves away from the chosen ink. */
+private fun sidebarActiveGlassFill(accent: Color, ink: Color): Brush {
+    val away = if (ink.luminance() < 0.5f) Color.White else Color.Black
+    val bottom = lerp(accent, away, 0.10f)
+    return Brush.verticalGradient(listOf(accent, bottom))
+}
+
+/** Crisp 1dp inner hairline tuned for dark and light lamp headers. */
+private fun sidebarGlassHairline(onPanel: Color): Color =
+    desktopHighContrastContent(onPanel).copy(alpha = if (onPanel.red < 0.5f) 0.22f else 0.28f)
 
 private data class DesktopModule(
     val title: String,
@@ -236,6 +253,7 @@ private fun DesktopOwnerTopBar(
     val onBar = palette.headerText
     val headerRim = onBar.copy(alpha = 0.22f)
     val headerSheenPhase = rememberLampSheenPhase("desktop-header-sheen")
+    val headerSheenHighlight = lerp(Color.White, palette.accent, 0.35f)
     Surface(color = Color.Transparent, shadowElevation = 0.dp) {
         Column(
             modifier = Modifier
@@ -249,7 +267,7 @@ private fun DesktopOwnerTopBar(
                         ),
                     ),
                 )
-                .lampGlassSheen(headerSheenPhase),
+                .lampGlassSheen(headerSheenPhase, highlight = headerSheenHighlight),
         ) {
             // Crisp 1dp top rim for the clean glass header.
             Box(
@@ -276,6 +294,8 @@ private fun DesktopOwnerTopBar(
                                     imageVector = Icons.Default.ArrowBack,
                                     contentDescription = "Back to Overview",
                                     tint = onBar,
+                                    sheenPhase = headerSheenPhase,
+                                    sheenHighlight = headerSheenHighlight,
                                 )
                             } else {
                                 TextButton(onClick = onHome) {
@@ -412,6 +432,9 @@ private fun DesktopSidebar(
     val onAccentFill = palette.on
     val selectedRowInk = desktopHighContrastContent(accentFill)
     val sidebarSheenPhase = rememberLampSheenPhase("desktop-sidebar-sheen")
+    val sidebarSheenHighlight = lerp(Color.White, accentFill, 0.35f)
+    val itemFill = sidebarGlassFill(onPanel, accentFill)
+    val itemHairline = sidebarGlassHairline(onPanel)
     Row(
         modifier = Modifier
             .width(sidebarWidth)
@@ -433,7 +456,7 @@ private fun DesktopSidebar(
                         ),
                     ),
                 )
-                .lampGlassSheen(sidebarSheenPhase)
+                .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight)
                 .border(1.dp, onPanel.copy(alpha = 0.18f))
                 .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
         ) {
@@ -441,8 +464,14 @@ private fun DesktopSidebar(
                 if (collapsed) {
                     // The collapsed rail is only 68dp wide inside its padding, so the
                     // toggle, brand mark and lamp are stacked instead of competing.
+                    val collapsedHeaderShape = RoundedCornerShape(16.dp)
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(itemFill, collapsedHeaderShape)
+                            .border(1.dp, itemHairline, collapsedHeaderShape)
+                            .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.14f)
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         LampGlassIconButton(
@@ -450,6 +479,8 @@ private fun DesktopSidebar(
                             imageVector = Icons.Default.Menu,
                             contentDescription = "Expand navigation",
                             tint = onPanel,
+                            sheenPhase = sidebarSheenPhase,
+                            sheenHighlight = sidebarSheenHighlight,
                         )
                         WhitelightLogo(size = 54.dp)
                         Spacer(Modifier.height(8.dp))
@@ -461,8 +492,14 @@ private fun DesktopSidebar(
                         )
                     }
                 } else {
+                    val headerShape = RoundedCornerShape(18.dp)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(itemFill, headerShape)
+                            .border(1.dp, itemHairline, headerShape)
+                            .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.14f)
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -497,11 +534,19 @@ private fun DesktopSidebar(
                             imageVector = Icons.Default.MenuOpen,
                             contentDescription = "Collapse navigation",
                             tint = onPanel,
+                            sheenPhase = sidebarSheenPhase,
+                            sheenHighlight = sidebarSheenHighlight,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
+                    val lampRowShape = RoundedCornerShape(14.dp)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(itemFill, lampRowShape)
+                            .border(1.dp, itemHairline, lampRowShape)
+                            .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.12f)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -533,11 +578,6 @@ private fun DesktopSidebar(
                 modules.forEachIndexed { index, module ->
                     val selected = index == selectedTab
                     val itemContent: @Composable () -> Unit = {
-                        val rowFill by animateColorAsState(
-                            targetValue = if (selected) accentFill else Color.Transparent,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "desktop-sidebar-row-fill",
-                        )
                         val rowContent by animateColorAsState(
                             targetValue = if (selected) selectedRowInk else onPanel,
                             animationSpec = tween(durationMillis = 200),
@@ -552,23 +592,34 @@ private fun DesktopSidebar(
                                 vertical = 11.dp,
                             ),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = rowFill,
+                                containerColor = Color.Transparent,
                                 contentColor = rowContent,
-                                disabledContainerColor = rowFill.copy(alpha = 0.55f),
+                                disabledContainerColor = Color.Transparent,
                                 disabledContentColor = rowContent.copy(alpha = 0.55f),
                             ),
-                            containerBrush = if (selected) null else GlassItemFill,
+                            containerBrush = if (selected) {
+                                sidebarActiveGlassFill(accentFill, selectedRowInk)
+                            } else {
+                                itemFill
+                            },
                             lightShadow = Color.Transparent,
                             darkShadow = Color.Black.copy(alpha = if (panelIsLight) 0.26f else 0.36f),
                             tightShadow = true,
                             glassHairline = if (selected) {
-                                selectedRowInk.copy(alpha = 0.30f)
+                                selectedRowInk.copy(alpha = 0.32f)
                             } else {
-                                GlassItemHairline
+                                itemHairline
                             },
                             focusRingColor = if (selected) selectedRowInk else accentFill,
                             rimColor = Color.Transparent,
-                            sheen = false,
+                            sheen = true,
+                            sheenPhase = sidebarSheenPhase,
+                            sheenAlpha = 0.22f,
+                            sheenHighlight = if (selected) {
+                                Color.White
+                            } else {
+                                sidebarSheenHighlight
+                            },
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

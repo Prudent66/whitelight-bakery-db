@@ -34,6 +34,9 @@ import kotlin.math.sin
 /** Full pull distance in the prototype's viewBox units. */
 private const val CORD_TRAVEL = 52f
 
+/** Swinging gold cord bead token from `bakery_login.html`. */
+private val CordBeadGold = Color(0xFFE8B84A)
+
 /**
  * Desk lamp with a clickable pull cord, ported from the prototype SVG.
  *
@@ -56,18 +59,25 @@ fun PullCordLamp(
     direction: Float = 0f,
     beamColor: Color = accent,
 ) {
-    val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
-    val pulsePhase by pulse.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Restart),
-        label = "lamp-cord-pulse-phase",
-    )
+    val reducedMotion = rememberReducedMotion()
+    val pulsePhase: Float = if (reducedMotion) {
+        0f
+    } else {
+        val pulse = rememberInfiniteTransition(label = "lamp-cord-pulse")
+        val pulseValue by pulse.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Restart),
+            label = "lamp-cord-pulse-phase",
+        )
+        if (pulseValue.isFinite()) pulseValue.coerceIn(0f, 1f) else 0f
+    }
+    val swingPhase = rememberLampFloatPhase()
     val flash = remember { Animatable(0f) }
     // Every fresh lit shade / cord pull flashes the beam bright and settles to
     // its steady glow, like `.lamp.lit .beam` in the prototype.
-    LaunchedEffect(lit, beamColor) {
-        if (!lit) {
+    LaunchedEffect(lit, beamColor, reducedMotion) {
+        if (!lit || reducedMotion) {
             flash.snapTo(0f)
             return@LaunchedEffect
         }
@@ -294,25 +304,40 @@ fun PullCordLamp(
                     headPivot.x + (anchorDx * cos(tiltRad) - anchorDy * sin(tiltRad)).toFloat(),
                     headPivot.y + (anchorDx * sin(tiltRad) + anchorDy * cos(tiltRad)).toFloat(),
                 )
+                // Cord anchored to the swivelled rim with a subtle gold-bead swing.
+                val rawSwing = sin(swingPhase.value.takeIf { it.isFinite() } ?: 0f) * 0.14f
+                val safeSwing = if (rawSwing.isFinite()) rawSwing.coerceIn(-0.28f, 0.28f) else 0f
+                val cordLength = (57f * (1f + travel / 59f)).let {
+                    if (it.isFinite()) it.coerceIn(57f, 240f) else 57f
+                }
+                val beadX = (cordAnchor.x + sin(safeSwing) * cordLength)
+                    .let { if (it.isFinite()) it.coerceIn(-64f, 244f) else cordAnchor.x }
+                val beadY = (cordAnchor.y + cos(safeSwing) * cordLength)
+                    .let { if (it.isFinite()) it.coerceIn(0f, 360f) else cordAnchor.y + 57f }
+                val knob = Offset(beadX, beadY)
                 drawLine(
-                    accent,
+                    CordBeadGold.copy(alpha = 0.86f),
                     cordAnchor,
-                    Offset(cordAnchor.x, cordAnchor.y + 57f * (1f + travel / 59f)),
-                    strokeWidth = 1.6f,
+                    knob,
+                    strokeWidth = 1.8f,
                     cap = StrokeCap.Round,
                 )
-                val knob = Offset(cordAnchor.x, cordAnchor.y + 57f + travel)
                 if (!lit) {
                     drawCircle(
-                        accent.copy(alpha = (1f - pulsePhase) * 0.7f),
-                        radius = 7f + 11f * pulsePhase,
+                        CordBeadGold.copy(alpha = ((1f - pulsePhase) * 0.7f).coerceIn(0f, 1f)),
+                        radius = (7f + 11f * pulsePhase).coerceIn(7f, 30f),
                         center = knob,
-                        style = Stroke(1f),
+                        style = Stroke(1.2f),
                     )
                 }
                 drawCircle(LampRoom.KnobFill, radius = 6.5f, center = knob)
-                drawCircle(accent, radius = 6.5f, center = knob, style = Stroke(2f))
-                drawCircle(accent, radius = 2f, center = knob)
+                drawCircle(CordBeadGold, radius = 6.5f, center = knob, style = Stroke(2f))
+                drawCircle(CordBeadGold, radius = 2.2f, center = knob)
+                drawCircle(
+                    Color(0xFFFFF3C4).copy(alpha = 0.82f),
+                    radius = 1.4f,
+                    center = Offset(knob.x - 1.6f, knob.y - 1.8f),
+                )
             }
         }
     }

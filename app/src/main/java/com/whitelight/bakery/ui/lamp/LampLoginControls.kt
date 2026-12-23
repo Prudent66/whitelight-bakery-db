@@ -1,6 +1,9 @@
 package com.whitelight.bakery.ui.lamp
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,12 +38,15 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -49,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.theme.Danger
 import com.whitelight.bakery.theme.highContrastContent
 import com.whitelight.bakery.ui.BakeryButton
+import com.whitelight.bakery.ui.lampGlassSheen
+import com.whitelight.bakery.ui.rememberLampSheenPhase
 
 /**
  * Dark glass card that holds the login / sign-up form. The accent hairline on
@@ -63,28 +72,43 @@ fun LampGlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
+    val sheenPhase = rememberLampSheenPhase("lamp-login-card-sheen")
     Column(
         modifier = modifier
             .shadow(
-                elevation = if (lit) 26.dp else 8.dp,
+                elevation = if (lit) 24.dp else 8.dp,
                 shape = shape,
-                ambientColor = accent.copy(alpha = 0.45f),
-                spotColor = accent.copy(alpha = 0.45f),
+                ambientColor = accent.copy(alpha = 0.36f),
+                spotColor = accent.copy(alpha = 0.36f),
             )
+            .clip(shape)
             .background(
-                Brush.verticalGradient(listOf(LampRoom.PanelTop, LampRoom.Panel)),
+                Brush.verticalGradient(
+                    listOf(
+                        LampRoom.PanelTop.copy(alpha = 0.88f),
+                        LampRoom.Panel.copy(alpha = 0.80f),
+                        LampRoom.Panel.copy(alpha = 0.74f),
+                    ),
+                ),
                 shape,
             )
-            .border(1.dp, LampRoom.Line, shape),
+            .lampGlassSheen(sheenPhase, alpha = 0.07f)
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
     ) {
         Box(
             Modifier
-                .padding(horizontal = 44.dp)
+                .padding(horizontal = 36.dp)
                 .height(1.dp)
                 .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, accent.copy(alpha = 0.9f), Color.Transparent),
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.18f),
+                            accent.copy(alpha = 0.92f),
+                            Color.White.copy(alpha = 0.18f),
+                            Color.Transparent,
+                        ),
                     ),
                 ),
         )
@@ -92,7 +116,7 @@ fun LampGlassCard(
     }
 }
 
-/** Login / Sign Up tabs with the accent underline used by the prototype. */
+/** Frosted segmented Login / Sign Up tabs. */
 @Composable
 fun LampTabs(
     registerMode: Boolean,
@@ -101,27 +125,38 @@ fun LampTabs(
     onSelectSignUp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            LampTab(
-                label = "Login",
-                selected = !registerMode,
-                accent = accent,
-                onClick = onSelectLogin,
-                modifier = Modifier.weight(1f),
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = 0.035f),
+                    ),
+                ),
+                shape,
             )
-            LampTab(
-                label = "Sign Up",
-                selected = registerMode,
-                accent = accent,
-                onClick = onSelectSignUp,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        HorizontalDivider(thickness = 1.dp, color = LampRoom.Line)
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LampTab(
+            label = "Login",
+            selected = !registerMode,
+            accent = accent,
+            onClick = onSelectLogin,
+            modifier = Modifier.weight(1f),
+        )
+        LampTab(
+            label = "Sign Up",
+            selected = registerMode,
+            accent = accent,
+            onClick = onSelectSignUp,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -133,36 +168,41 @@ private fun LampTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    val shape = RoundedCornerShape(9.dp)
+    val activeFill by animateColorAsState(
+        targetValue = if (selected) accent else Color.Transparent,
+        animationSpec = tween(durationMillis = 180),
+        label = "lamp-tab-fill",
+    )
+    val activeInk = highContrastContent(accent)
+    val ink by animateColorAsState(
+        targetValue = if (selected) activeInk else LampRoom.Muted,
+        animationSpec = tween(durationMillis = 180),
+        label = "lamp-tab-ink",
+    )
+    Box(
         modifier = modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(shape)
+            .background(activeFill, shape)
             .toggleable(
                 value = selected,
                 role = Role.Tab,
                 onValueChange = { if (it) onClick() },
             )
-            .padding(top = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) LampRoom.Foreground else LampRoom.Muted,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = ink,
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Clip,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(7.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(
-                    if (selected) accent else Color.Transparent,
-                    RoundedCornerShape(2.dp),
-                ),
         )
     }
 }
@@ -215,16 +255,16 @@ fun LampTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         trailingIcon = trailing,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         textStyle = MaterialTheme.typography.bodyMedium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = LampRoom.Foreground,
             unfocusedTextColor = LampRoom.Foreground,
-            focusedContainerColor = LampRoom.Field,
-            unfocusedContainerColor = LampRoom.Field,
+            focusedContainerColor = LampRoom.Field.copy(alpha = 0.78f),
+            unfocusedContainerColor = LampRoom.Field.copy(alpha = 0.72f),
             cursorColor = accent,
             focusedBorderColor = accent,
-            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+            unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
             errorBorderColor = Danger,
             focusedLabelColor = accent,
             unfocusedLabelColor = LampRoom.Muted,
@@ -283,7 +323,16 @@ fun LampPrimaryButton(
         ),
         lightShadow = Color.White.copy(alpha = 0.24f),
         darkShadow = Color.Black.copy(alpha = 0.62f),
-        focusRingColor = highContrastContent(accent),
+        focusRingColor = Color.White.copy(alpha = 0.88f),
+        glassHairline = Color.White.copy(alpha = 0.34f),
+        sheen = true,
+        sheenAlpha = 0.30f,
+        // Near-white lamp shades need a dark glass highlight to stay visible.
+        sheenHighlight = if (highContrastContent(accent).luminance() < 0.5f) {
+            Color(0xFF0A0D12)
+        } else {
+            Color.White
+        },
     ) {
         Text(
             text = text,
@@ -328,7 +377,7 @@ fun LampRememberRow(
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = LampRoom.InkOnButton,
+                    tint = highContrastContent(accent),
                     modifier = Modifier.size(11.dp),
                 )
             }
@@ -361,6 +410,102 @@ fun LampNoticePill(
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
+    }
+}
+
+/** Four-bar password strength meter shown under the Sign Up password field. */
+@Composable
+fun LampPasswordStrengthMeter(
+    password: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val score = passwordStrengthScore(password)
+    val fraction by animateFloatAsState(
+        targetValue = (score / 4f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 180),
+        label = "lamp-password-strength",
+    )
+    val safeFraction = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
+    val label = when (score) {
+        0 -> "Use 6+ characters"
+        1 -> "Weak password"
+        2 -> "Fair password"
+        3 -> "Good password"
+        else -> "Strong password"
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            repeat(4) { index ->
+                val active = index < score
+                val alpha = if (active) (0.55f + 0.45f * safeFraction).coerceIn(0f, 1f) else 0.16f
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .background(
+                            color = if (active) accent.copy(alpha = alpha) else Color.White.copy(alpha = alpha),
+                            shape = RoundedCornerShape(999.dp),
+                        ),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (score >= 3) accent else LampRoom.Muted,
+        )
+    }
+}
+
+private fun passwordStrengthScore(password: String): Int {
+    if (password.isEmpty()) return 0
+    var score = 0
+    if (password.length >= 6) score++
+    if (password.length >= 10) score++
+    if (password.any { it.isLetter() } && password.any { it.isDigit() }) score++
+    if (password.any { !it.isLetterOrDigit() }) score++
+    return if (score == 0) 1 else score.coerceIn(0, 4)
+}
+
+/** Frosted glass footer pill for the login dashboard. */
+@Composable
+fun LampFooterPill(
+    text: String = "BAKERY MANAGEMENT",
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    val sheenPhase = rememberLampSheenPhase("lamp-footer-sheen")
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 3.2.sp,
+            ),
+            color = LampRoom.Foreground.copy(alpha = 0.82f),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.13f),
+                            Color.White.copy(alpha = 0.04f),
+                        ),
+                    ),
+                    shape,
+                )
+                .lampGlassSheen(sheenPhase, alpha = 0.08f)
+                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+        )
     }
 }
 

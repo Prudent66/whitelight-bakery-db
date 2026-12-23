@@ -95,6 +95,35 @@ val LampShades: List<LampShade> = listOf(
     ),
 )
 
+/**
+ * Login Dashboard lamp cycle from `bakery_login.html`: the active `--c`
+ * accent cycles through white, pink, blue, yellow, cyan, green and gold.
+ * The app shell keeps the shared seven-token table above; the login room uses
+ * these dedicated tokens so its dark radial room matches the prototype.
+ */
+private val LoginLampCycle: List<Color> = listOf(
+    Color(0xFFF1F4FA),
+    Color(0xFFF03C7E),
+    Color(0xFF4A97FF),
+    Color(0xFFFBC02D),
+    Color(0xFF22D3D8),
+    Color(0xFF4ADE80),
+    Color(0xFFC6A94F),
+)
+
+/** Dim gold used by the blackout / switched-off login room. */
+val LoginLampOff: Color = Color(0xFFC6A94F)
+
+/** Active login accent (`--c`) for [stage]; blackout falls back to dim gold. */
+fun loginLampAccent(stage: Int): Color =
+    LoginLampCycle.getOrNull(stage) ?: LoginLampOff
+
+/** Login beam / halo colour; mirrors [loginLampAccent]. */
+fun loginLampBeamColor(stage: Int): Color = loginLampAccent(stage)
+
+/** Login beam aim, reusing the shared stage swivel angles. */
+fun loginLampBeamDirection(stage: Int): Float = lampBeamDirection(stage)
+
 /** Warm brass used while the lamp is switched off. */
 val LampOffGold = Color(0xFFB59A48)
 
@@ -104,12 +133,13 @@ const val LAMP_OFF_STAGE: Int = -1
 /** Default lit stage for the in-app shell when no local preference exists yet. */
 const val LAMP_DEFAULT_STAGE: Int = 0
 
-/** Login starts in blackout; one pull lights the first blue shade. */
+/** Login starts in blackout; one pull lights the first login accent shade. */
 const val LAMP_START_STAGE: Int = LAMP_OFF_STAGE
 
 /**
- * Index reached after one more pull from [stage]. The full cycle is
- * off (-1) -> blue -> white -> amber -> cyan -> pink -> green -> brass -> off.
+ * Index reached after one more pull from [stage]. The shared cycle runs
+ * off (-1) -> 0 -> 1 -> ... -> 6 -> off; the login screen maps indices 0..6
+ * through its dedicated [LoginLampCycle] accent list.
  */
 fun nextLampStage(stage: Int): Int = when {
     stage < LAMP_DEFAULT_STAGE -> LAMP_DEFAULT_STAGE
@@ -163,7 +193,7 @@ fun lampBeamDirection(stage: Int): Float = when (stage) {
 
 /** Dark-room palette ported from the prototype (single dark look by choice). */
 object LampRoom {
-    val Background = Color(0xFF04060A)
+    val Background = Color(0xFF05070A)
     val PanelTop = Color(0xFF0E131B)
     val Panel = Color(0xFF0B0F15)
     val Field = Color(0xFF070A0F)

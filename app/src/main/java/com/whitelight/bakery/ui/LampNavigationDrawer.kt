@@ -41,11 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.whitelight.bakery.theme.highContrastContent
 import com.whitelight.bakery.ui.lamp.LampHeaderControl
 import com.whitelight.bakery.ui.lamp.WhitelightLampEmblem
 import com.whitelight.bakery.ui.lamp.lampIsLit
@@ -53,13 +55,28 @@ import com.whitelight.bakery.ui.lamp.lampShade
 
 private val DrawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
 
-/** `.item` glass pill: white 14% -> 4% sheen over the lamp header surface. */
-private val GlassItemFill = Brush.verticalGradient(
-    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)),
-)
+/** Lamp-tinted translucent glass fill used by every drawer row and button. */
+private fun drawerGlassFill(onPanel: Color, accent: Color): Brush {
+    val lightPanel = isLightPanel(onPanel)
+    return Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (lightPanel) 0.44f else 0.16f),
+            accent.copy(alpha = if (lightPanel) 0.10f else 0.08f),
+            Color.White.copy(alpha = if (lightPanel) 0.16f else 0.045f),
+        ),
+    )
+}
 
-/** Single sharp 1dp inner top hairline from `.item`. */
-private val GlassItemHairline = Color.White.copy(alpha = 0.27f)
+/** Active accent glass gradient that only moves away from the chosen ink. */
+private fun activeRowGlassFill(accent: Color, ink: Color): Brush {
+    val away = if (ink.luminance() < 0.5f) Color.White else Color.Black
+    val bottom = lerp(accent, away, 0.10f)
+    return Brush.verticalGradient(listOf(accent, bottom))
+}
+
+/** Crisp 1dp inner hairline tuned for dark and light lamp headers. */
+private fun drawerGlassHairline(onPanel: Color): Color =
+    highContrastContent(onPanel).copy(alpha = if (isLightPanel(onPanel)) 0.22f else 0.28f)
 
 /**
  * Lamp-reactive navigation drawer synced to the seven-token `bakery_ui.html`
@@ -84,9 +101,12 @@ internal fun LampNavigationDrawer(
     val header = palette.header
     val onBackground = palette.headerText
     val accentFill = palette.accent
-    val onAccent = palette.on
     val scrollState = rememberScrollState()
     val lightPanel = isLightPanel(onBackground)
+    val itemFill = drawerGlassFill(onBackground, accent)
+    val itemHairline = drawerGlassHairline(onBackground)
+    val drawerSheenPhase = rememberLampSheenPhase("lamp-drawer-sheen")
+    val drawerSheenHighlight = lerp(Color.White, accent, 0.35f)
 
     ModalDrawerSheet(
         drawerShape = DrawerShape,
@@ -114,14 +134,21 @@ internal fun LampNavigationDrawer(
                         ),
                     ),
                 )
+                .lampGlassSheen(drawerSheenPhase, highlight = drawerSheenHighlight, alpha = 0.08f)
                 // 1dp crisp rim around the drawer edge.
                 .border(1.dp, onBackground.copy(alpha = 0.24f), DrawerShape)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
+            val headerShape = RoundedCornerShape(18.dp)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(itemFill, headerShape)
+                    .border(1.dp, itemHairline, headerShape)
+                    .lampGlassSheen(drawerSheenPhase, highlight = drawerSheenHighlight, alpha = 0.14f)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 WhitelightLampEmblem(
@@ -154,13 +181,21 @@ internal fun LampNavigationDrawer(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Close navigation drawer",
                     tint = onBackground,
+                    sheenPhase = drawerSheenPhase,
+                    sheenHighlight = drawerSheenHighlight,
                 )
             }
 
             DrawerRule(color = onBackground)
 
+            val lampRowShape = RoundedCornerShape(14.dp)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(itemFill, lampRowShape)
+                    .border(1.dp, itemHairline, lampRowShape)
+                    .lampGlassSheen(drawerSheenPhase, highlight = drawerSheenHighlight, alpha = 0.12f)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -207,6 +242,7 @@ internal fun LampNavigationDrawer(
                         title = title,
                         active = title == currentModule,
                         palette = palette,
+                        sheenPhase = drawerSheenPhase,
                         onClick = { onSelect(title) },
                     )
                 }
@@ -233,14 +269,17 @@ internal fun LampNavigationDrawer(
                     disabledContainerColor = Color.Transparent,
                     disabledContentColor = onBackground.copy(alpha = 0.65f),
                 ),
-                containerBrush = GlassItemFill,
+                containerBrush = itemFill,
                 lightShadow = Color.Transparent,
                 darkShadow = Color.Black.copy(alpha = if (lightPanel) 0.24f else 0.34f),
                 tightShadow = true,
-                glassHairline = GlassItemHairline,
+                glassHairline = itemHairline,
                 focusRingColor = accent,
                 rimColor = Color.Transparent,
-                sheen = false,
+                sheen = true,
+                sheenPhase = drawerSheenPhase,
+                sheenAlpha = 0.22f,
+                sheenHighlight = drawerSheenHighlight,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -287,20 +326,24 @@ private fun LampDrawerRow(
     title: String,
     active: Boolean,
     palette: com.whitelight.bakery.ui.lamp.LampShade,
+    sheenPhase: Float,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
     val onBackground = palette.headerText
     val lightPanel = isLightPanel(onBackground)
-    // Idle rows mirror the translucent white gradient of `.item`, while the
-    // active row fills with the exact lamp accent + `on` ink and a checkmark.
-    val activeFill by animateColorAsState(
-        targetValue = if (active) palette.accent else Color.Transparent,
-        animationSpec = tween(durationMillis = 220),
-        label = "lamp-drawer-row-fill",
-    )
+    val itemFill = drawerGlassFill(onBackground, palette.accent)
+    val itemHairline = drawerGlassHairline(onBackground)
+    val activeInk = highContrastContent(palette.accent)
+    val rowSheenHighlight = if (active) {
+        Color.White
+    } else {
+        lerp(Color.White, palette.accent, 0.35f)
+    }
+    // Idle rows mirror the lamp-tinted glass gradient of `.item`, while the
+    // active row uses a contrast-safe accent glass gradient + checkmark.
     val contentColor by animateColorAsState(
-        targetValue = if (active) palette.on else onBackground,
+        targetValue = if (active) activeInk else onBackground,
         animationSpec = tween(durationMillis = 220),
         label = "lamp-drawer-row-content",
     )
@@ -320,19 +363,26 @@ private fun LampDrawerRow(
             .padding(start = safeInset.dp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = activeFill,
+            containerColor = Color.Transparent,
             contentColor = contentColor,
-            disabledContainerColor = activeFill.copy(alpha = 0.55f),
+            disabledContainerColor = Color.Transparent,
             disabledContentColor = contentColor.copy(alpha = 0.55f),
         ),
-        containerBrush = if (active) null else GlassItemFill,
+        containerBrush = if (active) {
+            activeRowGlassFill(palette.accent, activeInk)
+        } else {
+            itemFill
+        },
         lightShadow = Color.Transparent,
         darkShadow = Color.Black.copy(alpha = if (lightPanel) 0.26f else 0.36f),
         tightShadow = true,
-        glassHairline = if (active) palette.on.copy(alpha = 0.30f) else GlassItemHairline,
-        focusRingColor = if (active) palette.on else palette.accent,
+        glassHairline = if (active) activeInk.copy(alpha = 0.32f) else itemHairline,
+        focusRingColor = if (active) activeInk else palette.accent,
         rimColor = Color.Transparent,
-        sheen = false,
+        sheen = true,
+        sheenPhase = sheenPhase,
+        sheenAlpha = 0.22f,
+        sheenHighlight = rowSheenHighlight,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

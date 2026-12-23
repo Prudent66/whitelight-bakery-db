@@ -50,6 +50,8 @@ internal fun LampGlassIconButton(
     size: Dp = 48.dp,
     cornerRadius: Dp = 14.dp,
     interactionSource: MutableInteractionSource? = null,
+    sheenPhase: Float? = null,
+    sheenHighlight: Color = Color.White,
 ) {
     val fallbackSource = remember { MutableInteractionSource() }
     val source = interactionSource ?: fallbackSource
@@ -62,11 +64,12 @@ internal fun LampGlassIconButton(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.09f),
+                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.07f),
                     ),
                 ),
             )
+            .lampGlassSheen(sheenPhase ?: -1f, highlight = sheenHighlight, alpha = 0.16f)
             .drawWithContent {
                 drawContent()
                 val width = this.size.width

@@ -71,6 +71,9 @@ fun DesktopBakeryButton(
     focusRingColor: Color = MaterialTheme.colorScheme.primary,
     rimColor: Color? = null,
     sheen: Boolean? = null,
+    sheenPhase: Float? = null,
+    sheenAlpha: Float = 0.27f,
+    sheenHighlight: Color = Color.White,
     containerBrush: Brush? = null,
     tightShadow: Boolean = false,
     glassHairline: Color? = null,
@@ -96,25 +99,31 @@ fun DesktopBakeryButton(
         rimColor != null -> rimColor
         else -> desktopHighContrastContent(container).copy(alpha = 0.16f)
     }
-    val sheenEnabled = enabled && (sheen ?: (container == MaterialTheme.colorScheme.primary))
-    val sheenPhase: Float = if (sheenEnabled) {
-        val transition = rememberInfiniteTransition(label = "desktop-bakery-button-sheen")
-        val phase by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = 2600,
-                    delayMillis = 1200,
-                    easing = LinearEasing,
+    // Shared parent sheen can be supplied to keep every drawer/sidebar row
+    // in phase; otherwise primary accents get their own short sweep.
+    val explicitSheen = sheenPhase?.takeIf { it.isFinite() && it >= 0f }?.coerceIn(0f, 1f)
+    val sheenEnabled = explicitSheen == null && enabled && (sheen ?: (container == MaterialTheme.colorScheme.primary))
+    val resolvedSheenPhase: Float = when {
+        !enabled || sheen == false && explicitSheen == null -> -1f
+        explicitSheen != null -> explicitSheen
+        sheenEnabled -> {
+            val transition = rememberInfiniteTransition(label = "desktop-bakery-button-sheen")
+            val phase by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = 2600,
+                        delayMillis = 1200,
+                        easing = LinearEasing,
+                    ),
+                    repeatMode = RepeatMode.Restart,
                 ),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "desktop-bakery-button-sheen-phase",
-        )
-        if (phase.isFinite()) phase.coerceIn(0f, 1f) else 0f
-    } else {
-        -1f
+                label = "desktop-bakery-button-sheen-phase",
+            )
+            if (phase.isFinite()) phase.coerceIn(0f, 1f) else 0f
+        }
+        else -> -1f
     }
 
     Button(
@@ -156,7 +165,9 @@ fun DesktopBakeryButton(
                     layoutDirection = layoutDirection,
                     container = container,
                     press = press,
-                    sheenPhase = sheenPhase,
+                    sheenPhase = resolvedSheenPhase,
+                    sheenAlpha = sheenAlpha,
+                    sheenHighlight = sheenHighlight,
                     glassHairline = glassHairline,
                 )
             },
@@ -313,6 +324,8 @@ private fun DrawScope.drawDesktopButtonFaceFx(
     container: Color,
     press: Float,
     sheenPhase: Float,
+    sheenAlpha: Float = 0.27f,
+    sheenHighlight: Color = Color.White,
     glassHairline: Color? = null,
 ) {
     val width = size.width
@@ -343,7 +356,8 @@ private fun DrawScope.drawDesktopButtonFaceFx(
                 -bandWidth * 2f - skew,
                 width + bandWidth + skew,
             )
-            val sheenAlpha = (0.27f * (1f - 0.30f * safePress)).coerceIn(0f, 1f)
+            val safeSheenAmount = if (sheenAlpha.isFinite()) sheenAlpha.coerceIn(0f, 0.6f) else 0.27f
+            val sheenBandAlpha = (safeSheenAmount * (1f - 0.30f * safePress)).coerceIn(0f, 1f)
             val band = Path().apply {
                 moveTo(center - skew, 0f)
                 lineTo(center + bandWidth - skew, 0f)
@@ -356,7 +370,7 @@ private fun DrawScope.drawDesktopButtonFaceFx(
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color.White.copy(alpha = sheenAlpha),
+                        sheenHighlight.copy(alpha = sheenBandAlpha),
                         Color.Transparent,
                     ),
                     start = Offset(center - bandWidth - skew, 0f),

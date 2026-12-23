@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -216,6 +217,7 @@ private fun BakeryShell(
             topBar = {
                 val headerRim = onHeader.copy(alpha = 0.22f)
                 val headerSheenPhase = rememberLampSheenPhase("lamp-header-sheen")
+                val headerSheenHighlight = lerp(Color.White, accentFill, 0.35f)
                 Surface(color = Color.Transparent, shadowElevation = 0.dp) {
                     Column(
                         modifier = Modifier
@@ -229,7 +231,7 @@ private fun BakeryShell(
                                     ),
                                 ),
                             )
-                            .lampGlassSheen(headerSheenPhase)
+                            .lampGlassSheen(headerSheenPhase, highlight = headerSheenHighlight)
                             .statusBarsPadding(),
                     ) {
                         // Crisp 1dp top rim for the clean glass header.
@@ -252,6 +254,8 @@ private fun BakeryShell(
                                     imageVector = Icons.Default.Menu,
                                     contentDescription = "Open navigation drawer",
                                     tint = onHeader,
+                                    sheenPhase = headerSheenPhase,
+                                    sheenHighlight = headerSheenHighlight,
                                 )
                             }
                             Row(

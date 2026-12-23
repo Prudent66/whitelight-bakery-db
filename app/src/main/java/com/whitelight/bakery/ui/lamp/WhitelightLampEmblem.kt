@@ -53,6 +53,12 @@ fun WhitelightLampEmblem(
             val scale = (1f + 0.015f * illumination * breath).coerceIn(0.9f, 1.1f)
             scaleX = scale
             scaleY = scale
+            // Blackout keeps the logo visible but dimmed until the cord is pulled.
+            alpha = if (lit) {
+                (0.78f + 0.22f * illumination).coerceIn(0f, 1f)
+            } else {
+                0.56f
+            }
         },
     ) {
         val unit = minOf(size.width, size.height) / 300f
