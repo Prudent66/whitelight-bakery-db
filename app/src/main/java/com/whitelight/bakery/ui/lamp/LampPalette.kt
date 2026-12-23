@@ -111,10 +111,10 @@ private val LoginLampCycle: List<Color> = listOf(
     Color(0xFFC6A94F),
 )
 
-/** Dim gold used by the blackout / switched-off login room. */
-val LoginLampOff: Color = Color(0xFFC6A94F)
+/** Neutral white used by the blackout / switched-off login room. */
+val LoginLampOff: Color = Color(0xFFF1F4FA)
 
-/** Active login accent (`--c`) for [stage]; blackout falls back to dim gold. */
+/** Active login accent (`--c`) for [stage]; blackout falls back to neutral white. */
 fun loginLampAccent(stage: Int): Color =
     LoginLampCycle.getOrNull(stage) ?: LoginLampOff
 

@@ -1,7 +1,14 @@
 package com.whitelight.bakery.desktop.lamp
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -9,13 +16,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.unit.dp
-import kotlin.math.PI
+import androidx.compose.ui.graphics.lerp
 
 /**
- * Rotating conic halo around the White Light Bakery emblem on the login
- * dashboard. The sweep is driven by the shared lamp phase; reduced motion
- * freezes the halo at its base angle. Every radius/stroke is finite-clamped.
+ * Rotating conic halo around the White Light Bakery emblem, ported from the
+ * `.halo::before` ring in `bakery_login.html`: two accent arcs sweeping around
+ * the outer 94%..100% mask edge, with an accent bloom behind the logo. The
+ * ring rotates once every 4 seconds; reduced motion freezes it. Hidden while
+ * the lamp is off, and every radius / stroke is finite-clamped.
  */
 @Composable
 fun LampConicHalo(
@@ -24,78 +32,93 @@ fun LampConicHalo(
     reveal: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
-    val phase = rememberLampFloatPhase()
     val reducedMotion = rememberReducedMotion()
+    val rotation: Float = if (reducedMotion) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "lamp-halo-rotate")
+        val angle by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "lamp-halo-angle",
+        )
+        if (angle.isFinite()) angle.coerceIn(0f, 360f) else 0f
+    }
     Canvas(modifier) {
+        if (!lit) return@Canvas
         val width = size.width
         val height = size.height
         if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@Canvas
+        val revealAmount = if (reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
+        if (revealAmount <= 0.002f) return@Canvas
+
         val minDim = minOf(width, height)
         val center = Offset(width / 2f, height / 2f)
-        val radius = (minDim * 0.5f).let { if (it.isFinite()) it.coerceIn(1f, 4096f) else 1f }
-        val motion = phase.value.takeIf { it.isFinite() } ?: 0f
-        val revealAmount = if (reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
-        val strength = (if (lit) 0.34f + 0.66f * revealAmount else 0.34f).coerceIn(0f, 1f)
-        if (strength <= 0.002f) return@Canvas
+        val outerRadius = (minDim * 0.5f).let { if (it.isFinite()) it.coerceIn(1f, 4096f) else 1f }
+        val strength = revealAmount.coerceIn(0f, 1f)
 
-        // Soft accent bloom behind the logo.
-        val glowRadius = (radius * 1.08f).coerceIn(1f, 4096f)
+        // Soft accent bloom behind the logo (box-shadow 0 0 34px --c 55%).
+        val bloomRadius = (outerRadius * 1.28f).coerceIn(1f, 8192f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    accent.copy(alpha = 0.14f * strength),
-                    accent.copy(alpha = 0.05f * strength),
+                    accent.copy(alpha = 0.08f * strength),
+                    accent.copy(alpha = 0.22f * strength),
+                    accent.copy(alpha = 0.42f * strength),
+                    accent.copy(alpha = 0.30f * strength),
+                    accent.copy(alpha = 0.10f * strength),
                     Color.Transparent,
                 ),
                 center = center,
-                radius = glowRadius,
+                radius = bloomRadius,
             ),
-            radius = glowRadius,
+            radius = bloomRadius,
             center = center,
         )
 
-        val rotation = if (reducedMotion) {
-            0f
-        } else {
-            val raw = (motion * 180f / PI.toFloat()) % 360f
-            if (raw.isFinite()) raw else 0f
-        }
-        val ringRadius = (radius * 0.84f).coerceIn(1f, 4096f)
-        val strokeWidth = (2.2.dp.toPx() + 1.0.dp.toPx() * strength)
-            .let { if (it.isFinite()) it.coerceIn(0.8f, 12f) else 2f }
-        val haloColors = listOf(
+        // Masked outer ring: 94%..100% of the radius.
+        val ringWidth = (outerRadius * 0.06f).coerceIn(2f, 14f)
+        val ringRadius = (outerRadius - ringWidth * 0.5f).coerceIn(1f, 4096f)
+        val accentBright = lerp(accent, Color.White, 0.14f)
+        val ringColors = listOf(
             Color.Transparent,
-            accent.copy(alpha = 0.16f * strength),
-            accent.copy(alpha = 0.84f * strength),
-            Color.White.copy(alpha = 0.55f * strength),
-            accent.copy(alpha = 0.30f * strength),
+            accent.copy(alpha = 0.20f * strength),
+            accentBright.copy(alpha = 0.94f * strength),
+            accent.copy(alpha = 0.34f * strength),
+            Color.Transparent,
+            Color.Transparent,
+            accent.copy(alpha = 0.18f * strength),
+            accentBright.copy(alpha = 0.88f * strength),
+            accent.copy(alpha = 0.42f * strength),
+            accent.copy(alpha = 0.10f * strength),
+            Color.Transparent,
             Color.Transparent,
         )
+        val glowColors = ringColors.map { it.copy(alpha = it.alpha * 0.20f) }
+
         withTransform({ rotate(rotation, center) }) {
+            // Layered soft glow strokes behind the crisp conic ring.
             drawCircle(
-                brush = Brush.sweepGradient(haloColors, center),
+                brush = Brush.sweepGradient(glowColors, center),
                 radius = ringRadius,
                 center = center,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                style = Stroke(width = (ringWidth * 3.8f).coerceIn(1f, 48f), cap = StrokeCap.Round),
             )
-        }
-        withTransform({ rotate((rotation * 0.55f + 140f) % 360f, center) }) {
             drawCircle(
-                brush = Brush.sweepGradient(
-                    listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = 0.30f * strength),
-                        accent.copy(alpha = 0.42f * strength),
-                        Color.Transparent,
-                    ),
-                    center,
-                ),
-                radius = (ringRadius * 0.92f).coerceIn(1f, 4096f),
+                brush = Brush.sweepGradient(glowColors, center),
+                radius = ringRadius,
                 center = center,
-                style = Stroke(
-                    width = (strokeWidth * 0.55f).coerceIn(0.5f, 6f),
-                    cap = StrokeCap.Round,
-                ),
+                style = Stroke(width = (ringWidth * 2.0f).coerceIn(1f, 28f), cap = StrokeCap.Round),
+            )
+            drawCircle(
+                brush = Brush.sweepGradient(ringColors, center),
+                radius = ringRadius,
+                center = center,
+                style = Stroke(width = ringWidth, cap = StrokeCap.Round),
             )
         }
     }

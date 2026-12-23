@@ -2,6 +2,7 @@ package com.whitelight.bakery.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.keyframes
@@ -299,28 +300,39 @@ fun SignInScreen(
         }
     }
 
+    val heroShift by animateFloatAsState(
+        targetValue = if (lit) 0f else 1f,
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            tween(durationMillis = 700, easing = FastOutSlowInEasing)
+        },
+        label = "lamp-hero-shift",
+    )
+
     val formContent: @Composable ColumnScope.() -> Unit = {
         Text(
             text = if (registerMode) "Sign Up" else "WHITE LIGHT BAKERY",
             style = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp,
+                fontWeight = FontWeight.Bold,
+                fontSize = 23.sp,
+                letterSpacing = 0.sp,
             ),
             color = LampRoom.Foreground,
-            modifier = Modifier.lampFloat(floatPhase, 0.55f, 4f.dp, busyOrError),
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .lampFloat(floatPhase, 0f, 3.5f.dp, busyOrError),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "STAFF ACCESS",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 2.6.sp,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                ),
                 color = accent,
                 modifier = Modifier.weight(1f),
             )
@@ -330,26 +342,25 @@ fun SignInScreen(
                     .background(accent, CircleShape),
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             text = if (registerMode) {
                 "Create an account to get started"
             } else {
                 "Log in to continue to your account"
             },
-            style = MaterialTheme.typography.bodySmall,
-            color = LampRoom.Muted,
-            modifier = Modifier.lampFloat(floatPhase, 1.0f, 3f.dp, busyOrError),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+            color = LampRoom.Foreground.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
+        Spacer(Modifier.height(12.dp))
         LampTabs(
             registerMode = registerMode,
             accent = accent,
             onSelectLogin = { switchMode(false) },
             onSelectSignUp = { switchMode(true) },
-            modifier = Modifier.lampFloat(floatPhase, 1.35f, 2.2f.dp, busyOrError),
         )
-        Spacer(Modifier.height(if (imeVisible) 8.dp else 14.dp))
+        Spacer(Modifier.height(12.dp))
 
         if (!state.hasConfig && !configNoticeDismissed) {
             Text(
@@ -358,12 +369,11 @@ fun SignInScreen(
                 color = LampRoom.Foreground,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .lampFloat(floatPhase, 1.55f, 2.0f.dp, busyOrError)
                     .background(LampRoom.Field, RoundedCornerShape(10.dp))
                     .clickable { configNoticeDismissed = true }
                     .padding(12.dp),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
         // Sign Up reveals the Name field with a short vertical toggle.
@@ -373,41 +383,29 @@ fun SignInScreen(
             exit = fadeOut() + shrinkVertically(),
         ) {
             Column {
-                LampFieldLabel(
-                    "Name",
-                    modifier = Modifier.lampFloat(floatPhase, 1.7f, 3f.dp, busyOrError),
-                )
+                LampFieldLabel("Name")
                 Spacer(Modifier.height(6.dp))
                 LampTextField(
                     value = fullName,
                     onValueChange = { fullName = it },
                     placeholder = "Your name",
                     accent = accent,
-                    modifier = Modifier
-                        .onFocusChanged { nameFocused = it.isFocused }
-                        .lampFloat(floatPhase, 2.0f, 2.2f.dp, busyOrError || nameFocused),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(
                         onNext = { focusManager.moveFocus(FocusDirection.Down) },
                     ),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
 
-        LampFieldLabel(
-            "Email",
-            modifier = Modifier.lampFloat(floatPhase, 2.35f, 3f.dp, busyOrError),
-        )
+        LampFieldLabel("Email")
         Spacer(Modifier.height(6.dp))
         LampTextField(
             value = email,
             onValueChange = { email = it },
             placeholder = "Enter your email",
             accent = accent,
-            modifier = Modifier
-                .onFocusChanged { emailFocused = it.isFocused }
-                .lampFloat(floatPhase, 2.65f, 2.2f.dp, busyOrError || emailFocused),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -416,38 +414,15 @@ fun SignInScreen(
                 onNext = { focusManager.moveFocus(FocusDirection.Down) },
             ),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        LampFieldLabel(
-            text = "Password",
-            modifier = Modifier.lampFloat(floatPhase, 3.0f, 3f.dp, busyOrError),
-            trailing = {
-                if (!registerMode) {
-                    Text(
-                        text = "Forgot?",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent,
-                        modifier = Modifier.clickable {
-                            val target = email.trim()
-                            toast = if (target.isNotEmpty()) {
-                                "Password reset for $target is handled by the owner."
-                            } else {
-                                "Enter your email, then ask the owner to reset your password."
-                            }
-                        },
-                    )
-                }
-            },
-        )
+        LampFieldLabel("Password")
         Spacer(Modifier.height(6.dp))
         LampTextField(
             value = password,
             onValueChange = { password = it },
             placeholder = if (registerMode) "Create password" else "Enter password",
             accent = accent,
-            modifier = Modifier
-                .onFocusChanged { passwordFocused = it.isFocused }
-                .lampFloat(floatPhase, 3.3f, 2.2f.dp, busyOrError || passwordFocused),
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
             } else {
@@ -471,28 +446,45 @@ fun SignInScreen(
                 )
             },
         )
+        Spacer(Modifier.height(12.dp))
+
         if (registerMode) {
-            Spacer(Modifier.height(6.dp))
             LampPasswordStrengthMeter(
                 password = password,
                 accent = accent,
-                modifier = Modifier.lampFloat(floatPhase, 3.62f, 2.0f.dp, busyOrError),
             )
-        }
-
-        if (!registerMode) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(12.dp))
+        } else {
             LampRememberRow(
                 checked = rememberMe,
                 accent = accent,
                 onCheckedChange = { rememberMe = it },
-                modifier = Modifier.lampFloat(floatPhase, 3.85f, 2.0f.dp, busyOrError),
+                trailing = {
+                    Text(
+                        text = "Forgot?",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        color = accent,
+                        modifier = Modifier
+                            .clickable {
+                                val target = email.trim()
+                                toast = if (target.isNotEmpty()) {
+                                    "Password reset for $target is handled by the owner."
+                                } else {
+                                    "Enter your email, then ask the owner to reset your password."
+                                }
+                            }
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                    )
+                },
             )
+            Spacer(Modifier.height(12.dp))
         }
 
-        LampErrorText(submitError)
+        if (submitError != null) {
+            LampErrorText(submitError)
+            Spacer(Modifier.height(6.dp))
+        }
         notice?.let { message ->
-            Spacer(Modifier.height(8.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
@@ -502,9 +494,8 @@ fun SignInScreen(
                     .background(LampRoom.Field, RoundedCornerShape(10.dp))
                     .padding(12.dp),
             )
+            Spacer(Modifier.height(12.dp))
         }
-
-        Spacer(Modifier.height(6.dp))
         if (busy) {
             LinearProgressIndicator(
                 modifier = Modifier
@@ -525,30 +516,39 @@ fun SignInScreen(
             accent = accent,
             enabled = !busy && state.hasConfig,
             onClick = { if (registerMode) attemptRegister() else attemptSignIn() },
-            modifier = Modifier.lampFloat(
-                floatPhase,
-                4.55f,
-                5f.dp,
-                busyOrError || submitPressed,
-            ),
             interactionSource = submitInteraction,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             text = if (registerMode) {
                 "New accounts are reviewed by the owner"
             } else {
                 "Authorized staff only"
             },
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 2.2.sp,
-            color = LampRoom.Placeholder,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lampFloat(floatPhase, 5.0f, 2.6f.dp, busyOrError),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+            color = LampRoom.Foreground.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(6.dp))
-        LampNoticePill(text = toast, accent = accent)
+        LampNoticePill(
+            text = toast,
+            accent = accent,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+
+    val card: @Composable (Modifier) -> Unit = { cardModifier ->
+        LampGlassCard(
+            accent = accent,
+            lit = lit,
+            modifier = cardModifier,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                content = formContent,
+            )
+        }
     }
 
     Box(
@@ -557,200 +557,98 @@ fun SignInScreen(
             .background(LampRoom.Background)
             .imePadding(),
     ) {
-        LampRoomBackdrop(
-            accent = accent,
-            lit = lit,
-            reveal = reveal.value,
-            modifier = Modifier.matchParentSize(),
-        )
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.TopCenter,
         ) {
-            val wide = maxWidth >= 780.dp
-            val compact = maxWidth < 600.dp
-            val horizontalMargin = if (compact) 14.dp else 26.dp
-            val verticalMargin = if (compact) 10.dp else 22.dp
-            val footerReserve = if (wide && lit) 54.dp else 0.dp
-            val maxContentHeight = (maxHeight - verticalMargin * 2 - footerReserve).coerceAtLeast(160.dp)
-            val cardPadding = if (compact) 18.dp else 24.dp
-            val cardWidth = if (wide) {
-                minOf(400.dp, maxWidth * 0.46f)
-            } else {
-                (maxWidth - horizontalMargin * 2).coerceIn(0.dp, 440.dp)
+            val appWidth = minOf(maxWidth, 430.dp)
+            val offShift = (maxHeight * 0.26f).let {
+                if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
             }
-            val lampHeight = if (wide) {
-                minOf(maxHeight * 0.44f, 380.dp)
-            } else {
-                minOf(maxHeight * 0.22f, 140.dp)
+            val hintTop = (maxHeight * 0.28f).let {
+                if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
             }
-            // Enlarged brand emblem: the WHITE LIGHT BAKERY mark is the hero of
-            // the login room in both the wide and compact layouts.
-            val emblemSize = if (wide) {
-                minOf(maxHeight * 0.42f, 292.dp)
-            } else {
-                minOf(maxHeight * 0.27f, 160.dp)
-            }
-
-            val card: @Composable (Modifier) -> Unit = { cardModifier ->
-                LampGlassCard(
+            Box(
+                modifier = Modifier
+                    .width(appWidth)
+                    .fillMaxHeight(),
+            ) {
+                LampRoomBackdrop(
                     accent = accent,
                     lit = lit,
-                    modifier = cardModifier,
-                ) {
-                    Box {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(scrollState)
-                                .padding(horizontal = cardPadding, vertical = cardPadding),
-                            content = formContent,
-                        )
-                        val progress = if (scrollState.maxValue > 0) {
-                            scrollState.value.toFloat() / scrollState.maxValue
-                        } else {
-                            0f
-                        }
-                        VerticalScrollIndicator(
-                            progress = progress,
-                            viewportPx = with(density) { maxContentHeight.toPx() },
-                            maxScrollPx = scrollState.maxValue,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .fillMaxHeight(),
-                        )
-                    }
-                }
-            }
-
-            if (wide) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(44.dp),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier.size(emblemSize),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            LampConicHalo(
-                                accent = accent,
-                                lit = lit,
-                                reveal = reveal.value,
-                                modifier = Modifier.requiredSize(emblemSize * 1.38f),
-                            )
-                            WhitelightLampEmblem(
-                                accent = accent,
-                                lit = lit,
-                                reveal = reveal.value,
-                                modifier = Modifier.size(emblemSize),
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        PullCordLamp(
-                            accent = accent,
-                            lit = lit,
-                            pull = cordPull.value,
-                            onPull = { pullCord() },
-                            reveal = reveal.value,
-                            direction = loginLampBeamDirection(stage),
-                            beamColor = loginLampBeamColor(stage),
-                            modifier = Modifier
-                                .height(lampHeight)
-                                .width(lampHeight * (180f / 268f)),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        if (!lit) {
-                            Text(
-                                text = "Pull the cord to light up",
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 1.2.sp,
-                                color = LampRoom.Hint,
-                            )
-                        }
-                    }
-                    if (lit) {
-                        card(
-                            Modifier
-                                .width(cardWidth)
-                                .heightIn(max = maxContentHeight)
-                                .graphicsLayer {
-                                    val shakeValue = shake.value.takeIf { it.isFinite() } ?: 0f
-                                    val revealValue = reveal.value
-                                        .takeIf { it.isFinite() }
-                                        ?.coerceIn(0f, 1f)
-                                        ?: 0f
-                                    translationX = shakeValue.coerceIn(-24f, 24f)
-                                    alpha = revealValue
-                                    translationY = (1f - revealValue) * 28.dp.toPx()
-                                    val cardScale = (0.97f + 0.03f * revealValue).coerceIn(0.9f, 1f)
-                                    scaleX = cardScale
-                                    scaleY = cardScale
-                                },
-                        )
-                    }
-                }
-            } else {
+                    reveal = reveal.value,
+                    modifier = Modifier.matchParentSize(),
+                )
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .verticalScroll(pageScrollState)
-                        .padding(horizontal = horizontalMargin, vertical = verticalMargin),
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 14.dp, bottom = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    // .top: lamp on the left, halo-ringed emblem on the right.
+                    // Blackout translates the whole hero down by 26vh.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(170.dp)
+                            .graphicsLayer {
+                                val shift = if (heroShift.isFinite()) heroShift.coerceIn(0f, 1f) else 0f
+                                translationY = shift * offShift.toPx()
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        PullCordLamp(
-                            accent = accent,
-                            lit = lit,
-                            pull = cordPull.value,
-                            onPull = { pullCord() },
-                            reveal = reveal.value,
-                            direction = loginLampBeamDirection(stage),
-                            beamColor = loginLampBeamColor(stage),
-                            modifier = Modifier
-                                .height(lampHeight)
-                                .width(lampHeight * (180f / 268f)),
-                        )
-                        Box(
-                            modifier = Modifier.size(emblemSize),
-                            contentAlignment = Alignment.Center,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            LampConicHalo(
+                            PullCordLamp(
                                 accent = accent,
                                 lit = lit,
+                                pull = cordPull.value,
+                                onPull = { pullCord() },
                                 reveal = reveal.value,
-                                modifier = Modifier.requiredSize(emblemSize * 1.38f),
+                                direction = loginLampBeamDirection(stage),
+                                beamColor = loginLampBeamColor(stage),
+                                modifier = Modifier
+                                    .width(132.dp)
+                                    .height(160.dp),
                             )
-                            WhitelightLampEmblem(
-                                accent = accent,
-                                lit = lit,
-                                reveal = reveal.value,
-                                modifier = Modifier.size(emblemSize),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(154.dp)
+                                    .lampFloat(floatPhase, 0.3f, 4.dp, paused = false),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LampConicHalo(
+                                    accent = accent,
+                                    lit = lit,
+                                    reveal = reveal.value,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                                WhitelightLampEmblem(
+                                    accent = accent,
+                                    lit = lit,
+                                    reveal = reveal.value,
+                                    modifier = Modifier.size(140.dp),
+                                )
+                            }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+
                     if (lit) {
-                        // The compact layout scrolls the whole page, which measures its
-                        // children with unbounded height. Bound the card here so the
-                        // inner verticalScroll always has a finite viewport constraint.
                         card(
                             Modifier
-                                .width(cardWidth)
-                                .heightIn(max = maxContentHeight)
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
                                 .graphicsLayer {
-                                    val shakeValue = shake.value.takeIf { it.isFinite() } ?: 0f
-                                    val revealValue = reveal.value
-                                        .takeIf { it.isFinite() }
-                                        ?.coerceIn(0f, 1f)
-                                        ?: 0f
-                                    translationX = shakeValue.coerceIn(-24f, 24f)
+                                    val shakeValue = shake.value.takeIf { it.isFinite() }
+                                        ?.coerceIn(-24f, 24f) ?: 0f
+                                    val revealValue = reveal.value.takeIf { it.isFinite() }
+                                        ?.coerceIn(0f, 1f) ?: 0f
+                                    translationX = shakeValue
                                     alpha = revealValue
                                     translationY = (1f - revealValue) * 28.dp.toPx()
                                     val cardScale = (0.97f + 0.03f * revealValue).coerceIn(0.9f, 1f)
@@ -758,33 +656,27 @@ fun SignInScreen(
                                     scaleY = cardScale
                                 },
                         )
+                        Spacer(Modifier.height(16.dp))
+                        LampFooterPill(accent = accent)
                     } else {
+                        Spacer(Modifier.height(hintTop))
                         Text(
                             text = "Pull the cord to light up",
-                            style = MaterialTheme.typography.labelMedium,
-                            letterSpacing = 1.4.sp,
-                            color = LampRoom.Hint,
-                            modifier = Modifier.padding(vertical = 18.dp),
-                        )
-                    }
-                    if (lit) {
-                        Spacer(Modifier.height(8.dp))
-                        LampFooterPill(
-                            modifier = Modifier
-                                .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                                .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.Normal,
+                            ),
+                            color = LampRoom.Foreground.copy(alpha = 0.6f),
+                            modifier = Modifier.lampBreathe(
+                                phase = floatPhase,
+                                offset = 1.5f,
+                                paused = false,
+                                amount = 0.03f,
+                            ),
                         )
                     }
                 }
-            }
-            if (wide && lit) {
-                LampFooterPill(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
-                        .lampFloat(floatPhase, 5.2f, 4.5f.dp, busyOrError)
-                        .lampBreathe(floatPhase, 5.2f, paused = busyOrError),
-                )
             }
         }
     }
