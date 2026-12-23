@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
@@ -53,6 +52,14 @@ import com.whitelight.bakery.ui.lamp.lampIsLit
 import com.whitelight.bakery.ui.lamp.lampShade
 
 private val DrawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
+
+/** `.item` glass pill: white 14% -> 4% sheen over the lamp header surface. */
+private val GlassItemFill = Brush.verticalGradient(
+    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)),
+)
+
+/** Single sharp 1dp inner top hairline from `.item`. */
+private val GlassItemHairline = Color.White.copy(alpha = 0.27f)
 
 /**
  * Lamp-reactive navigation drawer synced to the seven-token `bakery_ui.html`
@@ -142,13 +149,12 @@ internal fun LampNavigationDrawer(
                         color = onBackground.copy(alpha = 0.74f),
                     )
                 }
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close navigation drawer",
-                        tint = onBackground,
-                    )
-                }
+                LampGlassIconButton(
+                    onClick = onClose,
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close navigation drawer",
+                    tint = onBackground,
+                )
             }
 
             DrawerRule(color = onBackground)
@@ -216,22 +222,24 @@ internal fun LampNavigationDrawer(
                 color = onBackground.copy(alpha = 0.80f),
                 modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
             )
-            val signOutFill = Color.White.copy(alpha = if (lightPanel) 0.24f else 0.10f)
             BakeryButton(
                 onClick = onSignOut,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = signOutFill,
+                    containerColor = Color.Transparent,
                     contentColor = onBackground,
-                    disabledContainerColor = signOutFill.copy(alpha = 0.5f),
+                    disabledContainerColor = Color.Transparent,
                     disabledContentColor = onBackground.copy(alpha = 0.65f),
                 ),
-                lightShadow = Color.White.copy(alpha = rowLightShadow(onBackground)),
-                darkShadow = Color.Black.copy(alpha = rowDarkShadow(onBackground)),
+                containerBrush = GlassItemFill,
+                lightShadow = Color.Transparent,
+                darkShadow = Color.Black.copy(alpha = if (lightPanel) 0.24f else 0.34f),
+                tightShadow = true,
+                glassHairline = GlassItemHairline,
                 focusRingColor = accent,
-                rimColor = onBackground.copy(alpha = 0.18f),
+                rimColor = Color.Transparent,
                 sheen = false,
             ) {
                 Row(
@@ -274,12 +282,6 @@ private fun isLightPanel(onBackground: Color): Boolean {
     return lum.isFinite() && lum < 0.5f
 }
 
-private fun rowLightShadow(onBackground: Color): Float =
-    if (isLightPanel(onBackground)) 0.28f else 0.84f
-
-private fun rowDarkShadow(onBackground: Color): Float =
-    if (isLightPanel(onBackground)) 0.44f else 0.24f
-
 @Composable
 private fun LampDrawerRow(
     title: String,
@@ -292,9 +294,8 @@ private fun LampDrawerRow(
     val lightPanel = isLightPanel(onBackground)
     // Idle rows mirror the translucent white gradient of `.item`, while the
     // active row fills with the exact lamp accent + `on` ink and a checkmark.
-    val idleFill = Color.White.copy(alpha = if (lightPanel) 0.24f else 0.12f)
-    val rowFill by animateColorAsState(
-        targetValue = if (active) palette.accent else idleFill,
+    val activeFill by animateColorAsState(
+        targetValue = if (active) palette.accent else Color.Transparent,
         animationSpec = tween(durationMillis = 220),
         label = "lamp-drawer-row-fill",
     )
@@ -319,19 +320,18 @@ private fun LampDrawerRow(
             .padding(start = safeInset.dp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = rowFill,
+            containerColor = activeFill,
             contentColor = contentColor,
-            disabledContainerColor = rowFill.copy(alpha = 0.55f),
+            disabledContainerColor = activeFill.copy(alpha = 0.55f),
             disabledContentColor = contentColor.copy(alpha = 0.55f),
         ),
-        lightShadow = Color.White.copy(
-            alpha = if (active) rowLightShadow(onBackground) else rowLightShadow(onBackground) * 0.8f,
-        ),
-        darkShadow = Color.Black.copy(
-            alpha = if (active) rowDarkShadow(onBackground) else rowDarkShadow(onBackground) * 0.7f,
-        ),
+        containerBrush = if (active) null else GlassItemFill,
+        lightShadow = Color.Transparent,
+        darkShadow = Color.Black.copy(alpha = if (lightPanel) 0.26f else 0.36f),
+        tightShadow = true,
+        glassHairline = if (active) palette.on.copy(alpha = 0.30f) else GlassItemHairline,
         focusRingColor = if (active) palette.on else palette.accent,
-        rimColor = if (active) palette.on.copy(alpha = 0.30f) else onBackground.copy(alpha = 0.16f),
+        rimColor = Color.Transparent,
         sheen = false,
     ) {
         Row(

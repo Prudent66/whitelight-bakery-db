@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +74,14 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.desktop.lamp.LampHeaderControl
 import com.whitelight.bakery.desktop.lamp.lampShade
+
+/** `.item` glass pill: white 14% -> 4% sheen over the lamp header surface. */
+private val GlassItemFill = Brush.verticalGradient(
+    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)),
+)
+
+/** Single sharp 1dp inner top hairline from `.item`. */
+private val GlassItemHairline = Color.White.copy(alpha = 0.27f)
 
 private data class DesktopModule(
     val title: String,
@@ -227,8 +234,28 @@ private fun DesktopOwnerTopBar(
     val palette = lampShade(lampStage)
     val barSurface = palette.header
     val onBar = palette.headerText
-    Surface(color = barSurface, shadowElevation = 6.dp) {
-        Column {
+    val headerRim = onBar.copy(alpha = 0.22f)
+    Surface(color = Color.Transparent, shadowElevation = 0.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            barSurface.copy(alpha = 0.96f),
+                            barSurface.copy(alpha = 0.92f),
+                            barSurface.copy(alpha = 0.88f),
+                        ),
+                    ),
+                ),
+        ) {
+            // Crisp 1dp top rim for the clean glass header.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(headerRim),
+            )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 900.dp
                 val veryCompact = maxWidth < 760.dp
@@ -242,13 +269,12 @@ private fun DesktopOwnerTopBar(
                     Box(modifier = Modifier.align(Alignment.CenterStart)) {
                         if (selectedTitle != "Overview") {
                             if (veryCompact) {
-                                IconButton(onClick = onHome) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowBack,
-                                        contentDescription = "Back to Overview",
-                                        tint = onBar,
-                                    )
-                                }
+                                LampGlassIconButton(
+                                    onClick = onHome,
+                                    imageVector = Icons.Default.ArrowBack,
+                                    contentDescription = "Back to Overview",
+                                    tint = onBar,
+                                )
                             } else {
                                 TextButton(onClick = onHome) {
                                     Icon(
@@ -333,12 +359,12 @@ private fun DesktopOwnerTopBar(
                     }
                 }
             }
-            // 1dp rim + lamp-beam accent line separating header from content.
+            // 1dp bottom rim + lamp-beam accent line separating header from content.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(onBar.copy(alpha = 0.20f)),
+                    .background(headerRim),
             )
             Box(
                 modifier = Modifier
@@ -379,6 +405,7 @@ private fun DesktopSidebar(
     val panelBase = palette.background
     val panelHeader = palette.header
     val onPanel = palette.headerText
+    val panelIsLight = onPanel.red < 0.5f
     val accentFill = palette.accent
     val onAccentFill = palette.on
     Row(
@@ -413,13 +440,12 @@ private fun DesktopSidebar(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        IconButton(onClick = onToggle) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = "Expand navigation",
-                                tint = onPanel,
-                            )
-                        }
+                        LampGlassIconButton(
+                            onClick = onToggle,
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Expand navigation",
+                            tint = onPanel,
+                        )
                         WhitelightLogo(size = 54.dp)
                         Spacer(Modifier.height(8.dp))
                         LampHeaderControl(
@@ -461,13 +487,12 @@ private fun DesktopSidebar(
                                 )
                             }
                         }
-                        IconButton(onClick = onToggle) {
-                            Icon(
-                                imageVector = Icons.Default.MenuOpen,
-                                contentDescription = "Collapse navigation",
-                                tint = onPanel,
-                            )
-                        }
+                        LampGlassIconButton(
+                            onClick = onToggle,
+                            imageVector = Icons.Default.MenuOpen,
+                            contentDescription = "Collapse navigation",
+                            tint = onPanel,
+                        )
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(
@@ -503,10 +528,8 @@ private fun DesktopSidebar(
                 modules.forEachIndexed { index, module ->
                     val selected = index == selectedTab
                     val itemContent: @Composable () -> Unit = {
-                        val lightPanel = onPanel.red < 0.5f
-                        val idleFill = Color.White.copy(alpha = if (lightPanel) 0.24f else 0.12f)
                         val rowFill by animateColorAsState(
-                            targetValue = if (selected) accentFill else idleFill,
+                            targetValue = if (selected) accentFill else Color.Transparent,
                             animationSpec = tween(durationMillis = 200),
                             label = "desktop-sidebar-row-fill",
                         )
@@ -529,26 +552,17 @@ private fun DesktopSidebar(
                                 disabledContainerColor = rowFill.copy(alpha = 0.55f),
                                 disabledContentColor = rowContent.copy(alpha = 0.55f),
                             ),
-                            lightShadow = Color.White.copy(
-                                alpha = if (selected) {
-                                    if (lightPanel) 0.84f else 0.28f
-                                } else {
-                                    if (lightPanel) 0.68f else 0.22f
-                                },
-                            ),
-                            darkShadow = Color.Black.copy(
-                                alpha = if (selected) {
-                                    if (lightPanel) 0.24f else 0.44f
-                                } else {
-                                    if (lightPanel) 0.18f else 0.30f
-                                },
-                            ),
-                            focusRingColor = if (selected) onAccentFill else accentFill,
-                            rimColor = if (selected) {
+                            containerBrush = if (selected) null else GlassItemFill,
+                            lightShadow = Color.Transparent,
+                            darkShadow = Color.Black.copy(alpha = if (panelIsLight) 0.26f else 0.36f),
+                            tightShadow = true,
+                            glassHairline = if (selected) {
                                 onAccentFill.copy(alpha = 0.30f)
                             } else {
-                                onPanel.copy(alpha = 0.16f)
+                                GlassItemHairline
                             },
+                            focusRingColor = if (selected) onAccentFill else accentFill,
+                            rimColor = Color.Transparent,
                             sheen = false,
                         ) {
                             Row(

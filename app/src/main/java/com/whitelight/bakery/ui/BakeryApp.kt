@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -216,8 +215,29 @@ private fun BakeryShell(
     ) {
         Scaffold(
             topBar = {
-                Surface(color = headerSurface, shadowElevation = 6.dp) {
-                    Column(modifier = Modifier.statusBarsPadding()) {
+                val headerRim = onHeader.copy(alpha = 0.22f)
+                Surface(color = Color.Transparent, shadowElevation = 0.dp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        headerSurface.copy(alpha = 0.96f),
+                                        headerSurface.copy(alpha = 0.92f),
+                                        headerSurface.copy(alpha = 0.88f),
+                                    ),
+                                ),
+                            )
+                            .statusBarsPadding(),
+                    ) {
+                        // Crisp 1dp top rim for the clean glass header.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(headerRim),
+                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -226,13 +246,12 @@ private fun BakeryShell(
                         ) {
                             // Menu sits at the top-left; it opens the lamp-themed drawer.
                             Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Menu,
-                                        contentDescription = "Open navigation drawer",
-                                        tint = onHeader,
-                                    )
-                                }
+                                LampGlassIconButton(
+                                    onClick = { scope.launch { drawerState.open() } },
+                                    imageVector = Icons.Default.Menu,
+                                    contentDescription = "Open navigation drawer",
+                                    tint = onHeader,
+                                )
                             }
                             Row(
                                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 68.dp),
@@ -261,12 +280,12 @@ private fun BakeryShell(
                                 modifier = Modifier.align(Alignment.CenterEnd),
                             )
                         }
-                        // 1dp rim + lamp-beam accent line feeding the surface below.
+                        // 1dp bottom rim + lamp-beam accent line feeding the surface below.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(onHeader.copy(alpha = 0.18f)),
+                                .background(headerRim),
                         )
                         Box(
                             modifier = Modifier

@@ -71,6 +71,9 @@ fun DesktopBakeryButton(
     focusRingColor: Color = MaterialTheme.colorScheme.primary,
     rimColor: Color? = null,
     sheen: Boolean? = null,
+    containerBrush: Brush? = null,
+    tightShadow: Boolean = false,
+    glassHairline: Color? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val fallbackSource = remember { MutableInteractionSource() }
@@ -135,9 +138,18 @@ fun DesktopBakeryButton(
                     dark = darkShadow,
                     press = press,
                     weight = shadowWeight,
+                    tight = tightShadow,
                 )
             }
             .drawWithContent {
+                if (containerBrush != null) {
+                    val outline = desktopButtonFaceOutline(shape, layoutDirection)
+                    if (outline != null) {
+                        clipPath(outline.path) {
+                            drawRect(brush = containerBrush)
+                        }
+                    }
+                }
                 drawContent()
                 drawDesktopButtonFaceFx(
                     shape = shape,
@@ -145,6 +157,7 @@ fun DesktopBakeryButton(
                     container = container,
                     press = press,
                     sheenPhase = sheenPhase,
+                    glassHairline = glassHairline,
                 )
             },
         enabled = enabled,
@@ -163,6 +176,7 @@ private fun DrawScope.drawDesktopButtonShadows(
     dark: Color,
     press: Float,
     weight: Float,
+    tight: Boolean,
 ) {
     val width = size.width
     val height = size.height
@@ -181,6 +195,45 @@ private fun DrawScope.drawDesktopButtonShadows(
     val darkAlphaBase = if (dark.isSpecified) dark.alpha else 0f
     val lightAlphaBase = if (light.isSpecified) light.alpha else 0f
     val maxLayerSize = 8192f
+
+    if (tight) {
+        // Tight bottom-right glass shadow: only dark layers, no white halo.
+        if (darkAlphaBase <= 0.002f) return
+        val tightLift = (2.2.dp.toPx() * (1f - 0.62f * safePress)).let {
+            if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
+        }
+        if (tightLift <= 0f) return
+        repeat(2) { layer ->
+            val spread = (tightLift * (0.34f + layer * 0.82f)).let {
+                if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
+            }
+            val falloff = if (layer == 0) 0.58f else 0.30f
+            val darkAlpha = (darkAlphaBase * safeWeight * falloff * (1f - 0.40f * safePress)).let {
+                if (it.isFinite()) it.coerceIn(0f, 1f) else 0f
+            }
+            if (darkAlpha <= 0.002f) return@repeat
+            val shadowWidth = (width + spread * 2f).let {
+                if (it.isFinite()) it.coerceIn(1f, maxLayerSize) else width
+            }
+            val shadowHeight = (height + spread * 2f).let {
+                if (it.isFinite()) it.coerceIn(1f, maxLayerSize) else height
+            }
+            val dx = ((shadowWidth - width) / 2f).let {
+                if (it.isFinite()) it.coerceAtLeast(0f) else 0f
+            }
+            val dy = ((shadowHeight - height) / 2f).let {
+                if (it.isFinite()) it.coerceAtLeast(0f) else 0f
+            }
+            val corner = (minOf(shadowWidth, shadowHeight) / 2f).coerceAtLeast(0f)
+            drawRoundRect(
+                color = dark.copy(alpha = darkAlpha),
+                topLeft = Offset(tightLift - dx, tightLift - dy),
+                size = Size(shadowWidth, shadowHeight),
+                cornerRadius = CornerRadius(corner, corner),
+            )
+        }
+        return
+    }
     repeat(4) { layer ->
         val spread = (lift * (0.34f + layer * 0.55f)).let {
             if (it.isFinite()) it.coerceIn(0f, maxLift) else 0f
@@ -260,6 +313,7 @@ private fun DrawScope.drawDesktopButtonFaceFx(
     container: Color,
     press: Float,
     sheenPhase: Float,
+    glassHairline: Color? = null,
 ) {
     val width = size.width
     val height = size.height
@@ -340,40 +394,52 @@ private fun DrawScope.drawDesktopButtonFaceFx(
             )
         }
 
-        val insetX = (width * 0.10f).takeIf { it.isFinite() }?.coerceIn(0f, maxInset) ?: 0f
-        val lineHeight = 1.dp.toPx().coerceAtMost(height * 0.14f).coerceAtLeast(0.5f)
-        val lineTop = 1.dp.toPx().coerceAtMost((height - lineHeight).coerceAtLeast(0f))
-        val lineWidth = (width - insetX * 2f).coerceAtLeast(0f)
-        if (lineWidth > 1f) {
-            val topAlpha = (lightTopAlpha * (1f - 0.20f * safePress)).coerceIn(0f, 1f)
+        if (glassHairline != null && glassHairline.isSpecified && glassHairline.alpha > 0.002f) {
+            // Crisp 1dp inner top highlight for glass surfaces; no soft double rim.
+            val lineHeight = 1.dp.toPx().coerceAtMost(height * 0.14f).coerceAtLeast(0.5f)
+            val lineTop = 1.dp.toPx().coerceAtMost((height - lineHeight).coerceAtLeast(0f))
             drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = topAlpha),
-                        Color.Transparent,
-                    ),
-                    startX = insetX,
-                    endX = insetX + lineWidth,
-                ),
-                topLeft = Offset(insetX, lineTop),
-                size = Size(lineWidth, lineHeight),
+                color = glassHairline.copy(alpha = glassHairline.alpha * (1f - 0.18f * safePress)),
+                topLeft = Offset(0f, lineTop),
+                size = Size(width, lineHeight),
             )
-            val bottomTop = (height - lineHeight - 1.dp.toPx()).coerceAtLeast(lineTop)
-            val bottomAlpha = (darkBottomAlpha * (1f - 0.15f * safePress)).coerceIn(0f, 1f)
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.Black.copy(alpha = bottomAlpha),
-                        Color.Transparent,
+        } else {
+            val insetX = (width * 0.10f).takeIf { it.isFinite() }?.coerceIn(0f, maxInset) ?: 0f
+            val lineHeight = 1.dp.toPx().coerceAtMost(height * 0.14f).coerceAtLeast(0.5f)
+            val lineTop = 1.dp.toPx().coerceAtMost((height - lineHeight).coerceAtLeast(0f))
+            val lineWidth = (width - insetX * 2f).coerceAtLeast(0f)
+            if (lineWidth > 1f) {
+                val topAlpha = (lightTopAlpha * (1f - 0.20f * safePress)).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = topAlpha),
+                            Color.Transparent,
+                        ),
+                        startX = insetX,
+                        endX = insetX + lineWidth,
                     ),
-                    startX = insetX,
-                    endX = insetX + lineWidth,
-                ),
-                topLeft = Offset(insetX, bottomTop),
-                size = Size(lineWidth, lineHeight),
-            )
+                    topLeft = Offset(insetX, lineTop),
+                    size = Size(lineWidth, lineHeight),
+                )
+                val bottomTop = (height - lineHeight - 1.dp.toPx()).coerceAtLeast(lineTop)
+                val bottomAlpha = (darkBottomAlpha * (1f - 0.15f * safePress)).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = bottomAlpha),
+                            Color.Transparent,
+                        ),
+                        startX = insetX,
+                        endX = insetX + lineWidth,
+                    ),
+                    topLeft = Offset(insetX, bottomTop),
+                    size = Size(lineWidth, lineHeight),
+                )
+            }
+
         }
 
         val cornerRadius = outline.cornerRadius
