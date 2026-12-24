@@ -28,7 +28,7 @@ fun SalesScreen(
     CompositionLocalProvider(
         LocalPageHeader provides {
             inheritedHeader?.invoke()
-            SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it }, compact = true)
+            SubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
             Spacer(Modifier.height(4.dp))
         },
     ) {

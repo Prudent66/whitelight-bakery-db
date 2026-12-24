@@ -76,7 +76,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.shared.DecimalInput
 import com.whitelight.bakery.theme.Border
 import com.whitelight.bakery.theme.BrandAccent
@@ -433,38 +432,6 @@ fun SubTabRow(
     selectedTabIndex: Int,
     tabs: List<String>,
     onSelect: (Int) -> Unit,
-    compact: Boolean = false,
-) {
-    if (compact) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            if (maxWidth <= 640.dp) {
-                CompactSubTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    tabs = tabs,
-                    onSelect = onSelect,
-                )
-            } else {
-                ScrollableSubTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    tabs = tabs,
-                    onSelect = onSelect,
-                )
-            }
-        }
-    } else {
-        ScrollableSubTabRow(
-            selectedTabIndex = selectedTabIndex,
-            tabs = tabs,
-            onSelect = onSelect,
-        )
-    }
-}
-
-@Composable
-private fun ScrollableSubTabRow(
-    selectedTabIndex: Int,
-    tabs: List<String>,
-    onSelect: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val trackFill = scheme.secondaryContainer.copy(alpha = 0.58f)
@@ -523,102 +490,6 @@ private fun ScrollableSubTabRow(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Sales keeps all five segments fully inside the rail on narrow phones
- * instead of clipping a trailing pill at the scroll viewport edge. Each
- * segment is weighted to its label so the row fits Tecno Pova widths without
- * losing the selected dot, rim or focus ring inside the rounded rail clip.
- */
-@Composable
-private fun CompactSubTabRow(
-    selectedTabIndex: Int,
-    tabs: List<String>,
-    onSelect: (Int) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val trackFill = scheme.secondaryContainer.copy(alpha = 0.58f)
-    val trackRim = scheme.onBackground.copy(alpha = 0.14f)
-    val selectedFill = scheme.background
-    val selectedInk = scheme.onBackground
-    val selectedDot = scheme.primary
-    val idleFill = scheme.background.copy(alpha = 0.56f)
-    val idleInk = scheme.onBackground.copy(alpha = 0.80f)
-    val trackShape = RoundedCornerShape(30.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 6.dp)
-            .clip(trackShape)
-            .background(trackFill)
-            .border(1.dp, trackRim, trackShape),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { index, title ->
-                val selected = selectedTabIndex == index
-                BakeryButton(
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(
-                        when (title) {
-                            "Customers" -> 1.26f
-                            "Orders" -> 0.90f
-                            "Payments" -> 1.00f
-                            "Deliveries" -> 1.00f
-                            "Top Distributors" -> 1.54f
-                            else -> 1.00f
-                        },
-                    ),
-                    shape = RoundedCornerShape(18.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 7.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (selected) selectedFill else idleFill,
-                        contentColor = if (selected) selectedInk else idleInk,
-                        disabledContainerColor = idleFill.copy(alpha = 0.4f),
-                        disabledContentColor = idleInk.copy(alpha = 0.5f),
-                    ),
-                    lightShadow = Color.White.copy(alpha = if (selected) 0.92f else 0.58f),
-                    darkShadow = Color.Black.copy(alpha = if (selected) 0.32f else 0.18f),
-                    focusRingColor = selectedDot,
-                    rimColor = if (selected) selectedDot.copy(alpha = 0.52f) else selectedInk.copy(alpha = 0.14f),
-                    sheen = false,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        if (selected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(4.dp)
-                                    .clip(CircleShape)
-                                    .background(selectedDot),
-                            )
-                            Spacer(Modifier.width(3.dp))
-                        }
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                                letterSpacing = 0.sp,
-                            ),
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
