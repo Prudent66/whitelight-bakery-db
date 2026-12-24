@@ -45,6 +45,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -552,6 +555,38 @@ internal class GlassDoorTransitionController(
         revealResetJob = null
         counterResetJob = null
     }
+}
+
+/**
+ * Reads the layout bounds in root pixels without the door-closed workspace
+ * scale. The workspace layer scales to 0.9 around the root centre until the
+ * glass doors part, so raw [boundsInRoot] would hand the emblem flight a
+ * shrunken, centre-shifted 68dp slot instead of the final header target.
+ */
+internal fun LayoutCoordinates.boundsInRootUnscaled(): Rect {
+    val scaled = boundsInRoot()
+    val layoutWidth = size.width.toFloat()
+    val layoutHeight = size.height.toFloat()
+    if (layoutWidth <= 0f || layoutHeight <= 0f || scaled.width <= 0f || scaled.height <= 0f) {
+        return scaled
+    }
+    val scaleX = scaled.width / layoutWidth
+    val scaleY = scaled.height / layoutHeight
+    if (!scaleX.isFinite() || !scaleY.isFinite() || scaleX <= 0f || scaleY <= 0f) {
+        return scaled
+    }
+    if (kotlin.math.abs(scaleX - 1f) < 0.001f && kotlin.math.abs(scaleY - 1f) < 0.001f) {
+        return scaled
+    }
+    val rootSize = findRootCoordinates().size
+    val centerX = rootSize.width / 2f
+    val centerY = rootSize.height / 2f
+    return Rect(
+        left = centerX + (scaled.left - centerX) / scaleX,
+        top = centerY + (scaled.top - centerY) / scaleY,
+        right = centerX + (scaled.right - centerX) / scaleX,
+        bottom = centerY + (scaled.bottom - centerY) / scaleY,
+    )
 }
 
 private fun lerpRect(start: Rect, end: Rect, fraction: Float): Rect {

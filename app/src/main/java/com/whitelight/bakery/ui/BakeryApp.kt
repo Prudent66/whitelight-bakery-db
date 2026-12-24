@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -390,7 +389,7 @@ private fun BakeryShell(
                                     modifier = Modifier
                                         .size(68.dp)
                                         .onGloballyPositioned {
-                                            onHeaderEmblemBoundsChanged(it.boundsInRoot())
+                                            onHeaderEmblemBoundsChanged(it.boundsInRootUnscaled())
                                         }
                                         .graphicsLayer {
                                             alpha = if (hideHeaderEmblem) 0f else 1f

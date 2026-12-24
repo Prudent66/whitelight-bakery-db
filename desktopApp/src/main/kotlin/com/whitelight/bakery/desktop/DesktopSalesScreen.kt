@@ -27,7 +27,7 @@ fun DesktopSalesScreen(
     CompositionLocalProvider(
         LocalDesktopPageHeader provides {
             inheritedHeader?.invoke()
-            DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it })
+            DesktopSubTabRow(selectedTabIndex = tab, tabs = tabs, onSelect = { tab = it }, compact = true)
             Spacer(Modifier.height(8.dp))
         },
     ) {

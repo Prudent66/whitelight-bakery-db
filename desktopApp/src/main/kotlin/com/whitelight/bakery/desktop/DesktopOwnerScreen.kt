@@ -70,7 +70,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -356,7 +355,7 @@ private fun DesktopOwnerTopBar(
                                 modifier = Modifier
                                     .size(logoSize)
                                     .onGloballyPositioned {
-                                        onHeaderEmblemBoundsChanged(it.boundsInRoot())
+                                        onHeaderEmblemBoundsChanged(it.boundsInRootUnscaled())
                                     }
                                     .graphicsLayer {
                                         alpha = if (hideHeaderEmblem) 0f else 1f
