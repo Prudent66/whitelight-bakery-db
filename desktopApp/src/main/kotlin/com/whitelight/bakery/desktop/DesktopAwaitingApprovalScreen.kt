@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 
 /** Shown to registered but unapproved accounts on the desktop app. */
 @Composable
-fun DesktopAwaitingApprovalScreen(state: DesktopAppState) {
+fun DesktopAwaitingApprovalScreen(state: DesktopAppState, onSignOut: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -83,7 +83,7 @@ fun DesktopAwaitingApprovalScreen(state: DesktopAppState) {
                             },
                             enabled = !busy,
                         ) { Text(if (busy) "Checking..." else "Check again") }
-                        TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                        TextButton(onClick = onSignOut) { Text("Sign out") }
                     }
                 }
             }

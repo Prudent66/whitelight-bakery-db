@@ -26,7 +26,7 @@ import com.whitelight.bakery.theme.Danger
 
 /** Hard gate for accounts removed by the owner: no operational screens are reachable. */
 @Composable
-fun RemovedFromAppScreen(state: BakeryAppState) {
+fun RemovedFromAppScreen(state: BakeryAppState, onSignOut: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -79,7 +79,7 @@ fun RemovedFromAppScreen(state: BakeryAppState) {
                         },
                         enabled = !busy,
                     ) { Text(if (busy) "Checking..." else "Check again") }
-                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                    TextButton(onClick = onSignOut) { Text("Sign out") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(

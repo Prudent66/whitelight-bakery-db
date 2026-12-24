@@ -48,8 +48,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,11 +60,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.BakeryRole
 import com.whitelight.bakery.state.BakeryAppState
@@ -77,6 +82,7 @@ import com.whitelight.bakery.ui.lamp.LampHeaderControl
 import com.whitelight.bakery.ui.lamp.LampUiPreferences
 import com.whitelight.bakery.ui.lamp.lampAccent
 import com.whitelight.bakery.ui.lamp.lampShade
+import com.whitelight.bakery.ui.lamp.rememberReducedMotion
 import kotlinx.coroutines.launch
 
 @Composable
@@ -84,6 +90,20 @@ fun BakeryApp() {
     val scope = rememberCoroutineScope()
     val state = remember(scope) { BakeryAppState(scope) }
     val context = LocalContext.current
+    val reducedMotion = rememberReducedMotion()
+    val lockController = remember(scope, reducedMotion) {
+        SignOutLockController(scope, reducedMotion)
+    }
+    DisposableEffect(lockController) {
+        onDispose { lockController.cancel() }
+    }
+    val focusManager = LocalFocusManager.current
+    val requestSignOut: () -> Unit = remember(lockController, focusManager, state) {
+        {
+            focusManager.clearFocus()
+            lockController.requestSignOut { onComplete -> state.signOut(onComplete) }
+        }
+    }
     var lampStage by remember(context) {
         mutableStateOf(LampUiPreferences.readStage(context))
     }
@@ -93,18 +113,47 @@ fun BakeryApp() {
     }
     WhitelightTheme(palette = lampShade(lampStage)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when {
-                !state.isSignedIn -> SignInScreen(
-                    state = state,
-                    onLampStageChanged = updateLampStage,
-                )
-                state.isRemoved -> RemovedFromAppScreen(state)
-                !state.isApproved -> AwaitingApprovalScreen(state)
-                else -> BakeryShell(
-                    state = state,
-                    lampStage = lampStage,
-                    onLampStageChanged = updateLampStage,
-                )
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val closed = lockController.doorClosed.value
+                                .takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+                            val scale = 1f - 0.10f * closed
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - 0.60f * closed
+                        },
+                ) {
+                    when {
+                        !state.isSignedIn -> key(lockController.loginResetKey) {
+                            SignInScreen(
+                                state = state,
+                                onLampStageChanged = updateLampStage,
+                            )
+                        }
+                        state.isRemoved -> RemovedFromAppScreen(state, onSignOut = requestSignOut)
+                        !state.isApproved -> AwaitingApprovalScreen(state, onSignOut = requestSignOut)
+                        else -> BakeryShell(
+                            state = state,
+                            lampStage = lampStage,
+                            onLampStageChanged = updateLampStage,
+                            onRequestSignOut = requestSignOut,
+                        )
+                    }
+                }
+                if (lockController.phase != SignOutLockPhase.Idle) {
+                    GlassDoorLockOverlay(
+                        accent = lampShade(lampStage).accent,
+                        status = { lockController.status },
+                        doorClosed = { lockController.doorClosed.value },
+                        arcProgress = { lockController.arcProgress.value },
+                        contentAlpha = { lockController.contentAlpha.value },
+                        reducedMotion = reducedMotion,
+                        modifier = Modifier.matchParentSize().zIndex(2f),
+                    )
+                }
             }
         }
     }
@@ -135,6 +184,7 @@ private fun BakeryShell(
     state: BakeryAppState,
     lampStage: Int,
     onLampStageChanged: (Int) -> Unit,
+    onRequestSignOut: () -> Unit,
 ) {
     val modules = buildList {
         // A block always hides a module. Otherwise the role default OR an
@@ -208,7 +258,7 @@ private fun BakeryShell(
                 },
                 onSignOut = {
                     scope.launch { drawerState.close() }
-                    state.signOut {}
+                    onRequestSignOut()
                 },
                 onClose = { scope.launch { drawerState.close() } },
             )
@@ -245,7 +295,7 @@ private fun BakeryShell(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(82.dp)
+                                .height(88.dp)
                                 .padding(horizontal = 8.dp),
                         ) {
                             // Menu sits at the top-left; it opens the lamp-themed drawer.
@@ -261,24 +311,25 @@ private fun BakeryShell(
                             }
                             Row(
                                 modifier = Modifier
-                                    .align(Alignment.Center)
+                                    .align(Alignment.CenterStart)
                                     .fillMaxWidth()
-                                    .padding(start = 56.dp, end = 8.dp),
+                                    .padding(start = 50.dp, end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
+                                horizontalArrangement = Arrangement.Start,
                             ) {
-                                // Lamp sits LEFT of the logo and aims right toward it.
+                                // Lamp sits LEFT of the logo and aims right toward it,
+                                // tucked next to the menu toggle like the glass header.
                                 LampHeaderControl(
                                     stage = lampStage,
                                     onStageChange = onLampStageChanged,
                                     compact = true,
                                     showEmblem = false,
                                 )
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(2.dp))
                                 // The old blue PNG is now the animated lamp emblem at a
                                 // larger app-bar size; the header control keeps only the lamp.
-                                WhitelightLogo(size = 60.dp, showMonogram = false)
-                                Spacer(Modifier.width(8.dp))
+                                WhitelightLogo(size = 68.dp, showMonogram = false)
+                                Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "White Light Bakery",
                                     style = BakeryHeadingStyle(
@@ -451,7 +502,7 @@ private fun BakeryShell(
                         "Factories" -> FactoriesScreen(state)
                         "Settings" -> SettingsScreen(
                             state = state,
-                            onSignOut = { state.signOut {} },
+                            onSignOut = onRequestSignOut,
                         )
                         "Staff" -> StaffListScreen(state, onNavigate = navigateToModule)
                         "Attendance" -> AttendanceScreen(state, onNavigate = navigateToModule)

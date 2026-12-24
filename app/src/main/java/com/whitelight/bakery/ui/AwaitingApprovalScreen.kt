@@ -26,7 +26,7 @@ import com.whitelight.bakery.theme.Warning
 
 /** Shown immediately after sign-in for accounts not yet approved by the owner. */
 @Composable
-fun AwaitingApprovalScreen(state: BakeryAppState) {
+fun AwaitingApprovalScreen(state: BakeryAppState, onSignOut: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -79,7 +79,7 @@ fun AwaitingApprovalScreen(state: BakeryAppState) {
                         },
                         enabled = !busy,
                     ) { Text(if (busy) "Checking..." else "Check again") }
-                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                    TextButton(onClick = onSignOut) { Text("Sign out") }
                 }
             }
         }

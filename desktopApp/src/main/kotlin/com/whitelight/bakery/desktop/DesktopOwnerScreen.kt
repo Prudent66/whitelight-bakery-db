@@ -129,6 +129,7 @@ fun DesktopOwnerScreen(
     state: DesktopAppState,
     lampStage: Int,
     onLampStageChanged: (Int) -> Unit,
+    onSignOut: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
     var collapsed by remember { mutableStateOf(false) }
@@ -232,6 +233,7 @@ fun DesktopOwnerScreen(
                                     val index = visibleModules.indexOfFirst { it.title == module }
                                     if (index >= 0) tab = index
                                 },
+                                onSignOut = onSignOut,
                             )
                         }
                     }
@@ -279,49 +281,53 @@ private fun DesktopOwnerTopBar(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 900.dp
                 val veryCompact = maxWidth < 760.dp
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (compact) 108.dp else 128.dp)
                         .padding(horizontal = if (compact) 12.dp else 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Back navigation sits at the start so the centred brand owns the header.
-                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                        if (selectedTitle != "Overview") {
-                            if (veryCompact) {
-                                LampGlassIconButton(
-                                    onClick = onHome,
+                    // Navigation stays at the start; the lamp + emblem + title sit
+                    // right next to it and only the status pill owns the far end.
+                    if (selectedTitle != "Overview") {
+                        if (veryCompact) {
+                            LampGlassIconButton(
+                                onClick = onHome,
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = "Back to Overview",
+                                tint = onBar,
+                                sheenPhase = headerSheenPhase,
+                                sheenHighlight = headerSheenHighlight,
+                            )
+                        } else {
+                            TextButton(onClick = onHome) {
+                                Icon(
                                     imageVector = Icons.Default.ArrowBack,
                                     contentDescription = "Back to Overview",
                                     tint = onBar,
-                                    sheenPhase = headerSheenPhase,
-                                    sheenHighlight = headerSheenHighlight,
                                 )
-                            } else {
-                                TextButton(onClick = onHome) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowBack,
-                                        contentDescription = "Back to Overview",
-                                        tint = onBar,
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        "Back / Home (Overview)",
-                                        color = onBar,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Back / Home (Overview)",
+                                    color = onBar,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
                             }
                         }
+                        Spacer(Modifier.width(if (veryCompact) 6.dp else 12.dp))
                     }
 
-                    // Prominent, centred brand block at the top of the app shell.
                     Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.Start,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start,
+                        ) {
                             // Lamp sits LEFT of the logo and aims right toward it.
                             LampHeaderControl(
                                 stage = lampStage,
@@ -329,17 +335,14 @@ private fun DesktopOwnerTopBar(
                                 compact = compact,
                                 showEmblem = false,
                             )
-                            Spacer(Modifier.width(if (compact) 6.dp else 10.dp))
+                            Spacer(Modifier.width(if (compact) 2.dp else 4.dp))
                             WhitelightLogo(
-                                size = when {
-                                    veryCompact -> 56.dp
-                                    compact -> 68.dp
-                                    else -> 88.dp
-                                },
+                                size = if (compact) 68.dp else 88.dp,
                             )
-                            Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
+                            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
                             Text(
                                 "White Light Bakery",
+                                modifier = Modifier.weight(1f, fill = false),
                                 style = when {
                                     veryCompact -> MaterialTheme.typography.titleMedium
                                     compact -> MaterialTheme.typography.headlineSmall
@@ -365,8 +368,8 @@ private fun DesktopOwnerTopBar(
                     }
 
                     if (!compact) {
+                        Spacer(Modifier.width(12.dp))
                         Row(
-                            modifier = Modifier.align(Alignment.CenterEnd),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {

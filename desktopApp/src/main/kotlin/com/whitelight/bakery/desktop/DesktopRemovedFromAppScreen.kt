@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 
 /** Hard gate for accounts removed by the owner. */
 @Composable
-fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
+fun DesktopRemovedFromAppScreen(state: DesktopAppState, onSignOut: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -78,7 +78,7 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
                             },
                             enabled = !busy,
                         ) { Text(if (busy) "Checking..." else "Check again") }
-                        TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                        TextButton(onClick = onSignOut) { Text("Sign out") }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(

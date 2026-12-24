@@ -36,6 +36,7 @@ import java.util.Locale
 fun OwnerDashboardScreen(
     state: DesktopAppState,
     onOpenModule: (String, String?) -> Unit = { _, _ -> },
+    onSignOut: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selected = state.factories.firstOrNull { it.id == state.selectedFactoryId }
@@ -73,7 +74,7 @@ fun OwnerDashboardScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                        TextButton(onClick = onSignOut) { Text("Sign out") }
                     }
                 },
             )
