@@ -1,5 +1,8 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollbarStyle
@@ -47,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +77,8 @@ import com.whitelight.bakery.shared.DecimalInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.desktop.lamp.rememberReducedMotion
+import kotlinx.coroutines.delay
 
 /** Desktop status tones; mirrors the Android app vocabulary. */
 enum class DesktopStatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
@@ -768,4 +774,82 @@ fun DesktopTwoPane(
             }
         }
     }
+}
+
+private val StaggerEase = CubicBezierEasing(0.65f, 0f, 0.25f, 1f)
+
+/**
+ * `bakery_glass_doors2.html` workspace reveal: opacity 0->1,
+ * translateY 70px->0 and scale .92->1 over 1100ms, delayed 900+n*220ms.
+ * Reduced motion and the inactive token render content directly.
+ */
+@Composable
+fun StaggeredReveal(
+    index: Int,
+    trigger: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val reducedMotion = rememberReducedMotion()
+    if (reducedMotion || trigger <= 0) {
+        Box(modifier = modifier) { content() }
+    } else {
+        StaggeredRevealContent(index = index, trigger = trigger, modifier = modifier, content = content)
+    }
+}
+
+@Composable
+private fun StaggeredRevealContent(
+    index: Int,
+    trigger: Int,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(trigger, index) {
+        progress.snapTo(0f)
+        delay(900L + index.coerceAtLeast(0) * 220L)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1100, easing = StaggerEase),
+        )
+    }
+    Box(modifier = modifier.graphicsLayer {
+        val value = progress.value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        alpha = value
+        translationY = (1f - value) * 70.dp.toPx()
+        val scale = 0.92f + 0.08f * value
+        scaleX = scale
+        scaleY = scale
+    }) {
+        content()
+    }
+}
+
+/** Numeric counter ticking at the reference 140ms cadence after the enter reveal. */
+@Composable
+fun rememberAnimatedCount(target: Int, trigger: Int): Int {
+    val reducedMotion = rememberReducedMotion()
+    return if (reducedMotion || trigger <= 0) {
+        target
+    } else {
+        AnimatedCountValue(target = target, trigger = trigger)
+    }
+}
+
+@Composable
+private fun AnimatedCountValue(target: Int, trigger: Int): Int {
+    var value by remember(target, trigger) { mutableStateOf(0) }
+    LaunchedEffect(target, trigger) {
+        value = 0
+        if (target > 0) {
+            val ticks = minOf(target, 24)
+            for (tick in 1..ticks) {
+                delay(140L)
+                value = if (target <= 24) tick else ((target.toLong() * tick) / ticks).toInt()
+            }
+            value = target
+        }
+    }
+    return value
 }

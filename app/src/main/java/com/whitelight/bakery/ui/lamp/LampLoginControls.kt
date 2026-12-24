@@ -39,10 +39,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -280,11 +284,47 @@ fun LampTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     isError: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    trailingDivider: Boolean = false,
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    val dividerColor = if (focused) {
+        accent.copy(alpha = 0.88f)
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+    val trailingAction = trailing
+    val trailingContent: (@Composable () -> Unit)? = if (trailingAction == null) {
+        null
+    } else {
+        {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (trailingDivider) {
+                    // Crisp hairline separating the input from the visibility toggle.
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(28.dp)
+                            .background(dividerColor),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                trailingAction()
+            }
+        }
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .shadow(
+                elevation = if (focused) 14.dp else 0.dp,
+                shape = shape,
+                ambientColor = accent.copy(alpha = if (focused) 0.45f else 0f),
+                spotColor = accent.copy(alpha = if (focused) 0.45f else 0f),
+            ),
         label = label?.let { text -> { Text(text) } },
         placeholder = {
             Text(
@@ -297,8 +337,8 @@ fun LampTextField(
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        trailingIcon = trailing,
-        shape = RoundedCornerShape(16.dp),
+        trailingIcon = trailingContent,
+        shape = shape,
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color.White,

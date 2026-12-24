@@ -58,10 +58,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -92,16 +95,33 @@ fun BakeryApp() {
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
     val lockController = remember(scope, reducedMotion) {
-        SignOutLockController(scope, reducedMotion)
+        GlassDoorTransitionController(scope, reducedMotion)
     }
     DisposableEffect(lockController) {
         onDispose { lockController.cancel() }
     }
     val focusManager = LocalFocusManager.current
+    // AppState marks `isSignedIn` before its data load finishes. Keep the
+    // Login room composed while sign-in is pending so the enter transition
+    // starts over the login frame, never over a flashed workspace.
+    var signInPending by remember(state) { mutableStateOf(false) }
+    var enterHandled by remember(state) { mutableStateOf(false) }
     val requestSignOut: () -> Unit = remember(lockController, focusManager, state) {
         {
             focusManager.clearFocus()
+            signInPending = false
+            enterHandled = false
             lockController.requestSignOut { onComplete -> state.signOut(onComplete) }
+        }
+    }
+    // Start the glass-door enter as soon as AppState flips `isSignedIn` after
+    // auth, before its suspended data load finishes. The Login room stays
+    // composed until the doors are shut and the workspace is ready behind them.
+    LaunchedEffect(state.isSignedIn, signInPending, state.isApproved, state.isRemoved) {
+        if (state.isSignedIn && signInPending && state.isApproved && !state.isRemoved && !enterHandled) {
+            enterHandled = true
+            signInPending = false
+            lockController.requestEnter()
         }
     }
     var lampStage by remember(context) {
@@ -114,6 +134,9 @@ fun BakeryApp() {
     WhitelightTheme(palette = lampShade(lampStage)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(modifier = Modifier.fillMaxSize()) {
+                val showLogin = !state.isSignedIn ||
+                    signInPending ||
+                    (lockController.phase.isEnterPhase && !lockController.showSignedInContent)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -126,30 +149,57 @@ fun BakeryApp() {
                             alpha = 1f - 0.60f * closed
                         },
                 ) {
-                    when {
-                        !state.isSignedIn -> key(lockController.loginResetKey) {
+                    if (showLogin) {
+                        key(lockController.loginResetKey) {
                             SignInScreen(
                                 state = state,
                                 onLampStageChanged = updateLampStage,
+                                onSignedIn = {
+                                    if (state.isApproved && !state.isRemoved && !enterHandled) {
+                                        enterHandled = true
+                                        lockController.requestEnter()
+                                    }
+                                },
+                                onSignInStarted = {
+                                    signInPending = true
+                                    enterHandled = false
+                                },
+                                onSignInFinished = { signInPending = false },
+                                hideHeroEmblem = lockController.hideLoginEmblem,
+                                onEmblemBoundsChanged = lockController::updateLoginEmblemBounds,
                             )
                         }
-                        state.isRemoved -> RemovedFromAppScreen(state, onSignOut = requestSignOut)
-                        !state.isApproved -> AwaitingApprovalScreen(state, onSignOut = requestSignOut)
-                        else -> BakeryShell(
-                            state = state,
-                            lampStage = lampStage,
-                            onLampStageChanged = updateLampStage,
-                            onRequestSignOut = requestSignOut,
-                        )
+                    } else {
+                        when {
+                            state.isRemoved -> RemovedFromAppScreen(state, onSignOut = requestSignOut)
+                            !state.isApproved -> AwaitingApprovalScreen(state, onSignOut = requestSignOut)
+                            else -> BakeryShell(
+                                state = state,
+                                lampStage = lampStage,
+                                onLampStageChanged = updateLampStage,
+                                onRequestSignOut = requestSignOut,
+                                hideHeaderEmblem = lockController.hideHeaderEmblem,
+                                onHeaderEmblemBoundsChanged = lockController::updateHeaderEmblemBounds,
+                                revealToken = lockController.revealToken,
+                                counterToken = lockController.counterToken,
+                            )
+                        }
                     }
                 }
-                if (lockController.phase != SignOutLockPhase.Idle) {
+                if (lockController.phase != GlassDoorPhase.Idle) {
                     GlassDoorLockOverlay(
                         accent = lampShade(lampStage).accent,
+                        title = { lockController.title },
                         status = { lockController.status },
                         doorClosed = { lockController.doorClosed.value },
                         arcProgress = { lockController.arcProgress.value },
-                        contentAlpha = { lockController.contentAlpha.value },
+                        ringAlpha = { lockController.ringAlpha.value },
+                        titleAlpha = { lockController.titleAlpha.value },
+                        dustAlpha = { lockController.dustAlpha.value },
+                        emblemProgress = { lockController.emblemProgress.value },
+                        emblemToTarget = { lockController.emblemToTarget },
+                        emblemFrom = { lockController.emblemFrom },
+                        emblemTo = { lockController.emblemTo },
                         reducedMotion = reducedMotion,
                         modifier = Modifier.matchParentSize().zIndex(2f),
                     )
@@ -185,6 +235,10 @@ private fun BakeryShell(
     lampStage: Int,
     onLampStageChanged: (Int) -> Unit,
     onRequestSignOut: () -> Unit,
+    hideHeaderEmblem: Boolean,
+    onHeaderEmblemBoundsChanged: (Rect) -> Unit,
+    revealToken: Int,
+    counterToken: Int,
 ) {
     val modules = buildList {
         // A block always hides a module. Otherwise the role default OR an
@@ -257,8 +311,11 @@ private fun BakeryShell(
                     scope.launch { drawerState.close() }
                 },
                 onSignOut = {
-                    scope.launch { drawerState.close() }
-                    onRequestSignOut()
+                    // Close any open drawer before starting the lock transition.
+                    scope.launch {
+                        drawerState.close()
+                        onRequestSignOut()
+                    }
                 },
                 onClose = { scope.launch { drawerState.close() } },
             )
@@ -328,7 +385,18 @@ private fun BakeryShell(
                                 Spacer(Modifier.width(2.dp))
                                 // The old blue PNG is now the animated lamp emblem at a
                                 // larger app-bar size; the header control keeps only the lamp.
-                                WhitelightLogo(size = 68.dp, showMonogram = false)
+                                Box(
+                                    modifier = Modifier
+                                        .size(68.dp)
+                                        .onGloballyPositioned {
+                                            onHeaderEmblemBoundsChanged(it.boundsInRoot())
+                                        }
+                                        .graphicsLayer {
+                                            alpha = if (hideHeaderEmblem) 0f else 1f
+                                        },
+                                ) {
+                                    WhitelightLogo(size = 68.dp, showMonogram = false)
+                                }
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "White Light Bakery",
@@ -420,56 +488,61 @@ private fun BakeryShell(
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            destinations.forEach { title ->
+                            destinations.forEachIndexed { navIndex, title ->
                                 val active = title == currentModule
-                                BakeryButton(
-                                    onClick = { selectDestination(title) },
-                                    shape = RoundedCornerShape(18.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (active) accentFill else Color.Transparent,
-                                        contentColor = if (active) activeBarContent else onBar.copy(alpha = 0.80f),
-                                        disabledContainerColor = if (active) {
-                                            accentFill.copy(alpha = 0.5f)
+                                StaggeredReveal(
+                                    index = 3 + navIndex,
+                                    trigger = revealToken,
+                                ) {
+                                    BakeryButton(
+                                        onClick = { selectDestination(title) },
+                                        shape = RoundedCornerShape(18.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (active) accentFill else Color.Transparent,
+                                            contentColor = if (active) activeBarContent else onBar.copy(alpha = 0.80f),
+                                            disabledContainerColor = if (active) {
+                                                accentFill.copy(alpha = 0.5f)
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                            disabledContentColor = if (active) {
+                                                activeBarContent.copy(alpha = 0.55f)
+                                            } else {
+                                                onBar.copy(alpha = 0.4f)
+                                            },
+                                        ),
+                                        lightShadow = Color.Transparent,
+                                        darkShadow = if (active) {
+                                            Color.Black.copy(alpha = 0.28f)
                                         } else {
                                             Color.Transparent
                                         },
-                                        disabledContentColor = if (active) {
-                                            activeBarContent.copy(alpha = 0.55f)
+                                        tightShadow = active,
+                                        focusRingColor = if (active) activeBarContent else palette.accent,
+                                        rimColor = if (active) {
+                                            activeBarContent.copy(alpha = 0.32f)
                                         } else {
-                                            onBar.copy(alpha = 0.4f)
+                                            Color.Transparent
                                         },
-                                    ),
-                                    lightShadow = Color.Transparent,
-                                    darkShadow = if (active) {
-                                        Color.Black.copy(alpha = 0.28f)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                    tightShadow = active,
-                                    focusRingColor = if (active) activeBarContent else palette.accent,
-                                    rimColor = if (active) {
-                                        activeBarContent.copy(alpha = 0.32f)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                    sheen = false,
-                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(
-                                            imageVector = moduleIcon(title),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = title,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
+                                        sheen = false,
+                                        modifier = Modifier.padding(horizontal = 2.dp),
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(
+                                                imageVector = moduleIcon(title),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -527,6 +600,8 @@ private fun BakeryShell(
                                 }
                                 if (module in destinations) selectedDestination = module
                             },
+                            revealToken = revealToken,
+                            counterToken = counterToken,
                         )
                     }
                 }

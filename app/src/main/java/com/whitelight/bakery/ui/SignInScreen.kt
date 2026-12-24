@@ -56,7 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -121,6 +124,11 @@ import kotlinx.coroutines.launch
 fun SignInScreen(
     state: BakeryAppState,
     onLampStageChanged: (Int) -> Unit = {},
+    onSignedIn: () -> Unit = {},
+    onSignInStarted: () -> Unit = {},
+    onSignInFinished: () -> Unit = {},
+    hideHeroEmblem: Boolean = false,
+    onEmblemBoundsChanged: (Rect) -> Unit = {},
 ) {
     val context = LocalContext.current
     var registerMode by remember { mutableStateOf(false) }
@@ -247,12 +255,15 @@ fun SignInScreen(
         focusManager.clearFocus()
         busy = true
         submitError = null
+        onSignInStarted()
         state.signIn(email.trim(), password) { error ->
+            onSignInFinished()
             submitError = error
             busy = false
             if (error == null) {
                 // "Remember me" only remembers the address on this device.
                 if (rememberMe) RememberedSignIn.remember(context, email) else RememberedSignIn.forget(context)
+                onSignedIn()
             }
         }
     }
@@ -445,6 +456,7 @@ fun SignInScreen(
                     onToggle = { passwordVisible = !passwordVisible },
                 )
             },
+            trailingDivider = true,
         )
         Spacer(Modifier.height(12.dp))
 
@@ -628,12 +640,23 @@ fun SignInScreen(
                                     reveal = reveal.value,
                                     modifier = Modifier.matchParentSize(),
                                 )
-                                WhitelightLampEmblem(
-                                    accent = accent,
-                                    lit = lit,
-                                    reveal = reveal.value,
-                                    modifier = Modifier.size(140.dp),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(140.dp)
+                                        .onGloballyPositioned {
+                                            onEmblemBoundsChanged(it.boundsInRoot())
+                                        }
+                                        .graphicsLayer {
+                                            alpha = if (hideHeroEmblem) 0f else 1f
+                                        },
+                                ) {
+                                    WhitelightLampEmblem(
+                                        accent = accent,
+                                        lit = lit,
+                                        reveal = reveal.value,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                         }
                     }

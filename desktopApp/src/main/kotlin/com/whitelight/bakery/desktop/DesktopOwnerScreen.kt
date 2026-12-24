@@ -63,12 +63,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -130,6 +133,10 @@ fun DesktopOwnerScreen(
     lampStage: Int,
     onLampStageChanged: (Int) -> Unit,
     onSignOut: () -> Unit,
+    hideHeaderEmblem: Boolean = false,
+    onHeaderEmblemBoundsChanged: (Rect) -> Unit = {},
+    revealToken: Int = 0,
+    counterToken: Int = 0,
 ) {
     var tab by remember { mutableStateOf(0) }
     var collapsed by remember { mutableStateOf(false) }
@@ -178,6 +185,8 @@ fun DesktopOwnerScreen(
                     productionInitialTab = null
                     tab = 0
                 },
+                hideHeaderEmblem = hideHeaderEmblem,
+                onHeaderEmblemBoundsChanged = onHeaderEmblemBoundsChanged,
             )
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 DesktopSidebar(
@@ -194,6 +203,7 @@ fun DesktopOwnerScreen(
                         productionInitialTab = null
                         tab = it
                     },
+                    revealToken = revealToken,
                 )
                 Box(
                     modifier = Modifier
@@ -234,6 +244,8 @@ fun DesktopOwnerScreen(
                                     if (index >= 0) tab = index
                                 },
                                 onSignOut = onSignOut,
+                                revealToken = revealToken,
+                                counterToken = counterToken,
                             )
                         }
                     }
@@ -249,6 +261,8 @@ private fun DesktopOwnerTopBar(
     lampStage: Int,
     onLampStageChanged: (Int) -> Unit,
     onHome: () -> Unit,
+    hideHeaderEmblem: Boolean,
+    onHeaderEmblemBoundsChanged: (Rect) -> Unit,
 ) {
     val palette = lampShade(lampStage)
     val barSurface = palette.header
@@ -336,9 +350,19 @@ private fun DesktopOwnerTopBar(
                                 showEmblem = false,
                             )
                             Spacer(Modifier.width(if (compact) 2.dp else 4.dp))
-                            WhitelightLogo(
-                                size = if (compact) 68.dp else 88.dp,
-                            )
+                            val logoSize = if (compact) 68.dp else 88.dp
+                            Box(
+                                modifier = Modifier
+                                    .size(logoSize)
+                                    .onGloballyPositioned {
+                                        onHeaderEmblemBoundsChanged(it.boundsInRoot())
+                                    }
+                                    .graphicsLayer {
+                                        alpha = if (hideHeaderEmblem) 0f else 1f
+                                    },
+                            ) {
+                                WhitelightLogo(size = logoSize)
+                            }
                             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
                             Text(
                                 "White Light Bakery",
@@ -414,6 +438,7 @@ private fun DesktopSidebar(
     expandedWidth: Dp,
     onToggle: () -> Unit,
     onSelect: (Int) -> Unit,
+    revealToken: Int = 0,
 ) {
     val sidebarWidth by animateDpAsState(
         targetValue = if (collapsed) 84.dp else expandedWidth,
@@ -655,36 +680,42 @@ private fun DesktopSidebar(
                             }
                         }
                     }
-                    if (collapsed) {
-                        // A hover label keeps every destination discoverable without
-                        // forcing the full drawer open.
-                        TooltipArea(
-                            tooltip = {
-                                Surface(
-                                    color = accentFill,
-                                    contentColor = onAccentFill,
-                                    shape = RoundedCornerShape(8.dp),
-                                    shadowElevation = 4.dp,
-                                ) {
-                                    Text(
-                                        module.title,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                            },
-                            delayMillis = 250,
-                            tooltipPlacement = TooltipPlacement.CursorPoint(
-                                offset = DpOffset(12.dp, 0.dp),
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                    StaggeredReveal(
+                        index = 5 + index,
+                        trigger = revealToken,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (collapsed) {
+                            // A hover label keeps every destination discoverable without
+                            // forcing the full drawer open.
+                            TooltipArea(
+                                tooltip = {
+                                    Surface(
+                                        color = accentFill,
+                                        contentColor = onAccentFill,
+                                        shape = RoundedCornerShape(8.dp),
+                                        shadowElevation = 4.dp,
+                                    ) {
+                                        Text(
+                                            module.title,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                },
+                                delayMillis = 250,
+                                tooltipPlacement = TooltipPlacement.CursorPoint(
+                                    offset = DpOffset(12.dp, 0.dp),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                itemContent()
+                            }
+                        } else {
                             itemContent()
                         }
-                    } else {
-                        itemContent()
                     }
                     Spacer(Modifier.height(3.dp))
                 }

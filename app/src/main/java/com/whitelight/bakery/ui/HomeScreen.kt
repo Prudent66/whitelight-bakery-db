@@ -22,7 +22,13 @@ import com.whitelight.bakery.theme.BrandPrimary
 fun HomeScreen(
     state: BakeryAppState,
     onOpenModule: (String, String?) -> Unit = { _, _ -> },
+    revealToken: Int = 0,
+    counterToken: Int = 0,
 ) {
+    val staffCount = rememberAnimatedCount(state.employees.size, counterToken)
+    val itemsCount = rememberAnimatedCount(state.items.size, counterToken)
+    val transferCount = rememberAnimatedCount(state.transfers.size, counterToken)
+    val salesOrderCount = rememberAnimatedCount(state.salesOrders.size, counterToken)
     val roleLabel = (state.role ?: BakeryRole.STORE_KEEPER).name
         .lowercase()
         .replace('_', ' ')
@@ -37,22 +43,34 @@ fun HomeScreen(
     BakeryScrollableColumn(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         // Home is already highlighted in the bottom navigation bar, so the
         // redundant "Whitelight Bakery / Welcome" header is omitted here.
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Text(
-                text = "Your bakery workspace is ready.",
-                style = MaterialTheme.typography.titleMedium,
-                color = BrandPrimary,
-            )
-            Spacer(Modifier.height(10.dp))
-            StatusPill(roleLabel, StatusTone.INFO)
+        StaggeredReveal(
+            index = 0,
+            trigger = revealToken,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Text(
+                    text = "Your bakery workspace is ready.",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BrandPrimary,
+                )
+                Spacer(Modifier.height(10.dp))
+                StatusPill(roleLabel, StatusTone.INFO)
+            }
         }
 
-        InfoCard(
-            title = "Signed in as",
-            value = state.email ?: "unknown",
-            subtitle = "Scope: $factoryLabel",
-            valueMaxLines = 1,
-        )
+        StaggeredReveal(
+            index = 1,
+            trigger = revealToken,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            InfoCard(
+                title = "Signed in as",
+                value = state.email ?: "unknown",
+                subtitle = "Scope: $factoryLabel",
+                valueMaxLines = 1,
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
         SectionTitle("At a glance")
@@ -60,19 +78,55 @@ fun HomeScreen(
         val transferCard: List<@Composable () -> Unit> =
             if (state.canUseTransfersModule) {
                 listOf<@Composable () -> Unit>(
-                    { InfoCard("Transfers", "${state.transfers.size}", "inter-factory movements") },
+                    {
+                        StaggeredReveal(
+                            index = 5,
+                            trigger = revealToken,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            InfoCard(
+                                "Transfers",
+                                "$transferCount",
+                                "inter-factory movements",
+                            )
+                        }
+                    },
                 )
             } else {
                 emptyList()
             }
-        val overviewCards: List<@Composable () -> Unit> =
+        val staggeredOverview: List<@Composable () -> Unit> =
             listOf<@Composable () -> Unit>(
-                { InfoCard("Staff", "${state.employees.size}", "employees in scope") },
-                { InfoCard("Items", "${state.items.size}", "catalogue entries") },
+                {
+                    StaggeredReveal(
+                        index = 3,
+                        trigger = revealToken,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        InfoCard("Staff", "$staffCount", "employees in scope")
+                    }
+                },
+                {
+                    StaggeredReveal(
+                        index = 4,
+                        trigger = revealToken,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        InfoCard("Items", "$itemsCount", "catalogue entries")
+                    }
+                },
             ) + transferCard + listOf<@Composable () -> Unit>(
-                { InfoCard("Sales orders", "${state.salesOrders.size}", "orders in scope") },
+                {
+                    StaggeredReveal(
+                        index = 6,
+                        trigger = revealToken,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        InfoCard("Sales orders", "$salesOrderCount", "orders in scope")
+                    }
+                },
             )
-        ResponsiveCardRow(cards = overviewCards)
+        ResponsiveCardRow(cards = staggeredOverview)
 
         val quickActions = homeQuickActions(state.role)
             .filter { it.permission == null || state.isModuleAllowed(it.permission) }
