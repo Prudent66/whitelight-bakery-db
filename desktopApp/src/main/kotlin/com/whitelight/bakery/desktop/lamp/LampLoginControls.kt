@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -291,7 +293,7 @@ fun LampTextField(
     val dividerColor = if (focused) {
         accent.copy(alpha = 0.88f)
     } else {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.28f)
     }
     val trailingAction = trailing
     val trailingContent: (@Composable () -> Unit)? = if (trailingAction == null) {
@@ -300,13 +302,21 @@ fun LampTextField(
         {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (trailingDivider) {
-                    // Crisp hairline separating the input from the visibility toggle.
-                    Box(
+                    // Straight squared rule separating the input from the visibility toggle.
+                    Canvas(
                         modifier = Modifier
                             .width(1.dp)
-                            .height(28.dp)
-                            .background(dividerColor),
-                    )
+                            .height(36.dp),
+                    ) {
+                        val stroke = 1.dp.toPx()
+                        drawLine(
+                            color = dividerColor,
+                            start = Offset(size.width / 2f, 0f),
+                            end = Offset(size.width / 2f, size.height),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Square,
+                        )
+                    }
                     Spacer(Modifier.width(4.dp))
                 }
                 trailingAction()

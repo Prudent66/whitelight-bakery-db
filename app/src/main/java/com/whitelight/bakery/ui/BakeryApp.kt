@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.BakeryRole
@@ -399,14 +400,19 @@ private fun BakeryShell(
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "White Light Bakery",
+                                    text = "WHITE LIGHT BAKERY",
                                     style = BakeryHeadingStyle(
-                                        base = MaterialTheme.typography.titleMedium,
+                                        base = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 18.sp,
+                                            lineHeight = 20.sp,
+                                        ),
                                         color = onHeader,
+                                    ).copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.6.sp,
                                     ),
                                     modifier = Modifier.weight(1f, fill = false),
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }

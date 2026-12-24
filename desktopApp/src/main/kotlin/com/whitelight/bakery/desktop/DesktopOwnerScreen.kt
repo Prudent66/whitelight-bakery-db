@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.desktop.lamp.LampHeaderControl
 import com.whitelight.bakery.desktop.lamp.lampShade
 
@@ -365,17 +366,21 @@ private fun DesktopOwnerTopBar(
                             }
                             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
                             Text(
-                                "White Light Bakery",
+                                "WHITE LIGHT BAKERY",
                                 modifier = Modifier.weight(1f, fill = false),
                                 style = when {
-                                    veryCompact -> MaterialTheme.typography.titleMedium
-                                    compact -> MaterialTheme.typography.headlineSmall
-                                    else -> MaterialTheme.typography.headlineMedium
+                                    veryCompact -> MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 20.sp,
+                                        lineHeight = 24.sp,
+                                    )
+                                    compact -> MaterialTheme.typography.headlineMedium
+                                    else -> MaterialTheme.typography.headlineLarge
                                 },
                                 color = onBar,
                                 fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
+                                letterSpacing = 0.8.sp,
+                                maxLines = if (veryCompact) 2 else 1,
+                                softWrap = veryCompact,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
