@@ -51,8 +51,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -302,22 +304,39 @@ fun LampTextField(
         {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (trailingDivider) {
-                    // Straight squared rule separating the input from the visibility toggle.
+                    // Soft curved divider matching the field's rounded focus outline.
                     Canvas(
                         modifier = Modifier
-                            .width(1.dp)
+                            .width(10.dp)
                             .height(36.dp),
                     ) {
                         val stroke = 1.dp.toPx()
-                        drawLine(
+                        val glowStroke = 3.dp.toPx()
+                        val curve = Path().apply {
+                            val edgeX = 2.4.dp.toPx()
+                            val edgeY = 2.dp.toPx()
+                            moveTo(edgeX, edgeY)
+                            quadraticBezierTo(
+                                x1 = size.width * 0.92f,
+                                y1 = size.height / 2f,
+                                x2 = edgeX,
+                                y2 = size.height - edgeY,
+                            )
+                        }
+                        if (focused) {
+                            drawPath(
+                                path = curve,
+                                color = accent.copy(alpha = 0.24f),
+                                style = Stroke(width = glowStroke, cap = StrokeCap.Round),
+                            )
+                        }
+                        drawPath(
+                            path = curve,
                             color = dividerColor,
-                            start = Offset(size.width / 2f, 0f),
-                            end = Offset(size.width / 2f, size.height),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Square,
+                            style = Stroke(width = stroke, cap = StrokeCap.Round),
                         )
                     }
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(2.dp))
                 }
                 trailingAction()
             }
