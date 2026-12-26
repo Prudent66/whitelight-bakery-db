@@ -295,7 +295,7 @@ fun LampTextField(
     val dividerColor = if (focused) {
         accent.copy(alpha = 0.88f)
     } else {
-        Color.White.copy(alpha = 0.28f)
+        Color.White.copy(alpha = 0.36f)
     }
     val trailingAction = trailing
     val trailingContent: (@Composable () -> Unit)? = if (trailingAction == null) {
@@ -307,17 +307,17 @@ fun LampTextField(
                     // Soft curved divider matching the field's rounded focus outline.
                     Canvas(
                         modifier = Modifier
-                            .width(10.dp)
-                            .height(36.dp),
+                            .width(12.dp)
+                            .height(34.dp),
                     ) {
                         val stroke = 1.dp.toPx()
                         val glowStroke = 3.dp.toPx()
                         val curve = Path().apply {
-                            val edgeX = 2.4.dp.toPx()
-                            val edgeY = 2.dp.toPx()
+                            val edgeX = 2.dp.toPx()
+                            val edgeY = 3.dp.toPx()
                             moveTo(edgeX, edgeY)
                             quadraticBezierTo(
-                                x1 = size.width * 0.92f,
+                                x1 = size.width * 0.96f,
                                 y1 = size.height / 2f,
                                 x2 = edgeX,
                                 y2 = size.height - edgeY,

@@ -67,8 +67,6 @@ fun OwnerDashboardScreen(
                         modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        WhitelightLogo(size = 44.dp, showMonogram = false)
-                        Spacer(Modifier.width(10.dp))
                         Text(
                             "Signed in as ${state.email}",
                             modifier = Modifier.weight(1f),

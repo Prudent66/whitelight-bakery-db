@@ -289,6 +289,45 @@ fun DesktopSignInScreen(
         label = "lamp-hero-shift",
     )
 
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(LampRoom.Background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val appWidth = minOf(maxWidth, 430.dp)
+        // Keep the full login (hero, card and footer pill) above the fold on
+        // standard 720p/768p Windows desktops while retaining roomy spacing on
+        // taller windows.
+        val shortViewport = maxHeight < 840.dp
+        val pageTopPadding = if (shortViewport) 6.dp else 14.dp
+        val pageBottomPadding = if (shortViewport) 10.dp else 20.dp
+        val heroHeight = if (shortViewport) 120.dp else 170.dp
+        val heroLampWidth = if (shortViewport) 100.dp else 132.dp
+        val heroLampHeight = if (shortViewport) 118.dp else 160.dp
+        val heroHaloSize = if (shortViewport) 120.dp else 154.dp
+        val heroEmblemSize = if (shortViewport) 108.dp else 140.dp
+        val cardTopPadding = if (shortViewport) 4.dp else 8.dp
+        val footerSpacing = if (shortViewport) 8.dp else 16.dp
+        val formSpacing = if (shortViewport) 8.dp else 12.dp
+        val fieldLabelSpacing = if (shortViewport) 5.dp else 6.dp
+        val cardVerticalPadding = if (shortViewport) 12.dp else 20.dp
+        val offShift = (maxHeight * 0.26f).let {
+            if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
+        }
+        val hintTop = (maxHeight * 0.28f).let {
+            if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
+        }
+
+        // The room spans the whole window so the starfield and lamp wash never
+        // end in a rectangular strip behind the narrower login card.
+        LampRoomBackdrop(
+            accent = accent,
+            lit = lit,
+            reveal = reveal.value,
+            modifier = Modifier.matchParentSize(),
+        )
+
     val formContent: @Composable ColumnScope.() -> Unit = {
         Text(
             text = if (registerMode) "Sign Up" else "WHITE LIGHT BAKERY",
@@ -300,7 +339,7 @@ fun DesktopSignInScreen(
             color = LampRoom.Foreground,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +360,7 @@ fun DesktopSignInScreen(
                     .background(accent, CircleShape),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
         Text(
             text = if (registerMode) {
                 "Create an account to get started"
@@ -332,14 +371,14 @@ fun DesktopSignInScreen(
             color = LampRoom.Foreground.copy(alpha = 0.6f),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
         LampTabs(
             registerMode = registerMode,
             accent = accent,
             onSelectLogin = { switchMode(false) },
             onSelectSignUp = { switchMode(true) },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
 
         if (!state.hasConfig) {
             Text(
@@ -352,7 +391,7 @@ fun DesktopSignInScreen(
                     .background(LampRoom.Field, RoundedCornerShape(10.dp))
                     .padding(12.dp),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(formSpacing))
         }
 
         // Sign Up reveals the Name field with a short vertical toggle.
@@ -363,7 +402,7 @@ fun DesktopSignInScreen(
         ) {
             Column {
                 LampFieldLabel("Name")
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(fieldLabelSpacing))
                 LampTextField(
                     value = fullName,
                     onValueChange = { fullName = it },
@@ -374,12 +413,12 @@ fun DesktopSignInScreen(
                         onNext = { focusManager.moveFocus(FocusDirection.Down) },
                     ),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(formSpacing))
             }
         }
 
         LampFieldLabel("Email")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(fieldLabelSpacing))
         LampTextField(
             value = email,
             onValueChange = { email = it },
@@ -393,10 +432,10 @@ fun DesktopSignInScreen(
                 onNext = { focusManager.moveFocus(FocusDirection.Down) },
             ),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
 
         LampFieldLabel("Password")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(fieldLabelSpacing))
         LampTextField(
             value = password,
             onValueChange = { password = it },
@@ -426,14 +465,14 @@ fun DesktopSignInScreen(
             },
             trailingDivider = true,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
 
         if (registerMode) {
             LampPasswordStrengthMeter(
                 password = password,
                 accent = accent,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(formSpacing))
         } else {
             LampRememberRow(
                 checked = rememberMe,
@@ -457,12 +496,12 @@ fun DesktopSignInScreen(
                     )
                 },
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(formSpacing))
         }
 
         if (error != null) {
             LampErrorText(error)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(fieldLabelSpacing))
         }
         notice?.let { message ->
             Text(
@@ -474,7 +513,7 @@ fun DesktopSignInScreen(
                     .background(LampRoom.Field, RoundedCornerShape(10.dp))
                     .padding(12.dp),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(formSpacing))
         }
         if (busy) {
             LinearProgressIndicator(
@@ -498,7 +537,7 @@ fun DesktopSignInScreen(
             onClick = { if (registerMode) attemptRegister() else attemptSignIn() },
             interactionSource = submitInteraction,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(formSpacing))
         Text(
             text = if (registerMode) {
                 "New accounts are reviewed by the owner"
@@ -525,7 +564,7 @@ fun DesktopSignInScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    .padding(horizontal = 16.dp, vertical = cardVerticalPadding),
                 content = formContent,
             )
         }
@@ -533,45 +572,23 @@ fun DesktopSignInScreen(
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(LampRoom.Background),
+            .width(appWidth)
+            .fillMaxHeight(),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(pageScrollState)
+                .padding(horizontal = 14.dp)
+                .padding(top = pageTopPadding, bottom = pageBottomPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val appWidth = minOf(maxWidth, 430.dp)
-            val offShift = (maxHeight * 0.26f).let {
-                if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
-            }
-            val hintTop = (maxHeight * 0.28f).let {
-                if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
-            }
-            Box(
-                modifier = Modifier
-                    .width(appWidth)
-                    .fillMaxHeight(),
-            ) {
-                LampRoomBackdrop(
-                    accent = accent,
-                    lit = lit,
-                    reveal = reveal.value,
-                    modifier = Modifier.matchParentSize(),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(pageScrollState)
-                        .padding(horizontal = 14.dp)
-                        .padding(top = 14.dp, bottom = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
                     // .top: lamp on the left, halo-ringed emblem on the right.
                     // Blackout translates the whole hero down by 26vh.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .height(heroHeight)
                             .graphicsLayer {
                                 val shift = if (heroShift.isFinite()) heroShift.coerceIn(0f, 1f) else 0f
                                 translationY = shift * offShift.toPx()
@@ -592,12 +609,12 @@ fun DesktopSignInScreen(
                                 direction = loginLampBeamDirection(stage),
                                 beamColor = loginLampBeamColor(stage),
                                 modifier = Modifier
-                                    .width(132.dp)
-                                    .height(160.dp),
+                                    .width(heroLampWidth)
+                                    .height(heroLampHeight),
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(154.dp)
+                                    .size(heroHaloSize)
                                     .lampFloat(floatPhase, 0.3f, 4.dp, paused = false),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -609,7 +626,7 @@ fun DesktopSignInScreen(
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .size(140.dp)
+                                        .size(heroEmblemSize)
                                         .onGloballyPositioned {
                                             onEmblemBoundsChanged(it.boundsInRoot())
                                         }
@@ -632,7 +649,7 @@ fun DesktopSignInScreen(
                         card(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp)
+                                .padding(top = cardTopPadding)
                                 .graphicsLayer {
                                     val shakeValue = shake.value.takeIf { it.isFinite() }
                                         ?.coerceIn(-24f, 24f) ?: 0f
@@ -646,7 +663,7 @@ fun DesktopSignInScreen(
                                     scaleY = cardScale
                                 },
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(footerSpacing))
                         LampFooterPill(accent = accent)
                     } else {
                         Spacer(Modifier.height(hintTop))
@@ -669,7 +686,6 @@ fun DesktopSignInScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

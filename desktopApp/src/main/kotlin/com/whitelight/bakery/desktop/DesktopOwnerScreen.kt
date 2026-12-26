@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -349,7 +350,13 @@ private fun DesktopOwnerTopBar(
                                 compact = compact,
                                 showEmblem = false,
                             )
-                            Spacer(Modifier.width(if (compact) 2.dp else 4.dp))
+                            // The lamp beam angles past its 64-unit viewBox; leave
+                            // enough room for the full cone to clear the emblem ring.
+                            Spacer(
+                                Modifier.width(
+                                    if (compact) 48.dp else 62.dp,
+                                ),
+                            )
                             val logoSize = if (compact) 68.dp else 88.dp
                             Box(
                                 modifier = Modifier
@@ -465,6 +472,7 @@ private fun DesktopSidebar(
         modifier = Modifier
             .width(sidebarWidth)
             .fillMaxHeight()
+            .clipToBounds()
             .background(panelBase),
     ) {
         Box(
@@ -488,17 +496,17 @@ private fun DesktopSidebar(
         ) {
             BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
                 if (collapsed) {
-                    // The collapsed rail is only 68dp wide inside its padding, so the
-                    // toggle, brand mark and lamp are stacked instead of competing.
+                    // The collapsed rail shows only the expand toggle; the brand
+                    // mark and lamp live in the expanded header and in the top bar.
                     val collapsedHeaderShape = RoundedCornerShape(16.dp)
-                    Column(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(itemFill, collapsedHeaderShape)
                             .border(1.dp, itemHairline, collapsedHeaderShape)
                             .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.14f)
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         LampGlassIconButton(
                             onClick = onToggle,
@@ -507,14 +515,6 @@ private fun DesktopSidebar(
                             tint = onPanel,
                             sheenPhase = sidebarSheenPhase,
                             sheenHighlight = sidebarSheenHighlight,
-                        )
-                        WhitelightLogo(size = 60.dp)
-                        Spacer(Modifier.height(8.dp))
-                        LampHeaderControl(
-                            stage = lampStage,
-                            onStageChange = onLampStageChange,
-                            compact = true,
-                            showEmblem = false,
                         )
                     }
                 } else {
