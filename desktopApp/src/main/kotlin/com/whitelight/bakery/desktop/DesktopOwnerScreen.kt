@@ -491,10 +491,22 @@ private fun DesktopSidebar(
                     ),
                 )
                 .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight)
-                .border(1.dp, onPanel.copy(alpha = 0.18f))
-                .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
+                .border(1.dp, onPanel.copy(alpha = 0.18f)),
         ) {
-            BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
+            // Keep the rail's content insets inside the scroll container so the
+            // scrollbar docks at the rail's right edge instead of sitting over
+            // menu buttons and labels. Expanded content keeps its original 14dp
+            // inset, leaving a clear 4dp gutter beside the 10dp scrollbar.
+            BakeryScrollableColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = if (collapsed) 8.dp else 14.dp,
+                        end = if (collapsed) 12.dp else 14.dp,
+                        top = 14.dp,
+                        bottom = 14.dp,
+                    ),
+            ) {
                 if (collapsed) {
                     // The collapsed rail shows only the expand toggle; the brand
                     // mark and lamp live in the expanded header and in the top bar.

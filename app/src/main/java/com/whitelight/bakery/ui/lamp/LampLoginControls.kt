@@ -293,9 +293,9 @@ fun LampTextField(
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     val dividerColor = if (focused) {
-        accent.copy(alpha = 0.88f)
+        accent.copy(alpha = 0.90f)
     } else {
-        Color.White.copy(alpha = 0.28f)
+        Color.White.copy(alpha = 0.34f)
     }
     val trailingAction = trailing
     val trailingContent: (@Composable () -> Unit)? = if (trailingAction == null) {
@@ -304,20 +304,22 @@ fun LampTextField(
         {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (trailingDivider) {
-                    // Soft curved divider matching the field's rounded focus outline.
+                    // Clear curved arc inside generous canvas insets so the
+                    // lamp-tinted focus glow is never clipped and the trailing
+                    // toggle keeps a comfortable gap from the stroke.
                     Canvas(
                         modifier = Modifier
-                            .width(10.dp)
-                            .height(36.dp),
+                            .width(18.dp)
+                            .height(40.dp),
                     ) {
-                        val stroke = 1.dp.toPx()
-                        val glowStroke = 3.dp.toPx()
+                        val stroke = 1.2.dp.toPx()
+                        val glowStroke = 4.dp.toPx()
                         val curve = Path().apply {
-                            val edgeX = 2.4.dp.toPx()
-                            val edgeY = 2.dp.toPx()
+                            val edgeX = 3.dp.toPx()
+                            val edgeY = 4.dp.toPx()
                             moveTo(edgeX, edgeY)
                             quadraticBezierTo(
-                                x1 = size.width * 0.92f,
+                                x1 = size.width - 2.dp.toPx(),
                                 y1 = size.height / 2f,
                                 x2 = edgeX,
                                 y2 = size.height - edgeY,
@@ -326,7 +328,7 @@ fun LampTextField(
                         if (focused) {
                             drawPath(
                                 path = curve,
-                                color = accent.copy(alpha = 0.24f),
+                                color = accent.copy(alpha = 0.26f),
                                 style = Stroke(width = glowStroke, cap = StrokeCap.Round),
                             )
                         }
