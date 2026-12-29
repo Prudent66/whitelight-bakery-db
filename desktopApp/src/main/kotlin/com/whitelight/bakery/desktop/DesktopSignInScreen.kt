@@ -707,6 +707,7 @@ fun DesktopSignInScreen(
         }
     }
 }
+}
 
 @Composable
 fun DesktopConfigMissingScreen() {
