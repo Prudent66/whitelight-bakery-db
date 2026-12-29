@@ -2,19 +2,21 @@ package com.whitelight.bakery.desktop.lamp
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 private data class NightStar(
@@ -42,6 +44,69 @@ private val NightStars: List<NightStar> = run {
     }
 }
 
+// One reusable unit star; per-frame drawing only translates/rotates/scales it.
+private val NightStarPath: Path = Path().apply {
+    moveTo(0f, -1f)
+    lineTo(0.22f, -0.22f)
+    lineTo(1f, 0f)
+    lineTo(0.22f, 0.22f)
+    lineTo(0f, 1f)
+    lineTo(-0.22f, 0.22f)
+    lineTo(-1f, 0f)
+    lineTo(-0.22f, -0.22f)
+    close()
+}
+
+private const val SHOOTING_STAR_ANGLE_DEGREES = 18f
+private val ShootingStarAngleRadians = (18.0 * PI / 180.0).toFloat()
+private val ShootingStarDirX = cos(ShootingStarAngleRadians)
+private val ShootingStarDirY = sin(ShootingStarAngleRadians)
+
+/**
+ * Pre-built normalized gradient brushes. Every brush is created once per lamp
+ * accent and drawn through DrawScope transforms, so the Skia shaders cached by
+ * ShaderBrush are reused instead of allocating 30 radial gradients per frame.
+ */
+private data class NightSkyBrushes(
+    val wash: Brush,
+    val starGlow: Brush,
+    val streak: Brush,
+)
+
+private fun buildNightSkyBrushes(accent: Color): NightSkyBrushes {
+    val base = LampRoom.Background
+    val tint = lerp(base, accent, 0.22f)
+    val radialColors = List(21) { index ->
+        val t = index / 20f
+        if (t <= 0.55f) {
+            lerp(tint, base, (t / 0.55f).coerceIn(0f, 1f))
+        } else {
+            base
+        }
+    }
+    return NightSkyBrushes(
+        wash = Brush.radialGradient(
+            colors = radialColors,
+            center = Offset.Zero,
+            radius = 1f,
+        ),
+        starGlow = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.38f),
+                accent.copy(alpha = 0.22f),
+                Color.Transparent,
+            ),
+            center = Offset.Zero,
+            radius = 1f,
+        ),
+        streak = Brush.linearGradient(
+            colors = listOf(Color.Transparent, Color.White),
+            start = Offset.Zero,
+            end = Offset(1f, 0f),
+        ),
+    )
+}
+
 /**
  * The dark room behind the login dashboard, matching `bakery_login.html`:
  * `#05070a` base with a radial wash centred at 20% / 8% and tinted by the
@@ -56,42 +121,45 @@ fun LampRoomBackdrop(
     reveal: Float = if (lit) 1f else 0f,
     modifier: Modifier = Modifier,
 ) {
-    val phase = rememberLampFloatPhase()
     val reducedMotion = rememberReducedMotion()
+    val starCycle = rememberDesktopPhase(
+        durationMillis = 9_000,
+        reducedMotion = reducedMotion,
+        maxFps = 30,
+    )
+    val brushes = remember(accent) { buildNightSkyBrushes(accent) }
     Canvas(modifier) {
         val width = size.width
         val height = size.height
         if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@Canvas
         val base = LampRoom.Background
-        val motion = phase.value.takeIf { it.isFinite() } ?: 0f
+        val cycle = if (reducedMotion) {
+            0f
+        } else {
+            starCycle.value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        }
         val revealAmount = if (reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
         val unit = 1.dp.toPx().takeIf { it.isFinite() && it > 0f } ?: 1f
-        val elapsed = if (reducedMotion) 0f else ((motion / (2f * PI.toFloat())) * 9f)
-            .let { if (it.isFinite()) it else 0f }
+        val elapsed = cycle * 9f
 
         clipRect(0f, 0f, width, height) {
             drawRect(base)
 
             // radial-gradient(circle at 20% 8%, color-mix(--c 22%, #05070a), #05070a 55%)
-            val center = Offset(width * 0.20f, height * 0.08f)
+            val centerX = width * 0.20f
+            val centerY = height * 0.08f
             val reach = maxOf(width, height).let { it * (0.98f + 0.04f * if (lit) revealAmount else 1f) }
                 .let { if (it.isFinite()) it.coerceIn(1f, 8192f) else 1f }
-            val tint = lerp(base, accent, 0.22f)
-            val radialColors = List(21) { index ->
-                val t = index / 20f
-                if (t <= 0.55f) {
-                    lerp(tint, base, (t / 0.55f).coerceIn(0f, 1f))
-                } else {
-                    base
-                }
+            withTransform({
+                translate(centerX, centerY)
+                scale(reach, reach, Offset.Zero)
+            }) {
+                drawRect(
+                    brush = brushes.wash,
+                    topLeft = Offset(-centerX / reach, -centerY / reach),
+                    size = Size(width / reach, height / reach),
+                )
             }
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = radialColors,
-                    center = center,
-                    radius = reach,
-                ),
-            )
 
             // .fly: white 4-point stars with a white + accent drop shadow. Lit
             // keeps them at 0.55 opacity; blackout lifts them to full opacity.
@@ -111,85 +179,73 @@ fun LampRoomBackdrop(
 
                 val cx = (star.x * width + driftWave * 14f * unit).coerceIn(0f, width)
                 val cy = (star.y * height - driftWave * 26f * unit).coerceIn(0f, height)
-                val centerStar = Offset(cx, cy)
                 val radiusPx = (star.sizeDp.dp.toPx() * 0.5f * scale)
                     .let { if (it.isFinite()) it.coerceIn(0.5f, 128f) else 1f }
                 val alpha = (flyOpacity * innerAlpha * star.brightness).coerceIn(0f, 1f)
                 if (alpha <= 0.004f) return@forEach
 
                 val glowRadius = (radiusPx * 2.6f).let { if (it.isFinite()) it.coerceIn(1f, 256f) else 1f }
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = (alpha * 0.38f).coerceIn(0f, 1f)),
-                            accent.copy(alpha = (alpha * 0.22f).coerceIn(0f, 1f)),
-                            Color.Transparent,
-                        ),
-                        center = centerStar,
-                        radius = glowRadius,
-                    ),
-                    radius = glowRadius,
-                    center = centerStar,
-                )
-
-                val path = Path()
-                val angleRad = rotation * PI.toFloat() / 180f
-                val c = cos(angleRad)
-                val s = sin(angleRad)
-                val points = arrayOf(
-                    0.00f to -0.50f,
-                    0.11f to -0.11f,
-                    0.50f to 0.00f,
-                    0.11f to 0.11f,
-                    0.00f to 0.50f,
-                    -0.11f to 0.11f,
-                    -0.50f to 0.00f,
-                    -0.11f to -0.11f,
-                )
-                points.forEachIndexed { index, (px, py) ->
-                    val scaledX = px * radiusPx * 2f
-                    val scaledY = py * radiusPx * 2f
-                    val rx = scaledX * c - scaledY * s + cx
-                    val ry = scaledX * s + scaledY * c + cy
-                    if (index == 0) path.moveTo(rx, ry) else path.lineTo(rx, ry)
+                withTransform({
+                    translate(cx, cy)
+                    scale(glowRadius, glowRadius, Offset.Zero)
+                }) {
+                    drawCircle(
+                        brush = brushes.starGlow,
+                        radius = 1f,
+                        center = Offset.Zero,
+                        alpha = alpha,
+                    )
                 }
-                path.close()
-                drawPath(path, Color.White.copy(alpha = alpha))
+                withTransform({
+                    translate(cx, cy)
+                    rotate(rotation, Offset.Zero)
+                    scale(radiusPx, radiusPx, Offset.Zero)
+                }) {
+                    drawPath(
+                        path = NightStarPath,
+                        color = Color.White,
+                        alpha = alpha,
+                    )
+                }
             }
 
             // Periodic shooting star: a white tail streaking down-right on an
             // 18 degree diagonal, six second cycle with a one second delay.
-            if (!reducedMotion && elapsed >= 0f) {
+            if (!reducedMotion) {
                 val cycleRaw = (elapsed - 1f) / 6f
-                val cycle = ((cycleRaw % 1f) + 1f) % 1f
-                if (cycle < 0.16f) {
-                    val progress = (cycle / 0.16f).coerceIn(0f, 1f)
+                val meteorCycle = ((cycleRaw % 1f) + 1f) % 1f
+                if (meteorCycle < 0.16f) {
+                    val progress = (meteorCycle / 0.16f).coerceIn(0f, 1f)
                     val fade = (1f - progress).coerceIn(0f, 1f)
-                    val start = Offset(-90f * unit, height * 0.08f)
-                    val travel = Offset(520f * unit, 170f * unit)
-                    val headBase = Offset(start.x + travel.x * progress, start.y + travel.y * progress)
-                    val angle = 18f * PI.toFloat() / 180f
-                    val dir = Offset(cos(angle), sin(angle))
+                    val startX = -90f * unit
+                    val startY = height * 0.08f
+                    val headX = startX + 520f * unit * progress
+                    val headY = startY + 170f * unit * progress
                     val length = 80f * unit
-                    val tail = Offset(headBase.x - dir.x * length, headBase.y - dir.y * length)
-                    drawLine(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = fade),
-                            ),
-                            start = tail,
-                            end = headBase,
-                        ),
-                        start = tail,
-                        end = headBase,
-                        strokeWidth = (2f * unit).coerceIn(1f, 8f),
-                        cap = StrokeCap.Round,
-                    )
+                    if (length > 0.0001f) {
+                        val tailX = headX - ShootingStarDirX * length
+                        val tailY = headY - ShootingStarDirY * length
+                        val lineWidth = (2f * unit).coerceIn(1f, 8f)
+                        withTransform({
+                            translate(tailX, tailY)
+                            rotate(SHOOTING_STAR_ANGLE_DEGREES, Offset.Zero)
+                            scale(length, length, Offset.Zero)
+                        }) {
+                            drawLine(
+                                brush = brushes.streak,
+                                start = Offset.Zero,
+                                end = Offset(1f, 0f),
+                                strokeWidth = lineWidth / length,
+                                cap = StrokeCap.Round,
+                                alpha = fade,
+                            )
+                        }
+                    }
                     drawCircle(
-                        Color.White.copy(alpha = (fade * 0.8f).coerceIn(0f, 1f)),
+                        color = Color.White,
                         radius = (1.4f * unit).coerceIn(0.8f, 6f),
-                        center = headBase,
+                        center = Offset(headX, headY),
+                        alpha = (fade * 0.8f).coerceIn(0f, 1f),
                     )
                 }
             }

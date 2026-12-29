@@ -2,6 +2,7 @@ package com.whitelight.bakery.desktop.lamp
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +47,17 @@ fun WhitelightLampEmblem(
     val measurer = rememberTextMeasurer()
     val phase = rememberLampFloatPhase()
     val illumination = if (lit && reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
+    val glowBrush = remember(accent) {
+        Brush.radialGradient(
+            colors = listOf(
+                Color.Transparent,
+                accent.copy(alpha = 0.35f),
+                accent,
+            ),
+            center = Offset.Zero,
+            radius = 1f,
+        )
+    }
     Canvas(
         modifier = modifier.graphicsLayer {
             val safePhase = phase.value.takeIf { it.isFinite() } ?: 0f
@@ -74,21 +86,22 @@ fun WhitelightLampEmblem(
         // --- disc, ring, band, inner circle -------------------------------
         drawCircle(discFill, radius = 146f * unit, center = Offset(150f, 150f) * unit)
         if (lit && illumination > 0f) {
-            val breath = ((sin(phase.value) + 1f) * 0.5f).coerceIn(0f, 1f)
-            val glow = (0.16f + 0.12f * breath) * illumination
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        accent.copy(alpha = glow * 0.35f),
-                        accent.copy(alpha = glow),
-                    ),
-                    center = Offset(150f, 150f) * unit,
-                    radius = 146f * unit,
-                ),
-                radius = 146f * unit,
-                center = Offset(150f, 150f) * unit,
-            )
+            // Keep the glow in the cached draw pass; the breathing scale is
+            // animated on the graphics layer so this complex emblem never
+            // re-records its paths and text every frame.
+            val glow = 0.22f * illumination
+            val radius = 146f * unit
+            withTransform({
+                translate(150f * unit, 150f * unit)
+                scale(radius, radius, Offset.Zero)
+            }) {
+                drawCircle(
+                    brush = glowBrush,
+                    radius = 1f,
+                    center = Offset.Zero,
+                    alpha = glow,
+                )
+            }
         }
         drawCircle(tint, radius = 146f * unit, center = Offset(150f, 150f) * unit, style = Stroke(3.5f * unit))
         drawCircle(

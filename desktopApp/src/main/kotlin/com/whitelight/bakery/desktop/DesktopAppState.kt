@@ -3,6 +3,7 @@ package com.whitelight.bakery.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.canUseProduction as roleCanUseProduction
@@ -64,13 +65,80 @@ import com.whitelight.bakery.shared.UserProfileInfo
 import com.whitelight.bakery.shared.WarehouseInfo
 import com.whitelight.bakery.shared.WasteLineInput
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class OwnerWorkspaceData(
+    val companyEmployees: List<Employee>,
+    val companyRuns: List<PayrollRun>,
+    val companyItems: List<PayrollItem>,
+    val factorySnapshots: List<FactorySnapshot>,
+    val lowStockAlerts: List<LowStockAlert>,
+    val companySnapshot: CompanySnapshot?,
+    val auditLogs: List<AuditLogEntry>,
+    val manageableProfiles: List<UserProfileInfo>,
+    val penaltyRules: List<PenaltyRule>,
+    val penalties: List<CompliancePenalty>,
+    val moduleRestrictions: List<ModuleRestriction>,
+    val recordEditGrants: List<RecordEditGrant>,
+)
+
+private data class PurchasingWorkspaceData(
+    val suppliers: List<Supplier>,
+    val purchaseOrders: List<PurchaseOrder>,
+    val purchaseOrderItems: List<PurchaseOrderItem>,
+    val goodsReceipts: List<GoodsReceipt>,
+    val supplierPayments: List<SupplierPayment>,
+    val supplierBalances: List<SupplierBalance>,
+)
+
+private data class SalesWorkspaceData(
+    val customers: List<Customer>,
+    val salesOrders: List<SalesOrder>,
+    val salesOrderItems: List<SalesOrderItem>,
+    val salesPayments: List<SalesPayment>,
+    val deliveries: List<Delivery>,
+    val customerBalances: List<CustomerBalance>,
+    val topDistributors: List<TopDistributor>,
+)
+
+private data class ProductionWorkspaceData(
+    val recipes: List<Recipe>,
+    val recipeIngredients: List<RecipeIngredient>,
+    val productionBatches: List<ProductionBatch>,
+    val productionConsumptions: List<ProductionConsumption>,
+    val productionOutputs: List<ProductionOutput>,
+    val productionWaste: List<ProductionWaste>,
+    val batchSummaries: List<BatchSummary>,
+    val productionMaterialBalances: List<ProductionMaterialBalance>,
+    val productionMaterialIssues: List<ProductionMaterialIssue>,
+)
+
+private data class WorkspaceSnapshot(
+    val factories: List<FactoryInfo>,
+    val modulePermissions: List<ModulePermission>,
+    val employees: List<Employee>,
+    val attendance: List<AttendanceRecord>,
+    val payrollRuns: List<PayrollRun>,
+    val payrollItems: List<PayrollItem>,
+    val owner: OwnerWorkspaceData?,
+    val items: List<Item>,
+    val warehouses: List<WarehouseInfo>,
+    val balances: List<InventoryBalance>,
+    val ledger: List<StockLedgerEntry>,
+    val transfers: List<InterFactoryTransfer>,
+    val purchasing: PurchasingWorkspaceData?,
+    val sales: SalesWorkspaceData?,
+    val production: ProductionWorkspaceData?,
+    val myRecordEditPermissions: Map<String, RecordEditPermission>,
+)
 
 /** Owner desktop state. All reads are scoped by RLS to the signed-in owner's visibility. */
 class DesktopAppState(private val scope: CoroutineScope) {
@@ -237,13 +305,21 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 permissionClockMillis = System.currentTimeMillis()
                 tick += 1
                 if (tick % 5 == 0 && isSignedIn && isApproved && !isRemoved) {
+                    val factorySnapshot = selectedFactoryId
+                    val generation = sessionGeneration
                     try {
-                        val refreshed = repository.myRecordEditPermissions(selectedFactoryId)
-                        val refreshedModules = repository.listModulePermissions()
-                        if (isSignedIn && isApproved && !isRemoved) {
-                            myRecordEditPermissions = refreshed
-                            modulePermissions = refreshedModules
+                        val (refreshed, refreshedModules) = withContext(Dispatchers.IO) {
+                            repository.myRecordEditPermissions(factorySnapshot) to
+                                repository.listModulePermissions()
                         }
+                        if (generation == sessionGeneration && isSignedIn && isApproved && !isRemoved) {
+                            commitState {
+                                myRecordEditPermissions = refreshed
+                                modulePermissions = refreshedModules
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         // Keep the last known permissions if the background refresh fails.
                     }
@@ -317,6 +393,9 @@ class DesktopAppState(private val scope: CoroutineScope) {
         private set
     // Serialised refreshes keep the spinner truthful and avoid stale overwrites.
     private val loadMutex = Mutex()
+    // Incremented whenever the signed-in session is replaced or cleared so an
+    // in-flight load cannot publish stale data across sign-in/sign-out.
+    private var sessionGeneration = 0L
 
     var isLoading by mutableStateOf(false)
         private set
@@ -336,19 +415,30 @@ class DesktopAppState(private val scope: CoroutineScope) {
         return scoped.filter { it.itemId == itemId }.sumOf { it.quantity }
     }
 
+    private fun commitState(block: () -> Unit) {
+        Snapshot.withMutableSnapshot(block)
+        Snapshot.sendApplyNotifications()
+    }
+
     fun signIn(email: String, password: String, onComplete: (String?) -> Unit) {
         scope.launch {
             isLoading = true
             try {
-                repository.signIn(email, password)
-                role = repository.session.role
-                isApproved = repository.session.isApproved
-                isRemoved = repository.session.isRemoved
-                this@DesktopAppState.email = repository.session.email
-                displayName = repository.session.fullName
-                selectedFactoryId = if (isOwner) null else repository.session.factoryId
-                isSignedIn = true
-                if (isOwner) load()
+                withContext(Dispatchers.IO) { repository.signIn(email, password) }
+                val session = repository.session
+                val signedInRole = session.role
+                val signedInFactoryId = if (signedInRole == BakeryRole.OWNER) null else session.factoryId
+                sessionGeneration += 1
+                commitState {
+                    role = signedInRole
+                    isApproved = session.isApproved
+                    isRemoved = session.isRemoved
+                    this@DesktopAppState.email = session.email
+                    displayName = session.fullName
+                    selectedFactoryId = signedInFactoryId
+                    isSignedIn = true
+                }
+                if (signedInRole == BakeryRole.OWNER) load()
                 onComplete(null)
             } catch (e: BakeryException) {
                 role = repository.session.role
@@ -364,17 +454,26 @@ class DesktopAppState(private val scope: CoroutineScope) {
         scope.launch {
             isLoading = true
             try {
-                repository.refreshSessionProfile()
-                role = repository.session.role
-                isApproved = repository.session.isApproved
-                isRemoved = repository.session.isRemoved
-                this@DesktopAppState.email = repository.session.email
-                displayName = repository.session.fullName
-                if (isApproved && !isRemoved) {
-                    selectedFactoryId = if (isOwner) null else repository.session.factoryId
-                    if (isOwner) load()
+                withContext(Dispatchers.IO) { repository.refreshSessionProfile() }
+                val session = repository.session
+                val refreshedRole = session.role
+                val approved = session.isApproved
+                val removed = session.isRemoved
+                sessionGeneration += 1
+                commitState {
+                    role = refreshedRole
+                    isApproved = approved
+                    isRemoved = removed
+                    this@DesktopAppState.email = session.email
+                    displayName = session.fullName
+                    if (approved && !removed) {
+                        selectedFactoryId = if (refreshedRole == BakeryRole.OWNER) null else session.factoryId
+                    }
+                }
+                if (approved && !removed) {
+                    if (refreshedRole == BakeryRole.OWNER) load()
                     onComplete(null)
-                } else if (isRemoved) {
+                } else if (removed) {
                     onComplete("Your access is still removed. Ask the owner to restore / re-approve your account.")
                 } else {
                     onComplete("Your account is still waiting for owner approval.")
@@ -387,113 +486,241 @@ class DesktopAppState(private val scope: CoroutineScope) {
         }
     }
 
+    private suspend fun fetchWorkspace(
+        roleSnapshot: BakeryRole?,
+        ownerSnapshot: Boolean,
+        factoryId: String?,
+        attendanceDateSnapshot: String,
+    ): WorkspaceSnapshot {
+        val factories = repository.listFactories()
+        val modulePermissions = repository.listModulePermissions()
+        val employees = repository.listEmployees(factoryId)
+        val attendance = repository.listAttendance(factoryId, attendanceDateSnapshot)
+        val payrollRuns = repository.listPayrollRuns(factoryId)
+        val payrollItems = repository.listPayrollItems(factoryId)
+        val companyEmployees = if (ownerSnapshot) repository.listEmployees(null) else emptyList()
+        val companyRuns = if (ownerSnapshot) repository.listPayrollRuns(null) else emptyList()
+        val companyItems = if (ownerSnapshot) repository.listPayrollItems(null) else emptyList()
+
+        fun moduleGranted(module: String): Boolean {
+            if (ownerSnapshot) return true
+            if (module == AppModules.STOCK && isStockForbiddenForRole(roleSnapshot)) return false
+            return modulePermissions.firstOrNull { it.module == module }?.granted ?: false
+        }
+
+        fun moduleBlocked(module: String): Boolean =
+            !ownerSnapshot && modulePermissions.firstOrNull { it.module == module }?.allowed == false
+
+        fun canAccess(module: String, roleAllows: Boolean): Boolean {
+            if (ownerSnapshot) return true
+            if (module == AppModules.STOCK && isStockForbiddenForRole(roleSnapshot)) return false
+            if (moduleBlocked(module)) return false
+            return roleAllows || moduleGranted(module)
+        }
+
+        // Every operational role needs the item/warehouse catalogues and live
+        // balances for the pickers in stock, purchasing, sales and production.
+        val stockToolsAllowed = roleCanUseStockTools(roleSnapshot)
+        val transfersAllowed = roleCanUseTransfers(roleSnapshot)
+        val productionAllowed = roleCanUseProduction(roleSnapshot)
+        val stockVisible = !isStockForbiddenForRole(roleSnapshot) &&
+            canAccess(AppModules.STOCK, stockToolsAllowed)
+        val transfersVisible = !isStockForbiddenForRole(roleSnapshot) &&
+            canAccess(AppModules.STOCK, transfersAllowed)
+        val purchasingVisible = canAccess(AppModules.PURCHASING, ownerSnapshot)
+        val salesVisible = canAccess(AppModules.SALES, ownerSnapshot)
+        val productionVisible = canAccess(AppModules.PRODUCTION, productionAllowed)
+        val catalogsVisible = ownerSnapshot || stockVisible || purchasingVisible || salesVisible ||
+            productionVisible || stockToolsAllowed || productionAllowed
+        val items = if (catalogsVisible) repository.listItems() else emptyList()
+        val warehouses = if (catalogsVisible) repository.listWarehouses() else emptyList()
+        // Production Supervisors never load the store warehouse balance.
+        val loadWarehouseBalances = if (isStockForbiddenForRole(roleSnapshot)) {
+            false
+        } else {
+            ownerSnapshot || stockVisible || purchasingVisible || salesVisible || productionVisible
+        }
+        val balances = if (loadWarehouseBalances) repository.listInventoryBalances(factoryId) else emptyList()
+        val ledger = if (ownerSnapshot || stockVisible) repository.listStockLedger(factoryId) else emptyList()
+        val transfers = if (ownerSnapshot || transfersVisible) repository.listTransfers() else emptyList()
+        val purchasing = if (purchasingVisible) {
+            PurchasingWorkspaceData(
+                suppliers = repository.listSuppliers(factoryId),
+                purchaseOrders = repository.listPurchaseOrders(factoryId),
+                purchaseOrderItems = repository.listPurchaseOrderItems(factoryId),
+                goodsReceipts = repository.listGoodsReceipts(factoryId),
+                supplierPayments = repository.listSupplierPayments(factoryId),
+                supplierBalances = repository.listSupplierBalances(factoryId),
+            )
+        } else {
+            null
+        }
+        val sales = if (salesVisible) {
+            SalesWorkspaceData(
+                customers = repository.listCustomers(factoryId),
+                salesOrders = repository.listSalesOrders(factoryId),
+                salesOrderItems = repository.listSalesOrderItems(factoryId),
+                salesPayments = repository.listSalesPayments(factoryId),
+                deliveries = repository.listDeliveries(factoryId),
+                customerBalances = repository.listCustomerBalances(factoryId),
+                topDistributors = repository.listTopDistributors(factoryId),
+            )
+        } else {
+            null
+        }
+        val production = if (productionVisible) {
+            ProductionWorkspaceData(
+                recipes = repository.listRecipes(factoryId),
+                recipeIngredients = repository.listRecipeIngredients(factoryId),
+                productionBatches = repository.listProductionBatches(factoryId),
+                productionConsumptions = repository.listProductionConsumptions(factoryId),
+                productionOutputs = repository.listProductionOutputs(factoryId),
+                productionWaste = repository.listProductionWaste(factoryId),
+                batchSummaries = repository.listBatchSummaries(factoryId),
+                productionMaterialBalances = repository.listProductionMaterialBalances(factoryId),
+                productionMaterialIssues = repository.listProductionMaterialIssues(factoryId),
+            )
+        } else {
+            null
+        }
+        val owner = if (ownerSnapshot) {
+            OwnerWorkspaceData(
+                companyEmployees = companyEmployees,
+                companyRuns = companyRuns,
+                companyItems = companyItems,
+                factorySnapshots = repository.listFactorySnapshots(factoryId),
+                lowStockAlerts = repository.listLowStockAlerts(factoryId),
+                companySnapshot = repository.companySnapshot(),
+                auditLogs = repository.listRecentAuditLogs(factoryId),
+                manageableProfiles = repository.listManageableProfiles(),
+                penaltyRules = repository.listPenaltyRules(),
+                penalties = repository.listPenalties(),
+                moduleRestrictions = repository.listModuleRestrictions(),
+                recordEditGrants = repository.listRecordEditGrants(null),
+            )
+        } else {
+            null
+        }
+        val permissions = repository.myRecordEditPermissions(factoryId)
+        return WorkspaceSnapshot(
+            factories = factories,
+            modulePermissions = modulePermissions,
+            employees = employees,
+            attendance = attendance,
+            payrollRuns = payrollRuns,
+            payrollItems = payrollItems,
+            owner = owner,
+            items = items,
+            warehouses = warehouses,
+            balances = balances,
+            ledger = ledger,
+            transfers = transfers,
+            purchasing = purchasing,
+            sales = sales,
+            production = production,
+            myRecordEditPermissions = permissions,
+        )
+    }
+
+    private fun applyWorkspaceSnapshot(snapshot: WorkspaceSnapshot) {
+        factories = snapshot.factories
+        modulePermissions = snapshot.modulePermissions
+        employees = snapshot.employees
+        attendance = snapshot.attendance
+        payrollRuns = snapshot.payrollRuns
+        payrollItems = snapshot.payrollItems
+        snapshot.owner?.let { owner ->
+            companyEmployees = owner.companyEmployees
+            companyRuns = owner.companyRuns
+            companyItems = owner.companyItems
+            factorySnapshots = owner.factorySnapshots
+            lowStockAlerts = owner.lowStockAlerts
+            companySnapshot = owner.companySnapshot
+            auditLogs = owner.auditLogs
+            manageableProfiles = owner.manageableProfiles
+            penaltyRules = owner.penaltyRules
+            penalties = owner.penalties
+            moduleRestrictions = owner.moduleRestrictions
+            recordEditGrants = owner.recordEditGrants
+        }
+        items = snapshot.items
+        warehouses = snapshot.warehouses
+        balances = snapshot.balances
+        ledger = snapshot.ledger
+        transfers = snapshot.transfers
+        snapshot.purchasing?.let { purchasing ->
+            suppliers = purchasing.suppliers
+            purchaseOrders = purchasing.purchaseOrders
+            purchaseOrderItems = purchasing.purchaseOrderItems
+            goodsReceipts = purchasing.goodsReceipts
+            supplierPayments = purchasing.supplierPayments
+            supplierBalances = purchasing.supplierBalances
+        }
+        snapshot.sales?.let { sales ->
+            customers = sales.customers
+            salesOrders = sales.salesOrders
+            salesOrderItems = sales.salesOrderItems
+            salesPayments = sales.salesPayments
+            deliveries = sales.deliveries
+            customerBalances = sales.customerBalances
+            topDistributors = sales.topDistributors
+        }
+        snapshot.production?.let { production ->
+            recipes = production.recipes
+            recipeIngredients = production.recipeIngredients
+            productionBatches = production.productionBatches
+            productionConsumptions = production.productionConsumptions
+            productionOutputs = production.productionOutputs
+            productionWaste = production.productionWaste
+            batchSummaries = production.batchSummaries
+            productionMaterialBalances = production.productionMaterialBalances
+            productionMaterialIssues = production.productionMaterialIssues
+        }
+        myRecordEditPermissions = snapshot.myRecordEditPermissions
+    }
+
     suspend fun load() = loadMutex.withLock {
         // Unapproved accounts never load operational data.
         if (!repository.isSignedIn() || !isApproved || isRemoved) {
             isLoading = false
             return@withLock
         }
+        val roleSnapshot = role
+        val ownerSnapshot = roleSnapshot == BakeryRole.OWNER
+        val generation = sessionGeneration
+        val factorySnapshot = selectedFactoryId
+        val attendanceSnapshot = attendanceDate
         isLoading = true
+        var loaded: WorkspaceSnapshot? = null
+        var failure: String? = null
         try {
-            factories = repository.listFactories()
-            modulePermissions = repository.listModulePermissions()
-            employees = repository.listEmployees(selectedFactoryId)
-            attendance = repository.listAttendance(selectedFactoryId, attendanceDate)
-            payrollRuns = repository.listPayrollRuns(selectedFactoryId)
-            payrollItems = repository.listPayrollItems(selectedFactoryId)
-            if (isOwner) {
-                companyEmployees = repository.listEmployees(null)
-                companyRuns = repository.listPayrollRuns(null)
-                companyItems = repository.listPayrollItems(null)
+            loaded = withContext(Dispatchers.IO) {
+                fetchWorkspace(roleSnapshot, ownerSnapshot, factorySnapshot, attendanceSnapshot)
             }
-            // Every operational role needs the item/warehouse catalogues and live
-            // balances for the pickers in stock, purchasing, sales and production.
-            val stockVisible = canUseStockModule
-            val transfersVisible = canUseTransfersModule
-            val purchasingVisible = canAccessModule(AppModules.PURCHASING, canUsePurchasing)
-            val salesVisible = canAccessModule(AppModules.SALES, canUseSales)
-            val productionVisible = canAccessModule(AppModules.PRODUCTION, canUseProduction)
-            if (isOwner || stockVisible || purchasingVisible || salesVisible || productionVisible ||
-                canUseStockTools || canUsePurchasing || canUseSales || canUseProduction
-            ) {
-                items = repository.listItems()
-                warehouses = repository.listWarehouses()
-            } else {
-                items = emptyList()
-                warehouses = emptyList()
-            }
-            // Production Supervisors never load the store warehouse balance.
-            val loadWarehouseBalances = if (isStockForbiddenForRole(role)) {
-                false
-            } else {
-                isOwner || stockVisible || purchasingVisible || salesVisible || productionVisible
-            }
-            if (loadWarehouseBalances) {
-                balances = repository.listInventoryBalances(selectedFactoryId)
-            } else {
-                balances = emptyList()
-            }
-            if (isOwner || stockVisible) {
-                ledger = repository.listStockLedger(selectedFactoryId)
-            } else {
-                ledger = emptyList()
-            }
-            if (isOwner || transfersVisible) {
-                transfers = repository.listTransfers()
-            } else {
-                transfers = emptyList()
-            }
-            if (purchasingVisible) {
-                suppliers = repository.listSuppliers(selectedFactoryId)
-                purchaseOrders = repository.listPurchaseOrders(selectedFactoryId)
-                purchaseOrderItems = repository.listPurchaseOrderItems(selectedFactoryId)
-                goodsReceipts = repository.listGoodsReceipts(selectedFactoryId)
-                supplierPayments = repository.listSupplierPayments(selectedFactoryId)
-                supplierBalances = repository.listSupplierBalances(selectedFactoryId)
-            }
-            if (salesVisible) {
-                customers = repository.listCustomers(selectedFactoryId)
-                salesOrders = repository.listSalesOrders(selectedFactoryId)
-                salesOrderItems = repository.listSalesOrderItems(selectedFactoryId)
-                salesPayments = repository.listSalesPayments(selectedFactoryId)
-                deliveries = repository.listDeliveries(selectedFactoryId)
-                customerBalances = repository.listCustomerBalances(selectedFactoryId)
-                topDistributors = repository.listTopDistributors(selectedFactoryId)
-            }
-            if (productionVisible) {
-                recipes = repository.listRecipes(selectedFactoryId)
-                recipeIngredients = repository.listRecipeIngredients(selectedFactoryId)
-                productionBatches = repository.listProductionBatches(selectedFactoryId)
-                productionConsumptions = repository.listProductionConsumptions(selectedFactoryId)
-                productionOutputs = repository.listProductionOutputs(selectedFactoryId)
-                productionWaste = repository.listProductionWaste(selectedFactoryId)
-                batchSummaries = repository.listBatchSummaries(selectedFactoryId)
-                productionMaterialBalances =
-                    repository.listProductionMaterialBalances(selectedFactoryId)
-                productionMaterialIssues =
-                    repository.listProductionMaterialIssues(selectedFactoryId)
-            }
-            if (isOwner) {
-                factorySnapshots = repository.listFactorySnapshots(selectedFactoryId)
-                lowStockAlerts = repository.listLowStockAlerts(selectedFactoryId)
-                companySnapshot = repository.companySnapshot()
-                auditLogs = repository.listRecentAuditLogs(selectedFactoryId)
-                manageableProfiles = repository.listManageableProfiles()
-                penaltyRules = repository.listPenaltyRules()
-                penalties = repository.listPenalties()
-                moduleRestrictions = repository.listModuleRestrictions()
-                recordEditGrants = repository.listRecordEditGrants(null)
-            }
-            myRecordEditPermissions = repository.myRecordEditPermissions(selectedFactoryId)
-            message = null
         } catch (e: BakeryException) {
-            message = e.message
+            failure = e.message
         } catch (e: CancellationException) {
+            isLoading = false
             throw e
         } catch (e: Exception) {
-            message = e.message?.takeIf { it.isNotBlank() }
+            failure = e.message?.takeIf { it.isNotBlank() }
                 ?: "Unable to load bakery data. Please try again."
-        } finally {
+        }
+        // A sign-out or newer session superseded this load; the atomic clear
+        // already owns the visible state, so do not publish stale data.
+        if (generation != sessionGeneration) return@withLock
+        if (!repository.isSignedIn() || !isApproved || isRemoved) {
+            commitState { isLoading = false }
+            return@withLock
+        }
+        val snapshot = loaded
+        commitState {
+            if (snapshot != null) {
+                applyWorkspaceSnapshot(snapshot)
+                message = null
+            } else {
+                message = failure
+            }
             isLoading = false
         }
     }
@@ -721,66 +948,74 @@ class DesktopAppState(private val scope: CoroutineScope) {
 
     fun signOut(onComplete: () -> Unit) {
         scope.launch {
+            // Invalidate any load that started for the session being closed.
+            sessionGeneration += 1
             try {
-                repository.signOut()
+                withContext(Dispatchers.IO) { repository.signOut() }
             } catch (_: Exception) {
                 // Clear local state even when the network call fails.
             }
-            isSignedIn = false
-            isApproved = false
-            isRemoved = false
-            role = null
-            email = null
-            displayName = null
-            factories = emptyList()
-            employees = emptyList()
-            attendance = emptyList()
-            payrollRuns = emptyList()
-            payrollItems = emptyList()
-            companyEmployees = emptyList()
-            companyRuns = emptyList()
-            companyItems = emptyList()
-            items = emptyList()
-            warehouses = emptyList()
-            balances = emptyList()
-            ledger = emptyList()
-            transfers = emptyList()
-            suppliers = emptyList()
-            purchaseOrders = emptyList()
-            purchaseOrderItems = emptyList()
-            goodsReceipts = emptyList()
-            supplierPayments = emptyList()
-            supplierBalances = emptyList()
-            customers = emptyList()
-            salesOrders = emptyList()
-            salesOrderItems = emptyList()
-            salesPayments = emptyList()
-            deliveries = emptyList()
-            customerBalances = emptyList()
-            topDistributors = emptyList()
-            recipes = emptyList()
-            recipeIngredients = emptyList()
-            productionBatches = emptyList()
-            productionConsumptions = emptyList()
-            productionOutputs = emptyList()
-            productionWaste = emptyList()
-            batchSummaries = emptyList()
-            factorySnapshots = emptyList()
-            companySnapshot = null
-            lowStockAlerts = emptyList()
-            auditLogs = emptyList()
-            manageableProfiles = emptyList()
-            modulePermissions = emptyList()
-            penaltyRules = emptyList()
-            penalties = emptyList()
-            moduleRestrictions = emptyList()
-            recordEditGrants = emptyList()
-            myRecordEditPermissions = emptyMap()
-            selectedFactoryId = null
-            message = null
-            isLoading = false
+            commitState { clearWorkspaceState() }
             onComplete()
         }
+    }
+
+    private fun clearWorkspaceState() {
+        isSignedIn = false
+        isApproved = false
+        isRemoved = false
+        role = null
+        email = null
+        displayName = null
+        factories = emptyList()
+        employees = emptyList()
+        attendance = emptyList()
+        payrollRuns = emptyList()
+        payrollItems = emptyList()
+        companyEmployees = emptyList()
+        companyRuns = emptyList()
+        companyItems = emptyList()
+        items = emptyList()
+        warehouses = emptyList()
+        balances = emptyList()
+        ledger = emptyList()
+        transfers = emptyList()
+        suppliers = emptyList()
+        purchaseOrders = emptyList()
+        purchaseOrderItems = emptyList()
+        goodsReceipts = emptyList()
+        supplierPayments = emptyList()
+        supplierBalances = emptyList()
+        customers = emptyList()
+        salesOrders = emptyList()
+        salesOrderItems = emptyList()
+        salesPayments = emptyList()
+        deliveries = emptyList()
+        customerBalances = emptyList()
+        topDistributors = emptyList()
+        recipes = emptyList()
+        recipeIngredients = emptyList()
+        productionBatches = emptyList()
+        productionConsumptions = emptyList()
+        productionOutputs = emptyList()
+        productionWaste = emptyList()
+        productionMaterialBalances = emptyList()
+        productionMaterialIssues = emptyList()
+        batchSummaries = emptyList()
+        factorySnapshots = emptyList()
+        companySnapshot = null
+        lowStockAlerts = emptyList()
+        auditLogs = emptyList()
+        manageableProfiles = emptyList()
+        modulePermissions = emptyList()
+        penaltyRules = emptyList()
+        penalties = emptyList()
+        moduleRestrictions = emptyList()
+        recordEditGrants = emptyList()
+        myRecordEditPermissions = emptyMap()
+        selectedFactoryId = null
+        message = null
+        isLoading = false
     }
 
     fun createTransfer(

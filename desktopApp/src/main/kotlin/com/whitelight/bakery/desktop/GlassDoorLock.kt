@@ -2,11 +2,6 @@ package com.whitelight.bakery.desktop
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -32,7 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -40,8 +35,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.desktop.lamp.WhitelightLampEmblem
+import com.whitelight.bakery.desktop.lamp.rememberDesktopPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -600,16 +597,36 @@ private fun lerpRect(start: Rect, end: Rect, fraction: Float): Rect {
     )
 }
 
-private fun starPath(center: Offset, radius: Float): Path {
-    val cx = center.x
-    val cy = center.y
-    return Path().apply {
-        moveTo(cx, cy - radius)
-        quadraticBezierTo(cx, cy, cx + radius, cy)
-        quadraticBezierTo(cx, cy, cx, cy + radius)
-        quadraticBezierTo(cx, cy, cx - radius, cy)
-        quadraticBezierTo(cx, cy, cx, cy - radius)
-        close()
+private fun lockDustStarPath(scale: Float): Path = Path().apply {
+    moveTo(0f, -scale)
+    quadraticBezierTo(0f, 0f, scale, 0f)
+    quadraticBezierTo(0f, 0f, 0f, scale)
+    quadraticBezierTo(0f, 0f, -scale, 0f)
+    quadraticBezierTo(0f, 0f, 0f, -scale)
+    close()
+}
+
+// Reusable unit stars: every particle draws these through a transform instead
+// of allocating three new Paths per particle on every frame.
+private val LockDustStarHalo = lockDustStarPath(1.75f)
+private val LockDustStarMid = lockDustStarPath(1.32f)
+private val LockDustStarCore = lockDustStarPath(1f)
+
+private fun DrawScope.drawDustStar(
+    path: Path,
+    x: Float,
+    y: Float,
+    rotationDegrees: Float,
+    radius: Float,
+    color: Color,
+    alpha: Float,
+) {
+    withTransform({
+        translate(x, y)
+        rotate(rotationDegrees, Offset.Zero)
+        scale(radius, radius, Offset.Zero)
+    }) {
+        drawPath(path = path, color = color, alpha = alpha)
     }
 }
 
@@ -635,20 +652,11 @@ internal fun GlassDoorLockOverlay(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val dustPhase: State<Float> = if (reducedMotion) {
-        remember { mutableStateOf(0f) }
-    } else {
-        val transition = rememberInfiniteTransition(label = "glass-lock-dust")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = DUST_LOOP_MILLIS, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "glass-lock-dust-phase",
-        )
-    }
+    val dustPhase: State<Float> = rememberDesktopPhase(
+        durationMillis = DUST_LOOP_MILLIS,
+        reducedMotion = reducedMotion,
+        maxFps = 30,
+    )
     val titleText = title()
     val statusText = status()
     val statusAlpha = remember { Animatable(0f) }
@@ -754,50 +762,63 @@ internal fun GlassDoorLockOverlay(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.matchParentSize()) {
-                val stroke = 2.5.dp.toPx()
-                val radius = size.minDimension * 0.47f
-                val center = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.13f),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = stroke),
-                )
-                val progress = arcProgress().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
-                if (progress > 0.001f) {
-                    val topLeft = Offset(center.x - radius, center.y - radius)
-                    val arcSize = Size(radius * 2f, radius * 2f)
-                    val sweep = 360f * progress
-                    drawArc(
-                        color = accent.copy(alpha = 0.22f),
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = stroke * 4.2f, cap = StrokeCap.Round),
-                    )
-                    drawArc(
-                        color = accent.copy(alpha = 0.36f),
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = stroke * 2.1f, cap = StrokeCap.Round),
-                    )
-                    drawArc(
-                        color = accent,
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                    )
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithCache {
+                        val stroke = 2.5.dp.toPx()
+                        val radius = size.minDimension * 0.47f
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val topLeft = Offset(center.x - radius, center.y - radius)
+                        val arcSize = Size(radius * 2f, radius * 2f)
+                        val trackStyle = Stroke(width = stroke)
+                        val glowStyle = Stroke(width = stroke * 4.2f, cap = StrokeCap.Round)
+                        val midStyle = Stroke(width = stroke * 2.1f, cap = StrokeCap.Round)
+                        val coreStyle = Stroke(width = stroke, cap = StrokeCap.Round)
+                        onDrawBehind {
+                            drawCircle(
+                                color = Color.White,
+                                alpha = 0.13f,
+                                radius = radius,
+                                center = center,
+                                style = trackStyle,
+                            )
+                            val progress = arcProgress().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+                            if (progress > 0.001f) {
+                                val sweep = 360f * progress
+                                drawArc(
+                                    color = accent,
+                                    alpha = 0.22f,
+                                    startAngle = -90f,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = glowStyle,
+                                )
+                                drawArc(
+                                    color = accent,
+                                    alpha = 0.36f,
+                                    startAngle = -90f,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = midStyle,
+                                )
+                                drawArc(
+                                    color = accent,
+                                    startAngle = -90f,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = coreStyle,
+                                )
+                            }
+                        }
+                    },
+            )
             if (reducedMotion) {
                 WhitelightLampEmblem(
                     accent = accent,
@@ -894,31 +915,28 @@ private fun LockDoor(
                 val shift = size.width * 1.02f * (1f - progress)
                 translationX = if (leftDoor) -shift else shift
             }
-            .drawBehind {
+            .drawWithCache {
                 val width = size.width
                 val height = size.height
                 if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) {
-                    return@drawBehind
-                }
-                val top = lerp(accent, Color(0xFF0B0E16), 0.66f)
-                val mid = Color(0xFF07090E).copy(alpha = 0.95f)
-                val bottom = lerp(accent, Color(0xFF07090E), 0.78f)
-                val startX = if (leftDoor) 0f else width
-                val endX = if (leftDoor) width else 0f
-                drawRect(
-                    brush = Brush.linearGradient(
+                    onDrawBehind { }
+                } else {
+                    val top = lerp(accent, Color(0xFF0B0E16), 0.66f)
+                    val mid = Color(0xFF07090E).copy(alpha = 0.95f)
+                    val bottom = lerp(accent, Color(0xFF07090E), 0.78f)
+                    val startX = if (leftDoor) 0f else width
+                    val endX = if (leftDoor) width else 0f
+                    val doorBrush = Brush.linearGradient(
                         colors = listOf(top, mid, bottom),
                         start = Offset(startX, 0f),
                         end = Offset(endX, height),
-                    ),
-                )
+                    )
 
-                // inset 0 0 40px #ffffff14: frosted inner rim and warm seam glow.
-                val rim = 40.dp.toPx().coerceAtMost(minOf(width, height) * 0.6f)
-                val seamX = if (leftDoor) width else 0f
-                val inward = if (leftDoor) -1f else 1f
-                drawRect(
-                    brush = Brush.linearGradient(
+                    // inset 0 0 40px #ffffff14: frosted inner rim and warm seam glow.
+                    val rim = 40.dp.toPx().coerceAtMost(minOf(width, height) * 0.6f)
+                    val seamX = if (leftDoor) width else 0f
+                    val inward = if (leftDoor) -1f else 1f
+                    val rimBrush = Brush.linearGradient(
                         colors = listOf(
                             accent.copy(alpha = 0.24f),
                             Color(0xFFF4E4C4).copy(alpha = 0.08f),
@@ -926,10 +944,8 @@ private fun LockDoor(
                         ),
                         start = Offset(seamX, 0f),
                         end = Offset(seamX + inward * rim, 0f),
-                    ),
-                )
-                drawRect(
-                    brush = Brush.linearGradient(
+                    )
+                    val sheenBrush = Brush.linearGradient(
                         colors = listOf(
                             Color.White.copy(alpha = 0.06f),
                             Color.Transparent,
@@ -937,27 +953,37 @@ private fun LockDoor(
                         ),
                         start = Offset(0f, 0f),
                         end = Offset(0f, height),
-                    ),
-                )
-
-                val seamStroke = 1.dp.toPx()
-                val lineX = if (leftDoor) width - seamStroke / 2f else seamStroke / 2f
-                drawLine(
-                    color = accent.copy(alpha = 0.20f),
-                    start = Offset(lineX, 0f),
-                    end = Offset(lineX, height),
-                    strokeWidth = seamStroke * 5f,
-                )
-                drawLine(
-                    color = lerp(accent, LockDustWarm, 0.35f).copy(alpha = 0.86f),
-                    start = Offset(lineX, 0f),
-                    end = Offset(lineX, height),
-                    strokeWidth = seamStroke,
-                )
-                drawRect(
-                    color = Color.White.copy(alpha = 0.05f),
-                    style = Stroke(width = seamStroke),
-                )
+                    )
+                    val seamStroke = 1.dp.toPx()
+                    val lineX = if (leftDoor) width - seamStroke / 2f else seamStroke / 2f
+                    val lineStart = Offset(lineX, 0f)
+                    val lineEnd = Offset(lineX, height)
+                    val seamGlowColor = accent.copy(alpha = 0.20f)
+                    val seamColor = lerp(accent, LockDustWarm, 0.35f).copy(alpha = 0.86f)
+                    val rimStyle = Stroke(width = seamStroke)
+                    onDrawBehind {
+                        drawRect(brush = doorBrush)
+                        drawRect(brush = rimBrush)
+                        drawRect(brush = sheenBrush)
+                        drawLine(
+                            color = seamGlowColor,
+                            start = lineStart,
+                            end = lineEnd,
+                            strokeWidth = seamStroke * 5f,
+                        )
+                        drawLine(
+                            color = seamColor,
+                            start = lineStart,
+                            end = lineEnd,
+                            strokeWidth = seamStroke,
+                        )
+                        drawRect(
+                            color = Color.White,
+                            alpha = 0.05f,
+                            style = rimStyle,
+                        )
+                    }
+                }
             },
     )
 }
@@ -1005,23 +1031,35 @@ private fun LockDust(
             } else {
                 (raw * twoPi * 2f + particle.phase) * (180f / PI.toFloat())
             }
-            rotate(degrees = angleDegrees, pivot = Offset(x, y)) {
-                val center = Offset(x, y)
-                // Layered accent halos approximate the reference accent/white
-                // drop shadows around each 4-point star.
-                drawPath(
-                    path = starPath(center, radius * 1.75f),
-                    color = accent.copy(alpha = (alpha * 0.10f).coerceIn(0f, 1f)),
-                )
-                drawPath(
-                    path = starPath(center, radius * 1.32f),
-                    color = accent.copy(alpha = (alpha * 0.20f).coerceIn(0f, 1f)),
-                )
-                drawPath(
-                    path = starPath(center, radius),
-                    color = Color.White.copy(alpha = alpha),
-                )
-            }
+            // Layered accent halos approximate the reference accent/white
+            // drop shadows around each 4-point star.
+            drawDustStar(
+                path = LockDustStarHalo,
+                x = x,
+                y = y,
+                rotationDegrees = angleDegrees,
+                radius = radius,
+                color = accent,
+                alpha = (alpha * 0.10f).coerceIn(0f, 1f),
+            )
+            drawDustStar(
+                path = LockDustStarMid,
+                x = x,
+                y = y,
+                rotationDegrees = angleDegrees,
+                radius = radius,
+                color = accent,
+                alpha = (alpha * 0.20f).coerceIn(0f, 1f),
+            )
+            drawDustStar(
+                path = LockDustStarCore,
+                x = x,
+                y = y,
+                rotationDegrees = angleDegrees,
+                radius = radius,
+                color = Color.White,
+                alpha = alpha,
+            )
         }
     }
 }
