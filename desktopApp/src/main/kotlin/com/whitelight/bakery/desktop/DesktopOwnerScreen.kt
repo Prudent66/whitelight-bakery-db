@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
@@ -294,70 +296,90 @@ private fun DesktopOwnerTopBar(
                     .background(headerRim),
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 900.dp
+                val compact = maxWidth < 940.dp
                 val veryCompact = maxWidth < 760.dp
-                Row(
+                val showBackLabel = maxWidth >= 1120.dp
+                val showBadge = maxWidth >= 620.dp
+                val sidePadding = if (compact) 12.dp else 24.dp
+                // Reserve the left (back + lamp) and right (role badge) zones
+                // so the centered brand lockup can grow without ever colliding
+                // with either edge, even on standard desktop window sizes.
+                val lampReserved = if (compact) 66.dp else 88.dp
+                val backReserved = if (selectedTitle != "Overview") {
+                    (if (showBackLabel) 208.dp else 56.dp)
+                } else {
+                    0.dp
+                }
+                val leftReserved = backReserved + lampReserved + 12.dp
+                val rightReserved = if (showBadge) 128.dp else 16.dp
+                val brandMaxWidth = (maxWidth - sidePadding * 2 - maxOf(leftReserved, rightReserved) * 2)
+                    .coerceAtLeast(180.dp)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (compact) 108.dp else 128.dp)
-                        .padding(horizontal = if (compact) 12.dp else 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .height(if (compact) 112.dp else 134.dp)
+                        .padding(horizontal = sidePadding),
                 ) {
-                    // Navigation stays at the start; the lamp + emblem + title sit
-                    // right next to it and only the status pill owns the far end.
-                    if (selectedTitle != "Overview") {
-                        if (veryCompact) {
-                            LampGlassIconButton(
-                                onClick = onHome,
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back to Overview",
-                                tint = onBar,
-                                sheenPhase = headerSheenPhase,
-                                sheenHighlight = headerSheenHighlight,
-                            )
-                        } else {
-                            TextButton(onClick = onHome) {
-                                Icon(
+                    // Top-left stays untouched: back navigation plus the pull-cord
+                    // lamp control, whose beam aims right toward the centered brand.
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (selectedTitle != "Overview") {
+                            if (showBackLabel) {
+                                TextButton(onClick = onHome) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowBack,
+                                        contentDescription = "Back to Overview",
+                                        tint = onBar,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "Back / Home (Overview)",
+                                        color = onBar,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            } else {
+                                LampGlassIconButton(
+                                    onClick = onHome,
                                     imageVector = Icons.Default.ArrowBack,
                                     contentDescription = "Back to Overview",
                                     tint = onBar,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Back / Home (Overview)",
-                                    color = onBar,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    sheenPhase = headerSheenPhase,
+                                    sheenHighlight = headerSheenHighlight,
                                 )
                             }
+                            Spacer(Modifier.width(if (compact) 6.dp else 12.dp))
                         }
-                        Spacer(Modifier.width(if (veryCompact) 6.dp else 12.dp))
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChanged,
+                            compact = compact,
+                            showEmblem = false,
+                        )
                     }
 
+                    // Circular logo + bold all-caps title centered horizontally
+                    // across the whole header bar, sized up cleanly and capped so
+                    // the right-side role badge is never overlapped.
                     Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .widthIn(max = brandMaxWidth),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start,
+                            horizontalArrangement = Arrangement.Center,
                         ) {
-                            // Lamp sits LEFT of the logo and aims right toward it.
-                            LampHeaderControl(
-                                stage = lampStage,
-                                onStageChange = onLampStageChanged,
-                                compact = compact,
-                                showEmblem = false,
-                            )
-                            // The lamp beam angles past its 64-unit viewBox; leave
-                            // enough room for the full cone to clear the emblem ring.
-                            Spacer(
-                                Modifier.width(
-                                    if (compact) 48.dp else 62.dp,
-                                ),
-                            )
-                            val logoSize = if (compact) 68.dp else 88.dp
+                            val logoSize = when {
+                                veryCompact -> 68.dp
+                                compact -> 82.dp
+                                else -> 108.dp
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(logoSize)
@@ -370,23 +392,30 @@ private fun DesktopOwnerTopBar(
                             ) {
                                 WhitelightLogo(size = logoSize)
                             }
-                            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
+                            val titleGap = if (compact) 8.dp else 12.dp
+                            Spacer(Modifier.width(titleGap))
                             Text(
                                 "WHITE LIGHT BAKERY",
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.widthIn(max = (brandMaxWidth - logoSize - titleGap).coerceAtLeast(80.dp)),
                                 style = when {
                                     veryCompact -> MaterialTheme.typography.headlineSmall.copy(
-                                        fontSize = 20.sp,
-                                        lineHeight = 24.sp,
+                                        fontSize = 22.sp,
+                                        lineHeight = 26.sp,
                                     )
-                                    compact -> MaterialTheme.typography.headlineMedium
-                                    else -> MaterialTheme.typography.headlineLarge
+                                    compact -> MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 30.sp,
+                                        lineHeight = 36.sp,
+                                    )
+                                    else -> MaterialTheme.typography.headlineLarge.copy(
+                                        fontSize = 38.sp,
+                                        lineHeight = 44.sp,
+                                    )
                                 },
                                 color = onBar,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp,
-                                maxLines = if (veryCompact) 2 else 1,
-                                softWrap = veryCompact,
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -402,12 +431,9 @@ private fun DesktopOwnerTopBar(
                         }
                     }
 
-                    if (!compact) {
-                        Spacer(Modifier.width(12.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
+                    // Role badge stays pinned to the far right edge.
+                    if (showBadge) {
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                             DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
                         }
                     }
@@ -468,6 +494,18 @@ private fun DesktopSidebar(
     val sidebarSheenHighlight = lerp(Color.White, accentFill, 0.35f)
     val itemFill = sidebarGlassFill(onPanel, accentFill)
     val itemHairline = sidebarGlassHairline(onPanel)
+    // High-contrast, fully opaque rail scrollbar: the thumb and track read
+    // clearly against both dark and light lamp shades and sit in their own
+    // right-edge gutter, so they never overlap menu buttons or labels.
+    val sidebarScrollbarStyle = ScrollbarStyle(
+        minimalHeight = 44.dp,
+        thickness = 10.dp,
+        shape = RoundedCornerShape(5.dp),
+        hoverDurationMillis = 150,
+        unhoverColor = lerp(panelHeader, onPanel, 0.78f),
+        hoverColor = onPanel,
+    )
+    val sidebarScrollbarTrack = lerp(panelHeader, onPanel, 0.24f)
     Row(
         modifier = Modifier
             .width(sidebarWidth)
@@ -502,10 +540,12 @@ private fun DesktopSidebar(
                     .fillMaxSize()
                     .padding(
                         start = if (collapsed) 8.dp else 14.dp,
-                        end = if (collapsed) 12.dp else 14.dp,
+                        end = if (collapsed) 12.dp else 18.dp,
                         top = 14.dp,
                         bottom = 14.dp,
                     ),
+                scrollbarStyle = sidebarScrollbarStyle,
+                scrollbarTrackColor = sidebarScrollbarTrack,
             ) {
                 if (collapsed) {
                     // The collapsed rail shows only the expand toggle; the brand

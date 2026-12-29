@@ -2,7 +2,7 @@ package com.whitelight.bakery.desktop
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.keyframes
@@ -52,11 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +82,6 @@ import com.whitelight.bakery.desktop.lamp.LampPrimaryButton
 import com.whitelight.bakery.desktop.lamp.LampRememberRow
 import com.whitelight.bakery.desktop.lamp.LampRoom
 import com.whitelight.bakery.desktop.lamp.LampRoomBackdrop
-import com.whitelight.bakery.desktop.lamp.LampScrollBar
 import com.whitelight.bakery.desktop.lamp.LampScriptedDemo
 import com.whitelight.bakery.desktop.lamp.LampTabs
 import com.whitelight.bakery.desktop.lamp.LampTextField
@@ -279,16 +279,6 @@ fun DesktopSignInScreen(
         }
     }
 
-    val heroShift by animateFloatAsState(
-        targetValue = if (lit) 0f else 1f,
-        animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
-        } else {
-            tween(durationMillis = 700, easing = FastOutSlowInEasing)
-        },
-        label = "lamp-hero-shift",
-    )
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -312,19 +302,38 @@ fun DesktopSignInScreen(
         val formSpacing = if (shortViewport) 8.dp else 12.dp
         val fieldLabelSpacing = if (shortViewport) 5.dp else 6.dp
         val cardVerticalPadding = if (shortViewport) 12.dp else 20.dp
-        val offShift = (maxHeight * 0.26f).let {
-            if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
-        }
-        val hintTop = (maxHeight * 0.28f).let {
-            if (it.value.isFinite()) it.coerceIn(0.dp, 4096.dp) else 0.dp
-        }
+        val hintSpacing = if (shortViewport) 14.dp else 20.dp
+
+        // Measured heights of the lit card/footer block and the blackout hint
+        // let the whole login stack (lamp, emblem, auth card, footer pill) stay
+        // vertically centered on every standard desktop window size. The top
+        // offset animates when the stack height changes, so lighting the lamp
+        // glides into place instead of jumping.
+        var litBlockHeightPx by remember { mutableStateOf(0) }
+        var hintBlockHeightPx by remember { mutableStateOf(0) }
+        val density = LocalDensity.current
+        val litBlockHeight = with(density) { litBlockHeightPx.toDp() }
+        val hintBlockHeight = with(density) { hintBlockHeightPx.toDp() }
+        val stackHeight = heroHeight + if (lit) litBlockHeight else hintBlockHeight
+        val stackMeasured = if (lit) litBlockHeightPx > 0 else hintBlockHeightPx > 0
+        val centeredTop = ((maxHeight - pageTopPadding - pageBottomPadding - stackHeight) / 2)
+            .let { if (it.value.isFinite()) it.coerceAtLeast(0.dp) else 0.dp }
+        val animatedTop by animateDpAsState(
+            targetValue = centeredTop,
+            animationSpec = if (reducedMotion || !stackMeasured) {
+                tween(durationMillis = 0)
+            } else {
+                tween(durationMillis = 600, easing = FastOutSlowInEasing)
+            },
+            label = "login-vertical-center",
+        )
 
         // The room spans the whole window so the starfield and lamp wash never
         // end in a rectangular strip behind the narrower login card.
         LampRoomBackdrop(
             accent = accent,
             lit = lit,
-            reveal = reveal.value,
+            reveal = { reveal.value },
             modifier = Modifier.matchParentSize(),
         )
 
@@ -580,112 +589,124 @@ fun DesktopSignInScreen(
                 .fillMaxSize()
                 .verticalScroll(pageScrollState)
                 .padding(horizontal = 14.dp)
-                .padding(top = pageTopPadding, bottom = pageBottomPadding),
+                .padding(top = pageTopPadding, bottom = pageBottomPadding)
+                // Reads animatedTop in the layer phase so the centering glide
+                // never recomposes the login form per frame.
+                .graphicsLayer {
+                    translationY = animatedTop.toPx()
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-                    // .top: lamp on the left, halo-ringed emblem on the right.
-                    // Blackout translates the whole hero down by 26vh.
+            // .top: lamp on the left, halo-ringed emblem on the right.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(heroHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PullCordLamp(
+                        accent = accent,
+                        lit = lit,
+                        pull = { cordPull.value },
+                        onPull = { pullCord() },
+                        reveal = { reveal.value },
+                        direction = loginLampBeamDirection(stage),
+                        beamColor = loginLampBeamColor(stage),
+                        modifier = Modifier
+                            .width(heroLampWidth)
+                            .height(heroLampHeight),
+                    )
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(heroHeight)
-                            .graphicsLayer {
-                                val shift = if (heroShift.isFinite()) heroShift.coerceIn(0f, 1f) else 0f
-                                translationY = shift * offShift.toPx()
-                            },
+                            .size(heroHaloSize)
+                            .lampFloat(floatPhase, 0.3f, 4.dp, paused = false),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceAround,
-                            verticalAlignment = Alignment.CenterVertically,
+                        LampConicHalo(
+                            accent = accent,
+                            lit = lit,
+                            reveal = { reveal.value },
+                            modifier = Modifier.matchParentSize(),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(heroEmblemSize)
+                                .onGloballyPositioned {
+                                    onEmblemBoundsChanged(it.boundsInRoot())
+                                }
+                                .graphicsLayer {
+                                    alpha = if (hideHeroEmblem) 0f else 1f
+                                },
                         ) {
-                            PullCordLamp(
+                            WhitelightLampEmblem(
                                 accent = accent,
                                 lit = lit,
-                                pull = cordPull.value,
-                                onPull = { pullCord() },
-                                reveal = reveal.value,
-                                direction = loginLampBeamDirection(stage),
-                                beamColor = loginLampBeamColor(stage),
-                                modifier = Modifier
-                                    .width(heroLampWidth)
-                                    .height(heroLampHeight),
+                                reveal = { reveal.value },
+                                modifier = Modifier.fillMaxSize(),
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(heroHaloSize)
-                                    .lampFloat(floatPhase, 0.3f, 4.dp, paused = false),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LampConicHalo(
-                                    accent = accent,
-                                    lit = lit,
-                                    reveal = reveal.value,
-                                    modifier = Modifier.matchParentSize(),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(heroEmblemSize)
-                                        .onGloballyPositioned {
-                                            onEmblemBoundsChanged(it.boundsInRoot())
-                                        }
-                                        .graphicsLayer {
-                                            alpha = if (hideHeroEmblem) 0f else 1f
-                                        },
-                                ) {
-                                    WhitelightLampEmblem(
-                                        accent = accent,
-                                        lit = lit,
-                                        reveal = reveal.value,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            }
                         }
                     }
+                }
+            }
 
-                    if (lit) {
-                        card(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = cardTopPadding)
-                                .graphicsLayer {
-                                    val shakeValue = shake.value.takeIf { it.isFinite() }
-                                        ?.coerceIn(-24f, 24f) ?: 0f
-                                    val revealValue = reveal.value.takeIf { it.isFinite() }
-                                        ?.coerceIn(0f, 1f) ?: 0f
-                                    translationX = shakeValue
-                                    alpha = revealValue
-                                    translationY = (1f - revealValue) * 28.dp.toPx()
-                                    val cardScale = (0.97f + 0.03f * revealValue).coerceIn(0.9f, 1f)
-                                    scaleX = cardScale
-                                    scaleY = cardScale
-                                },
-                        )
-                        Spacer(Modifier.height(footerSpacing))
-                        LampFooterPill(accent = accent)
-                    } else {
-                        Spacer(Modifier.height(hintTop))
-                        Text(
-                            text = "Pull the cord to light up",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 12.sp,
-                                letterSpacing = 1.sp,
-                                fontWeight = FontWeight.Normal,
-                            ),
-                            color = LampRoom.Foreground.copy(alpha = 0.6f),
-                            modifier = Modifier.lampBreathe(
+            if (lit) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = cardTopPadding)
+                        .onSizeChanged { litBlockHeightPx = it.height },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    card(
+                        Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                val shakeValue = shake.value.takeIf { it.isFinite() }
+                                    ?.coerceIn(-24f, 24f) ?: 0f
+                                val revealValue = reveal.value.takeIf { it.isFinite() }
+                                    ?.coerceIn(0f, 1f) ?: 0f
+                                translationX = shakeValue
+                                alpha = revealValue
+                                translationY = (1f - revealValue) * 28.dp.toPx()
+                                val cardScale = (0.97f + 0.03f * revealValue).coerceIn(0.9f, 1f)
+                                scaleX = cardScale
+                                scaleY = cardScale
+                            },
+                    )
+                    Spacer(Modifier.height(footerSpacing))
+                    LampFooterPill(accent = accent)
+                }
+            } else {
+                Box(
+                    modifier = Modifier.onSizeChanged { hintBlockHeightPx = it.height },
+                ) {
+                    Text(
+                        text = "Pull the cord to light up",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 12.sp,
+                            letterSpacing = 1.sp,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                        color = LampRoom.Foreground.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .padding(top = hintSpacing)
+                            .lampBreathe(
                                 phase = floatPhase,
                                 offset = 1.5f,
                                 paused = false,
                                 amount = 0.03f,
                             ),
-                        )
-                    }
+                    )
                 }
             }
         }
+    }
+}
 }
 
 @Composable

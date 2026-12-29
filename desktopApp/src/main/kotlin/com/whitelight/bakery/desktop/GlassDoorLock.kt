@@ -606,30 +606,31 @@ private fun lockDustStarPath(scale: Float): Path = Path().apply {
     close()
 }
 
-// Reusable unit stars: every particle draws these through a transform instead
-// of allocating three new Paths per particle on every frame.
+// Reusable unit stars: each particle draws these through one transform instead
+// of allocating three Paths and copying colours for every star on every frame.
 private val LockDustStarHalo = lockDustStarPath(1.75f)
 private val LockDustStarMid = lockDustStarPath(1.32f)
 private val LockDustStarCore = lockDustStarPath(1f)
 
-private fun DrawScope.drawDustStar(
-    path: Path,
-    x: Float,
-    y: Float,
-    rotationDegrees: Float,
+private fun DrawScope.drawLockStarDust(
+    center: Offset,
     radius: Float,
-    color: Color,
+    angleDegrees: Float,
+    accent: Color,
     alpha: Float,
 ) {
     withTransform({
-        translate(x, y)
-        rotate(rotationDegrees, Offset.Zero)
-        scale(radius, radius, Offset.Zero)
+        translate(center.x, center.y)
+        rotate(angleDegrees, pivot = Offset.Zero)
+        scale(radius, radius, pivot = Offset.Zero)
     }) {
-        drawPath(path = path, color = color, alpha = alpha)
+        // Layered accent halos approximate the reference accent/white drop
+        // shadows around each 4-point star.
+        drawPath(LockDustStarHalo, accent, alpha = (alpha * 0.10f).coerceIn(0f, 1f))
+        drawPath(LockDustStarMid, accent, alpha = (alpha * 0.20f).coerceIn(0f, 1f))
+        drawPath(LockDustStarCore, Color.White, alpha = alpha)
     }
 }
-
 /**
  * The glass-door transition overlay: two frosted lamp-tinted doors, warm seam
  * glow and 4-point star dust, a progress ring with the lamp emblem flying to
@@ -823,7 +824,7 @@ internal fun GlassDoorLockOverlay(
                 WhitelightLampEmblem(
                     accent = accent,
                     lit = true,
-                    reveal = 1f,
+                    reveal = { 1f },
                     modifier = Modifier.size(ringSize * 0.58f),
                 )
             }
@@ -856,7 +857,7 @@ internal fun GlassDoorLockOverlay(
                 WhitelightLampEmblem(
                     accent = accent,
                     lit = true,
-                    reveal = 1f,
+                    reveal = { 1f },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1031,33 +1032,12 @@ private fun LockDust(
             } else {
                 (raw * twoPi * 2f + particle.phase) * (180f / PI.toFloat())
             }
-            // Layered accent halos approximate the reference accent/white
-            // drop shadows around each 4-point star.
-            drawDustStar(
-                path = LockDustStarHalo,
-                x = x,
-                y = y,
-                rotationDegrees = angleDegrees,
+            val center = Offset(x, y)
+            drawLockStarDust(
+                center = center,
                 radius = radius,
-                color = accent,
-                alpha = (alpha * 0.10f).coerceIn(0f, 1f),
-            )
-            drawDustStar(
-                path = LockDustStarMid,
-                x = x,
-                y = y,
-                rotationDegrees = angleDegrees,
-                radius = radius,
-                color = accent,
-                alpha = (alpha * 0.20f).coerceIn(0f, 1f),
-            )
-            drawDustStar(
-                path = LockDustStarCore,
-                x = x,
-                y = y,
-                rotationDegrees = angleDegrees,
-                radius = radius,
-                color = Color.White,
+                angleDegrees = angleDegrees,
+                accent = accent,
                 alpha = alpha,
             )
         }

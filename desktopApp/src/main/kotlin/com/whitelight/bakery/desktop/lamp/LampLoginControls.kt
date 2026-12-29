@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,21 +47,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.desktop.DesktopDanger
@@ -70,10 +75,49 @@ import com.whitelight.bakery.desktop.lampGlassSheen
 import com.whitelight.bakery.desktop.rememberLampSheenPhase
 
 /**
+ * Soft rounded glow drawn with a few expanding rounded rectangles instead of
+ * `Modifier.shadow`. Skia's shadow layer is expensive to re-composite during
+ * transitions and renders as a hard dark rectangle behind rounded glass on
+ * Windows, so the login surfaces use this cheap layered falloff instead.
+ */
+private fun Modifier.lampSoftGlow(
+    color: Color,
+    cornerRadius: Dp,
+    spread: Dp,
+    layers: Int = 4,
+    alpha: Float = 1f,
+): Modifier = drawBehind {
+    val width = size.width
+    val height = size.height
+    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@drawBehind
+    val safeAlpha = if (alpha.isFinite()) alpha.coerceIn(0f, 1f) else 0f
+    val baseAlpha = if (color.isSpecified) color.alpha else 0f
+    if (safeAlpha <= 0.002f || baseAlpha <= 0.002f) return@drawBehind
+    val maxSpread = spread.toPx().let { if (it.isFinite()) it.coerceIn(0f, 48.dp.toPx()) else 0f }
+    if (maxSpread <= 0f) return@drawBehind
+    val radius = cornerRadius.toPx().let { if (it.isFinite()) it.coerceIn(0f, 4096f) else 0f }
+    val layerCount = layers.coerceIn(1, 6)
+    repeat(layerCount) { layer ->
+        val t = (layer + 1) / layerCount.toFloat()
+        val grow = maxSpread * t
+        val layerAlpha = (baseAlpha * safeAlpha * (1f - 0.72f * t) * 0.44f).coerceIn(0f, 1f)
+        if (layerAlpha <= 0.002f) return@repeat
+        drawRoundRect(
+            color = color.copy(alpha = layerAlpha),
+            topLeft = Offset(-grow, -grow),
+            size = Size(width + grow * 2f, height + grow * 2f),
+            cornerRadius = CornerRadius(radius + grow, radius + grow),
+        )
+    }
+}
+
+/**
  * Frosted login card matching `bakery_login.html`: 28dp corners, a ~150deg
  * translucent white wash, a 1dp white rim hairline, a lamp-tinted outer glow
- * and a deep dark drop shadow. The sheen uses the shared reduced-motion-safe
- * phase.
+ * and a soft dark drop shadow. Both the glow and the shadow are drawn as
+ * layered rounded rectangles (no `Modifier.shadow` layer) so Windows never
+ * shows a dark rectangular box behind the card and the reveal transition
+ * stays cheap.
  */
 @Composable
 fun LampGlassCard(
@@ -86,17 +130,19 @@ fun LampGlassCard(
     val sheenPhase = rememberLampSheenPhase("lamp-login-card-sheen")
     Column(
         modifier = modifier
-            .shadow(
-                elevation = if (lit) 26.dp else 0.dp,
-                shape = shape,
-                ambientColor = accent.copy(alpha = if (lit) 0.42f else 0f),
-                spotColor = accent.copy(alpha = if (lit) 0.42f else 0f),
+            .lampSoftGlow(
+                color = accent,
+                cornerRadius = 28.dp,
+                spread = 12.dp,
+                layers = 4,
+                alpha = if (lit) 0.34f else 0f,
             )
-            .shadow(
-                elevation = if (lit) 14.dp else 0.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = if (lit) 0.72f else 0f),
-                spotColor = Color.Black.copy(alpha = if (lit) 0.72f else 0f),
+            .lampSoftGlow(
+                color = Color.Black,
+                cornerRadius = 28.dp,
+                spread = 10.dp,
+                layers = 4,
+                alpha = if (lit) 0.55f else 0f,
             )
             .clip(shape)
             .background(
@@ -168,7 +214,7 @@ private fun LampTab(
     label: String,
     selected: Boolean,
     accent: Color,
-    sheenPhase: Float,
+    sheenPhase: State<Float>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -196,11 +242,12 @@ private fun LampTab(
         modifier = modifier
             .height(38.dp)
             .defaultMinSize(minHeight = 38.dp)
-            .shadow(
-                elevation = (10f * active).dp,
-                shape = shape,
-                ambientColor = accent.copy(alpha = (0.55f * active).coerceIn(0f, 1f)),
-                spotColor = accent.copy(alpha = (0.55f * active).coerceIn(0f, 1f)),
+            .lampSoftGlow(
+                color = accent,
+                cornerRadius = 14.dp,
+                spread = 6.dp,
+                layers = 3,
+                alpha = 0.42f * active,
             )
             .clip(shape)
             .background(
@@ -350,11 +397,12 @@ fun LampTextField(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
-            .shadow(
-                elevation = if (focused) 14.dp else 0.dp,
-                shape = shape,
-                ambientColor = accent.copy(alpha = if (focused) 0.45f else 0f),
-                spotColor = accent.copy(alpha = if (focused) 0.45f else 0f),
+            .lampSoftGlow(
+                color = accent,
+                cornerRadius = 16.dp,
+                spread = 7.dp,
+                layers = 3,
+                alpha = if (focused) 0.38f else 0f,
             ),
         label = label?.let { text -> { Text(text) } },
         placeholder = {
@@ -423,7 +471,6 @@ fun LampPrimaryButton(
 ) {
     val shape = RoundedCornerShape(18.dp)
     val sheenPhase = rememberLampSheenPhase("lamp-cta-sheen")
-    val animateSheen = enabled && sheenPhase.isFinite() && sheenPhase >= 0f
     val ctaBrush = Brush.linearGradient(
         colors = if (enabled) {
             listOf(
@@ -460,8 +507,8 @@ fun LampPrimaryButton(
         darkShadow = accent.copy(alpha = 0.42f * ctaShadowAlpha),
         focusRingColor = Color.White.copy(alpha = 0.88f),
         rimColor = rim,
-        sheen = animateSheen,
-        sheenPhase = if (animateSheen) sheenPhase else null,
+        sheen = false,
+        sheenPhase = if (enabled) sheenPhase else null,
         sheenAlpha = 0.52f,
         sheenHighlight = Color.White,
         glassHairline = Color.White.copy(alpha = 0.42f),
@@ -594,11 +641,12 @@ fun LampPasswordStrengthMeter(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(fraction)
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = shape,
-                        ambientColor = accent.copy(alpha = 0.85f),
-                        spotColor = accent.copy(alpha = 0.85f),
+                    .lampSoftGlow(
+                        color = accent,
+                        cornerRadius = 6.dp,
+                        spread = 4.dp,
+                        layers = 2,
+                        alpha = 0.5f,
                     )
                     .background(accent, shape),
             )
@@ -628,11 +676,12 @@ fun LampFooterPill(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .shadow(
-                    elevation = 14.dp,
-                    shape = shape,
-                    ambientColor = accent.copy(alpha = 0.55f),
-                    spotColor = accent.copy(alpha = 0.55f),
+                .lampSoftGlow(
+                    color = accent,
+                    cornerRadius = 30.dp,
+                    spread = 9.dp,
+                    layers = 3,
+                    alpha = 0.42f,
                 )
                 .clip(shape)
                 .background(

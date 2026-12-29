@@ -72,7 +72,7 @@ fun LampHeaderControl(
         PullCordLamp(
             accent = accent,
             lit = lit,
-            pull = pull.value,
+            pull = { pull.value },
             onPull = { pullCord() },
             description = "Header lamp control",
             onClickLabel = "Cycle lamp accent",
