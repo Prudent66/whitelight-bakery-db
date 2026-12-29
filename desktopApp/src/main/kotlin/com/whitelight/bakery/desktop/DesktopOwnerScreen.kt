@@ -294,54 +294,59 @@ private fun DesktopOwnerTopBar(
                     .background(headerRim),
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 900.dp
+                val compact = maxWidth < 940.dp
                 val veryCompact = maxWidth < 760.dp
-                Row(
+                val showBackLabel = maxWidth >= 1120.dp
+                val showBadge = maxWidth >= 620.dp
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (compact) 108.dp else 128.dp)
                         .padding(horizontal = if (compact) 12.dp else 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Navigation stays at the start; the lamp + emblem + title sit
-                    // right next to it and only the status pill owns the far end.
+                    // Navigation stays at the start edge; the centered brand
+                    // never collides with it because the text label collapses
+                    // to an icon button before the window gets narrow.
                     if (selectedTitle != "Overview") {
-                        if (veryCompact) {
-                            LampGlassIconButton(
-                                onClick = onHome,
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back to Overview",
-                                tint = onBar,
-                                sheenPhase = headerSheenPhase,
-                                sheenHighlight = headerSheenHighlight,
-                            )
-                        } else {
-                            TextButton(onClick = onHome) {
-                                Icon(
+                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                            if (showBackLabel) {
+                                TextButton(onClick = onHome) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowBack,
+                                        contentDescription = "Back to Overview",
+                                        tint = onBar,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "Back / Home (Overview)",
+                                        color = onBar,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            } else {
+                                LampGlassIconButton(
+                                    onClick = onHome,
                                     imageVector = Icons.Default.ArrowBack,
                                     contentDescription = "Back to Overview",
                                     tint = onBar,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Back / Home (Overview)",
-                                    color = onBar,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    sheenPhase = headerSheenPhase,
+                                    sheenHighlight = headerSheenHighlight,
                                 )
                             }
                         }
-                        Spacer(Modifier.width(if (veryCompact) 6.dp else 12.dp))
                     }
 
+                    // Lamp + circular emblem + all-caps title are centered
+                    // horizontally in the header bar, with the subtitle
+                    // centered underneath as one balanced brand lockup.
                     Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start,
+                            horizontalArrangement = Arrangement.Center,
                         ) {
                             // Lamp sits LEFT of the logo and aims right toward it.
                             LampHeaderControl(
@@ -354,7 +359,11 @@ private fun DesktopOwnerTopBar(
                             // enough room for the full cone to clear the emblem ring.
                             Spacer(
                                 Modifier.width(
-                                    if (compact) 48.dp else 62.dp,
+                                    when {
+                                        veryCompact -> 32.dp
+                                        compact -> 48.dp
+                                        else -> 62.dp
+                                    },
                                 ),
                             )
                             val logoSize = if (compact) 68.dp else 88.dp
@@ -373,11 +382,10 @@ private fun DesktopOwnerTopBar(
                             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
                             Text(
                                 "WHITE LIGHT BAKERY",
-                                modifier = Modifier.weight(1f, fill = false),
                                 style = when {
                                     veryCompact -> MaterialTheme.typography.headlineSmall.copy(
-                                        fontSize = 20.sp,
-                                        lineHeight = 24.sp,
+                                        fontSize = 18.sp,
+                                        lineHeight = 22.sp,
                                     )
                                     compact -> MaterialTheme.typography.headlineMedium
                                     else -> MaterialTheme.typography.headlineLarge
@@ -385,8 +393,8 @@ private fun DesktopOwnerTopBar(
                                 color = onBar,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp,
-                                maxLines = if (veryCompact) 2 else 1,
-                                softWrap = veryCompact,
+                                maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -402,12 +410,9 @@ private fun DesktopOwnerTopBar(
                         }
                     }
 
-                    if (!compact) {
-                        Spacer(Modifier.width(12.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
+                    // Role badge stays pinned to the far right edge.
+                    if (showBadge) {
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                             DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
                         }
                     }

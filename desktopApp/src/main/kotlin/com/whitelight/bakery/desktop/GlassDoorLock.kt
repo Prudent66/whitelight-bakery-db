@@ -40,8 +40,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -600,19 +602,30 @@ private fun lerpRect(start: Rect, end: Rect, fraction: Float): Rect {
     )
 }
 
-private fun starPath(center: Offset, radius: Float): Path {
-    val cx = center.x
-    val cy = center.y
-    return Path().apply {
-        moveTo(cx, cy - radius)
-        quadraticBezierTo(cx, cy, cx + radius, cy)
-        quadraticBezierTo(cx, cy, cx, cy + radius)
-        quadraticBezierTo(cx, cy, cx - radius, cy)
-        quadraticBezierTo(cx, cy, cx, cy - radius)
-        close()
-    }
+/** Unit 4-point star centred on the origin, reused under a scale transform. */
+private val LockStarShape: Path = Path().apply {
+    moveTo(0f, -1f)
+    quadraticBezierTo(0f, 0f, 1f, 0f)
+    quadraticBezierTo(0f, 0f, 0f, 1f)
+    quadraticBezierTo(0f, 0f, -1f, 0f)
+    quadraticBezierTo(0f, 0f, 0f, -1f)
+    close()
 }
 
+private fun DrawScope.drawLockStar(
+    center: Offset,
+    radius: Float,
+    angleDegrees: Float,
+    color: Color,
+) {
+    withTransform({
+        translate(center.x, center.y)
+        rotate(angleDegrees, pivot = Offset.Zero)
+        scale(radius, radius, pivot = Offset.Zero)
+    }) {
+        drawPath(LockStarShape, color)
+    }
+}
 /**
  * The glass-door transition overlay: two frosted lamp-tinted doors, warm seam
  * glow and 4-point star dust, a progress ring with the lamp emblem flying to
@@ -802,7 +815,7 @@ internal fun GlassDoorLockOverlay(
                 WhitelightLampEmblem(
                     accent = accent,
                     lit = true,
-                    reveal = 1f,
+                    reveal = { 1f },
                     modifier = Modifier.size(ringSize * 0.58f),
                 )
             }
@@ -835,7 +848,7 @@ internal fun GlassDoorLockOverlay(
                 WhitelightLampEmblem(
                     accent = accent,
                     lit = true,
-                    reveal = 1f,
+                    reveal = { 1f },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1005,23 +1018,28 @@ private fun LockDust(
             } else {
                 (raw * twoPi * 2f + particle.phase) * (180f / PI.toFloat())
             }
-            rotate(degrees = angleDegrees, pivot = Offset(x, y)) {
-                val center = Offset(x, y)
-                // Layered accent halos approximate the reference accent/white
-                // drop shadows around each 4-point star.
-                drawPath(
-                    path = starPath(center, radius * 1.75f),
-                    color = accent.copy(alpha = (alpha * 0.10f).coerceIn(0f, 1f)),
-                )
-                drawPath(
-                    path = starPath(center, radius * 1.32f),
-                    color = accent.copy(alpha = (alpha * 0.20f).coerceIn(0f, 1f)),
-                )
-                drawPath(
-                    path = starPath(center, radius),
-                    color = Color.White.copy(alpha = alpha),
-                )
-            }
+            val center = Offset(x, y)
+            // Layered accent halos approximate the reference accent/white
+            // drop shadows around each 4-point star. One shared unit path is
+            // reused under scale transforms so no paths are allocated per frame.
+            drawLockStar(
+                center = center,
+                radius = radius * 1.75f,
+                angleDegrees = angleDegrees,
+                color = accent.copy(alpha = (alpha * 0.10f).coerceIn(0f, 1f)),
+            )
+            drawLockStar(
+                center = center,
+                radius = radius * 1.32f,
+                angleDegrees = angleDegrees,
+                color = accent.copy(alpha = (alpha * 0.20f).coerceIn(0f, 1f)),
+            )
+            drawLockStar(
+                center = center,
+                radius = radius,
+                angleDegrees = angleDegrees,
+                color = Color.White.copy(alpha = alpha),
+            )
         }
     }
 }

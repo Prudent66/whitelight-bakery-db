@@ -6,7 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
 import com.whitelight.bakery.desktop.lamp.rememberReducedMotion
@@ -50,7 +51,7 @@ internal fun LampGlassIconButton(
     size: Dp = 48.dp,
     cornerRadius: Dp = 14.dp,
     interactionSource: MutableInteractionSource? = null,
-    sheenPhase: Float? = null,
+    sheenPhase: State<Float>? = null,
     sheenHighlight: Color = Color.White,
 ) {
     val fallbackSource = remember { MutableInteractionSource() }
@@ -69,7 +70,7 @@ internal fun LampGlassIconButton(
                     ),
                 ),
             )
-            .lampGlassSheen(sheenPhase ?: -1f, highlight = sheenHighlight, alpha = 0.16f)
+            .lampGlassSheen(sheenPhase, highlight = sheenHighlight, alpha = 0.16f)
             .drawWithContent {
                 drawContent()
                 val width = this.size.width
@@ -121,15 +122,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTightGlassShado
 }
 
 /**
- * Shared slow phase for the periodic glass sheen sweep. Returns -1 when
- * reduced motion is requested so callers can skip the sweep entirely.
+ * Shared slow phase for the periodic glass sheen sweep. Returns a static -1
+ * state when reduced motion is requested so callers can skip the sweep
+ * entirely. The returned state is read inside draw lambdas, never in
+ * composition, so the sweep only invalidates drawing instead of recomposing
+ * the header, sidebar, card or button tree on every frame.
  */
 @Composable
-internal fun rememberLampSheenPhase(label: String): Float {
+internal fun rememberLampSheenPhase(label: String): State<Float> {
     val reducedMotion = rememberReducedMotion()
-    if (reducedMotion) return -1f
+    val still = remember { mutableStateOf(-1f) }
+    if (reducedMotion) return still
     val transition = rememberInfiniteTransition(label = label)
-    val phase by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -142,24 +147,26 @@ internal fun rememberLampSheenPhase(label: String): Float {
         ),
         label = "$label-phase",
     )
-    return if (phase.isFinite()) phase.coerceIn(0f, 1f) else -1f
 }
 
 /**
  * Subtle diagonal glass highlight sweeping across a glass header or nav bar.
  * Drawn behind children, clipped to the layout bounds, and every animated
  * value is finite-checked and clamped so it can never escape the surface.
+ * The animated [phase] is read in the draw phase, keeping the sweep off the
+ * composition and layout passes.
  */
 internal fun Modifier.lampGlassSheen(
-    phase: Float,
+    phase: State<Float>?,
     highlight: Color = Color.White,
     alpha: Float = 0.12f,
 ): Modifier = drawBehind {
-    if (!phase.isFinite() || phase < 0f) return@drawBehind
+    val rawPhase = phase?.value ?: return@drawBehind
+    if (!rawPhase.isFinite() || rawPhase < 0f) return@drawBehind
     val width = size.width
     val height = size.height
     if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@drawBehind
-    val safePhase = phase.coerceIn(0f, 1f)
+    val safePhase = rawPhase.coerceIn(0f, 1f)
     val safeAlpha = if (alpha.isFinite()) alpha.coerceIn(0f, 0.25f) else 0f
     if (safeAlpha <= 0.002f) return@drawBehind
     val minBand = 18.dp.toPx().coerceAtMost(width * 0.5f)
