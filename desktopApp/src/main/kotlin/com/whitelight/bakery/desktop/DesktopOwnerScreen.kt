@@ -312,7 +312,7 @@ private fun DesktopOwnerTopBar(
                 }
                 val leftReserved = backReserved + lampReserved + 12.dp
                 val rightReserved = if (showBadge) 128.dp else 16.dp
-                val brandMaxWidth = (maxWidth - sidePadding * 2 - 2 * maxOf(leftReserved, rightReserved))
+                val brandMaxWidth = (maxWidth - sidePadding * 2 - maxOf(leftReserved, rightReserved) * 2)
                     .coerceAtLeast(180.dp)
                 Box(
                     modifier = Modifier
