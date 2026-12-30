@@ -333,7 +333,7 @@ fun DesktopSignInScreen(
         LampRoomBackdrop(
             accent = accent,
             lit = lit,
-            reveal = { reveal.value },
+            reveal = reveal.value,
             modifier = Modifier.matchParentSize(),
         )
 
@@ -612,9 +612,9 @@ fun DesktopSignInScreen(
                     PullCordLamp(
                         accent = accent,
                         lit = lit,
-                        pull = { cordPull.value },
+                        pull = cordPull.value,
                         onPull = { pullCord() },
-                        reveal = { reveal.value },
+                        reveal = reveal.value,
                         direction = loginLampBeamDirection(stage),
                         beamColor = loginLampBeamColor(stage),
                         modifier = Modifier
@@ -630,7 +630,7 @@ fun DesktopSignInScreen(
                         LampConicHalo(
                             accent = accent,
                             lit = lit,
-                            reveal = { reveal.value },
+                            reveal = reveal.value,
                             modifier = Modifier.matchParentSize(),
                         )
                         Box(
@@ -646,7 +646,7 @@ fun DesktopSignInScreen(
                             WhitelightLampEmblem(
                                 accent = accent,
                                 lit = lit,
-                                reveal = { reveal.value },
+                                reveal = reveal.value,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

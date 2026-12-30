@@ -39,7 +39,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -214,7 +213,7 @@ private fun LampTab(
     label: String,
     selected: Boolean,
     accent: Color,
-    sheenPhase: State<Float>,
+    sheenPhase: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

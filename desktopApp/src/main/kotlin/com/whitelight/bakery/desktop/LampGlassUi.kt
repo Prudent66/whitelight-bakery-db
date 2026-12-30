@@ -6,8 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
 import com.whitelight.bakery.desktop.lamp.rememberReducedMotion
@@ -25,14 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,7 +50,7 @@ internal fun LampGlassIconButton(
     size: Dp = 48.dp,
     cornerRadius: Dp = 14.dp,
     interactionSource: MutableInteractionSource? = null,
-    sheenPhase: State<Float>? = null,
+    sheenPhase: Float? = null,
     sheenHighlight: Color = Color.White,
 ) {
     val fallbackSource = remember { MutableInteractionSource() }
@@ -72,7 +69,7 @@ internal fun LampGlassIconButton(
                     ),
                 ),
             )
-            .lampGlassSheen(sheenPhase, highlight = sheenHighlight, alpha = 0.16f)
+            .lampGlassSheen(sheenPhase ?: -1f, highlight = sheenHighlight, alpha = 0.16f)
             .drawWithContent {
                 drawContent()
                 val width = this.size.width
@@ -124,19 +121,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTightGlassShado
 }
 
 /**
- * Shared slow phase for the periodic glass sheen sweep. Returns a static -1
- * state when reduced motion is requested so callers can skip the sweep
- * entirely. The returned state is read inside draw lambdas, never in
- * composition, so the sweep only invalidates drawing instead of recomposing
- * the header, sidebar, card or button tree on every frame.
+ * Shared slow phase for the periodic glass sheen sweep. Returns -1 when
+ * reduced motion is requested so callers can skip the sweep entirely.
  */
 @Composable
-internal fun rememberLampSheenPhase(label: String): State<Float> {
+internal fun rememberLampSheenPhase(label: String): Float {
     val reducedMotion = rememberReducedMotion()
-    val still = remember { mutableStateOf(-1f) }
-    if (reducedMotion) return still
+    if (reducedMotion) return -1f
     val transition = rememberInfiniteTransition(label = label)
-    return transition.animateFloat(
+    val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -149,24 +142,26 @@ internal fun rememberLampSheenPhase(label: String): State<Float> {
         ),
         label = "$label-phase",
     )
+    return if (phase.isFinite()) phase.coerceIn(0f, 1f) else -1f
 }
 
 /**
  * Subtle diagonal glass highlight sweeping across a glass header or nav bar.
  * Drawn behind children, clipped to the layout bounds, and every animated
  * value is finite-checked and clamped so it can never escape the surface.
- * The animated [phase] is read in the draw phase, keeping the sweep off the
- * composition and layout passes.
  */
 internal fun Modifier.lampGlassSheen(
-    phase: State<Float>?,
+    phase: Float,
     highlight: Color = Color.White,
     alpha: Float = 0.12f,
-): Modifier = drawWithCache {
+): Modifier = drawBehind {
+    if (!phase.isFinite() || phase < 0f) return@drawBehind
     val width = size.width
     val height = size.height
-    val drawable = width.isFinite() && height.isFinite() && width > 0f && height > 0f
+    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@drawBehind
+    val safePhase = phase.coerceIn(0f, 1f)
     val safeAlpha = if (alpha.isFinite()) alpha.coerceIn(0f, 0.25f) else 0f
+    if (safeAlpha <= 0.002f) return@drawBehind
     val minBand = 18.dp.toPx().coerceAtMost(width * 0.5f)
     val maxBand = (96.dp.toPx()).coerceAtMost(width * 0.6f)
     val lowerBand = minOf(minBand, maxBand)
@@ -177,45 +172,29 @@ internal fun Modifier.lampGlassSheen(
         if (it.isFinite()) it.coerceIn(0f, 4096f) else 0f
     }
     val travel = width + bandWidth * 2f + skew * 2f
-    // Band path and gradient are built once per size/highlight; the animated
-    // sweeps only translate that cached band in the draw phase.
-    val bandPath = if (drawable && travel.isFinite() && travel > 0f && safeAlpha > 0.002f) {
-        Path().apply {
-            moveTo(-skew, 0f)
-            lineTo(bandWidth - skew, 0f)
-            lineTo(bandWidth + skew, height)
-            lineTo(skew, height)
-            close()
-        }
-    } else {
-        null
+    if (!travel.isFinite() || travel <= 0f) return@drawBehind
+    val center = (-bandWidth - skew + safePhase * travel).let {
+        if (it.isFinite()) it.coerceIn(-bandWidth - skew, width + bandWidth + skew) else 0f
     }
-    val sheenBrush = if (bandPath != null) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.Transparent,
-                highlight.copy(alpha = safeAlpha),
-                Color.Transparent,
+    val path = Path().apply {
+        moveTo(center - skew, 0f)
+        lineTo(center + bandWidth - skew, 0f)
+        lineTo(center + bandWidth + skew, height)
+        lineTo(center + skew, height)
+        close()
+    }
+    clipRect(0f, 0f, width, height) {
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    highlight.copy(alpha = safeAlpha),
+                    Color.Transparent,
+                ),
+                start = Offset(center - bandWidth - skew, 0f),
+                end = Offset(center + bandWidth + skew, height),
             ),
-            start = Offset(-bandWidth - skew, 0f),
-            end = Offset(bandWidth + skew, height),
         )
-    } else {
-        null
-    }
-    onDrawBehind {
-        val rawPhase = phase?.value ?: return@onDrawBehind
-        if (!rawPhase.isFinite() || rawPhase < 0f) return@onDrawBehind
-        if (bandPath == null || sheenBrush == null) return@onDrawBehind
-        val safePhase = rawPhase.coerceIn(0f, 1f)
-        val center = (-bandWidth - skew + safePhase * travel).coerceIn(
-            -bandWidth - skew,
-            width + bandWidth + skew,
-        )
-        clipRect(0f, 0f, width, height) {
-            withTransform({ translate(center, 0f) }) {
-                drawPath(path = bandPath, brush = sheenBrush)
-            }
-        }
     }
 }

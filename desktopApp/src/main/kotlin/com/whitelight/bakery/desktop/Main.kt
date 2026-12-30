@@ -21,20 +21,9 @@ import androidx.compose.ui.zIndex
 import com.whitelight.bakery.desktop.lamp.LampUiPreferences
 import com.whitelight.bakery.desktop.lamp.lampShade
 import com.whitelight.bakery.desktop.lamp.rememberReducedMotion
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 fun main() = application {
-    // Auth fetches, periodic permission refreshes and post-network state
-    // updates run on a dedicated background scope so JSON deserialization and
-    // list rebuilds never starve the Compose UI thread while the starfield and
-    // lamp animations are on screen.
-    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-    DisposableEffect(scope) {
-        onDispose { scope.cancel() }
-    }
+    val scope = rememberCoroutineScope()
     val state = remember(scope) { DesktopAppState(scope) }
     val title = if (state.hasConfig && state.isSignedIn && !state.isRemoved && state.isApproved) {
         "White Light Bakery - Owner Dashboard"

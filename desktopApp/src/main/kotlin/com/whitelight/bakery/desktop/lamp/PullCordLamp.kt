@@ -10,9 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,58 +36,32 @@ private val LampCord = Color(0xFFC5CCD8)
 private val LampJoint = Color(0xFFDFE5EE)
 private val LampShadeFill = Color(0xFF465166)
 
-// Static geometry in the 64 x 80 viewBox. Built once so the per-frame draw
-// never allocates new paths or brushes while the cord swings and head nods.
-private val LampArmPath = Path().apply {
-    moveTo(22f, 71f)
-    lineTo(10f, 46f)
-    lineTo(28f, 20f)
-}
-
-private val LampBeamPath = Path().apply {
-    moveTo(11f, -9f)
-    lineTo(82f, -30f)
-    lineTo(82f, 34f)
-    lineTo(11f, 9f)
-    close()
-}
-
-private val LampShadePath = Path().apply {
-    moveTo(12f, -12f)
-    cubicTo(-9f, -13f, -9f, 13f, 12f, 12f)
-    close()
-}
-
 /**
  * Desk lamp with a clickable pull cord, ported from the `64 x 80` SVG in
  * `bakery_login.html`: elliptical base, two-segment articulated arm, pivoting
  * shade with a nodding head, directional beam cone and a swinging cord with
  * the `#e8b84a` gold bead. [pull] is the 0..1 spring progress of the cord;
  * [lit] reveals the bulb and beam; reduced motion freezes the nod and swing.
- *
- * The swing and nod loops are kept as [State] values and read inside the
- * Canvas draw lambda (never in composition), so the lamp animates purely in
- * the draw phase without recomposing the header or login screen every frame.
  */
 @Composable
 fun PullCordLamp(
     accent: Color,
     lit: Boolean,
-    pull: () -> Float,
+    pull: Float,
     onPull: () -> Unit,
     modifier: Modifier = Modifier,
     description: String = "Desk lamp with a pull cord",
     onClickLabel: String = "Pull the lamp cord",
-    reveal: () -> Float = { 1f },
+    reveal: Float = 1f,
     direction: Float = 0f,
     beamColor: Color = accent,
 ) {
     val reducedMotion = rememberReducedMotion()
-    val swingState: State<Float> = if (reducedMotion) {
-        remember { mutableStateOf(0.5f) }
+    val swingNormalized: Float = if (reducedMotion) {
+        0.5f
     } else {
         val transition = rememberInfiniteTransition(label = "lamp-cord-swing")
-        transition.animateFloat(
+        val value by transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -98,12 +70,13 @@ fun PullCordLamp(
             ),
             label = "lamp-cord-swing-value",
         )
+        if (value.isFinite()) value.coerceIn(0f, 1f) else 0.5f
     }
-    val nodState: State<Float> = if (reducedMotion) {
-        remember { mutableStateOf(0.5f) }
+    val nodNormalized: Float = if (reducedMotion) {
+        0.5f
     } else {
         val transition = rememberInfiniteTransition(label = "lamp-head-nod")
-        transition.animateFloat(
+        val value by transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -112,18 +85,10 @@ fun PullCordLamp(
             ),
             label = "lamp-head-nod-value",
         )
+        if (value.isFinite()) value.coerceIn(0f, 1f) else 0.5f
     }
-    val beamBrush = remember(beamColor) {
-        Brush.linearGradient(
-            colors = listOf(
-                beamColor.copy(alpha = 0.68f),
-                beamColor.copy(alpha = 0.30f),
-                Color.Transparent,
-            ),
-            start = Offset(11f, 0f),
-            end = Offset(82f, 0f),
-        )
-    }
+    val swingDegrees = if (reducedMotion) 0f else ((swingNormalized * 2f - 1f) * 3f).coerceIn(-3f, 3f)
+    val nodDegrees = if (reducedMotion) 0f else ((nodNormalized * 2f - 1f) * 4f).coerceIn(-4f, 4f)
 
     Box(
         modifier = modifier
@@ -138,19 +103,11 @@ fun PullCordLamp(
             if (!scale.isFinite() || scale <= 0f) return@Canvas
             val offsetX = (width - 64f * scale) / 2f
             val offsetY = (height - 80f * scale) / 2f
-            val safePull = pull().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+            val safePull = if (pull.isFinite()) pull.coerceIn(0f, 1f) else 0f
             val drop = 9f * safePull
-            val illumination = if (lit) {
-                reveal().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
-            } else {
-                0f
-            }
+            val illumination = if (lit && reveal.isFinite()) reveal.coerceIn(0f, 1f) else 0f
             val safeDirection = if (direction.isFinite()) direction.coerceIn(-1f, 1f) else 0f
             val headRotation = (17f + safeDirection * 2.5f).coerceIn(10f, 24f)
-            val swingNormalized = swingState.value.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
-            val nodNormalized = nodState.value.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
-            val swingDegrees = if (reducedMotion) 0f else ((swingNormalized * 2f - 1f) * 3f).coerceIn(-3f, 3f)
-            val nodDegrees = if (reducedMotion) 0f else ((nodNormalized * 2f - 1f) * 4f).coerceIn(-4f, 4f)
 
             withTransform({
                 translate(offsetX, offsetY)
@@ -170,8 +127,13 @@ fun PullCordLamp(
                 )
 
                 // Articulated arm and shoulder joint.
+                val arm = Path().apply {
+                    moveTo(22f, 71f)
+                    lineTo(10f, 46f)
+                    lineTo(28f, 20f)
+                }
                 drawPath(
-                    LampArmPath,
+                    arm,
                     color = LampArm,
                     style = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
@@ -207,16 +169,35 @@ fun PullCordLamp(
                 }) {
                     withTransform({ rotate(nodDegrees, pivot = Offset.Zero) }) {
                         if (lit && illumination > 0.001f) {
+                            val beam = Path().apply {
+                                moveTo(11f, -9f)
+                                lineTo(82f, -30f)
+                                lineTo(82f, 34f)
+                                lineTo(11f, 9f)
+                                close()
+                            }
                             drawPath(
-                                path = LampBeamPath,
-                                brush = beamBrush,
-                                alpha = illumination,
+                                path = beam,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        beamColor.copy(alpha = (0.68f * illumination).coerceIn(0f, 1f)),
+                                        beamColor.copy(alpha = (0.30f * illumination).coerceIn(0f, 1f)),
+                                        Color.Transparent,
+                                    ),
+                                    start = Offset(11f, 0f),
+                                    end = Offset(82f, 0f),
+                                ),
                             )
                         }
 
-                        drawPath(LampShadePath, color = LampShadeFill)
+                        val shade = Path().apply {
+                            moveTo(12f, -12f)
+                            cubicTo(-9f, -13f, -9f, 13f, 12f, 12f)
+                            close()
+                        }
+                        drawPath(shade, color = LampShadeFill)
                         drawPath(
-                            LampShadePath,
+                            shade,
                             color = LampOutline,
                             style = Stroke(width = 0.8f, join = StrokeJoin.Round),
                         )

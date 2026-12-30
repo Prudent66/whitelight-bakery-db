@@ -21,13 +21,11 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -74,7 +71,7 @@ fun DesktopBakeryButton(
     focusRingColor: Color = MaterialTheme.colorScheme.primary,
     rimColor: Color? = null,
     sheen: Boolean? = null,
-    sheenPhase: State<Float>? = null,
+    sheenPhase: Float? = null,
     sheenAlpha: Float = 0.27f,
     sheenHighlight: Color = Color.White,
     containerBrush: Brush? = null,
@@ -103,34 +100,30 @@ fun DesktopBakeryButton(
         else -> desktopHighContrastContent(container).copy(alpha = 0.16f)
     }
     // Shared parent sheen can be supplied to keep every drawer/sidebar row
-    // in phase; otherwise primary accents get their own short sweep. The
-    // animated phase stays a State and is read in the draw phase so the sweep
-    // never recomposes the button (or its parent list) on every frame.
-    val ownSheenEnabled = sheenPhase == null && enabled &&
-        (sheen ?: (container == MaterialTheme.colorScheme.primary))
-    val ownSheen: State<Float> = if (ownSheenEnabled) {
-        val transition = rememberInfiniteTransition(label = "desktop-bakery-button-sheen")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = 2600,
-                    delayMillis = 1200,
-                    easing = LinearEasing,
+    // in phase; otherwise primary accents get their own short sweep.
+    val explicitSheen = sheenPhase?.takeIf { it.isFinite() && it >= 0f }?.coerceIn(0f, 1f)
+    val sheenEnabled = explicitSheen == null && enabled && (sheen ?: (container == MaterialTheme.colorScheme.primary))
+    val resolvedSheenPhase: Float = when {
+        !enabled || sheen == false && explicitSheen == null -> -1f
+        explicitSheen != null -> explicitSheen
+        sheenEnabled -> {
+            val transition = rememberInfiniteTransition(label = "desktop-bakery-button-sheen")
+            val phase by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = 2600,
+                        delayMillis = 1200,
+                        easing = LinearEasing,
+                    ),
+                    repeatMode = RepeatMode.Restart,
                 ),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "desktop-bakery-button-sheen-phase",
-        )
-    } else {
-        remember { mutableStateOf(-1f) }
-    }
-    val resolvedSheenPhase: State<Float>? = when {
-        !enabled -> null
-        sheenPhase != null -> sheenPhase
-        ownSheenEnabled -> ownSheen
-        else -> null
+                label = "desktop-bakery-button-sheen-phase",
+            )
+            if (phase.isFinite()) phase.coerceIn(0f, 1f) else 0f
+        }
+        else -> -1f
     }
 
     Button(
@@ -157,28 +150,26 @@ fun DesktopBakeryButton(
                     tight = tightShadow,
                 )
             }
-            .drawWithCache {
-                val outline = desktopButtonFaceOutline(shape, layoutDirection, size)
-                val facePath = outline?.path
-                val brush = containerBrush
-                onDrawWithContent {
-                    if (brush != null && facePath != null) {
-                        clipPath(facePath) {
-                            drawRect(brush = brush)
+            .drawWithContent {
+                if (containerBrush != null) {
+                    val outline = desktopButtonFaceOutline(shape, layoutDirection)
+                    if (outline != null) {
+                        clipPath(outline.path) {
+                            drawRect(brush = containerBrush)
                         }
                     }
-                    drawContent()
-                    val rawSheen = resolvedSheenPhase?.value ?: -1f
-                    drawDesktopButtonFaceFx(
-                        outline = outline,
-                        container = container,
-                        press = press,
-                        sheenPhase = if (rawSheen.isFinite()) rawSheen else -1f,
-                        sheenAlpha = sheenAlpha,
-                        sheenHighlight = sheenHighlight,
-                        glassHairline = glassHairline,
-                    )
                 }
+                drawContent()
+                drawDesktopButtonFaceFx(
+                    shape = shape,
+                    layoutDirection = layoutDirection,
+                    container = container,
+                    press = press,
+                    sheenPhase = resolvedSheenPhase,
+                    sheenAlpha = sheenAlpha,
+                    sheenHighlight = sheenHighlight,
+                    glassHairline = glassHairline,
+                )
             },
         enabled = enabled,
         shape = shape,
@@ -298,10 +289,9 @@ private data class DesktopButtonFaceOutline(
     val cornerRadius: Float?,
 )
 
-private fun Density.desktopButtonFaceOutline(
+private fun DrawScope.desktopButtonFaceOutline(
     shape: Shape,
     layoutDirection: LayoutDirection,
-    size: Size,
 ): DesktopButtonFaceOutline? = try {
     when (val outline = shape.createOutline(size, layoutDirection, this)) {
         is Outline.Rounded -> {
@@ -329,7 +319,8 @@ private fun Density.desktopButtonFaceOutline(
 }
 
 private fun DrawScope.drawDesktopButtonFaceFx(
-    outline: DesktopButtonFaceOutline?,
+    shape: Shape,
+    layoutDirection: LayoutDirection,
     container: Color,
     press: Float,
     sheenPhase: Float,
@@ -341,7 +332,7 @@ private fun DrawScope.drawDesktopButtonFaceFx(
     val height = size.height
     if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return
     val safePress = if (press.isFinite()) press.coerceIn(0f, 1f) else 0f
-    if (outline == null) return
+    val outline = desktopButtonFaceOutline(shape, layoutDirection) ?: return
     val faceLum = if (container.isSpecified) {
         container.luminance().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
     } else {
