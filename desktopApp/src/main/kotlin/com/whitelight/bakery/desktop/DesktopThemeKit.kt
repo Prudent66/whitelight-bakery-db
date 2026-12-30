@@ -608,6 +608,8 @@ fun BakeryScrollableColumn(
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    scrollbarStyle: ScrollbarStyle = DesktopBlueScrollbarStyle,
+    scrollbarTrackColor: Color = Color.Transparent,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -632,13 +634,24 @@ fun BakeryScrollableColumn(
             content()
             Spacer(Modifier.height(96.dp))
         }
+        // Optional opaque track docked at the extreme right edge so the thumb
+        // reads clearly against a dark rail and never overlaps menu items.
+        if (scrollbarTrackColor.alpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(scrollbarStyle.thickness)
+                    .background(scrollbarTrackColor),
+            )
+        }
         VerticalScrollbar(
             adapter = rememberScrollbarAdapter(scrollState),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .width(10.dp),
-            style = DesktopBlueScrollbarStyle,
+                .width(scrollbarStyle.thickness),
+            style = scrollbarStyle,
         )
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -126,6 +125,8 @@ fun LampRoomBackdrop(
                 radius = reach,
             )
             // Unit glow brush drawn under a translate/scale transform per star.
+            // Radius 1.3 matches glowRadius / (radiusPx * 2f) in the unified
+            // star transform so the gradient always fills the glow circle.
             val glowBrush = Brush.radialGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.38f),
@@ -133,9 +134,19 @@ fun LampRoomBackdrop(
                     Color.Transparent,
                 ),
                 center = Offset.Zero,
-                radius = 1f,
+                radius = 1.3f,
             )
             val starPath = unitStarPath()
+            // Fixed-origin tail brush for the shooting star; translated and
+            // rotated at draw time so no gradient is allocated per frame.
+            val shootingTailBrush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White,
+                ),
+                start = Offset(-80f, 0f),
+                end = Offset.Zero,
+            )
             onDrawBehind {
                 if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@onDrawBehind
                 val motion = starPhase.value.takeIf { it.isFinite() } ?: 0f
@@ -174,23 +185,20 @@ fun LampRoomBackdrop(
                         val alpha = (flyOpacity * innerAlpha * star.brightness).coerceIn(0f, 1f)
                         if (alpha <= 0.004f) return@forEach
 
-                        val glowRadius = (radiusPx * 2.6f).let { if (it.isFinite()) it.coerceIn(1f, 256f) else 1f }
-                        withTransform({
-                            translate(cx, cy)
-                            scale(glowRadius, glowRadius, pivot = Offset.Zero)
-                        }) {
-                            drawCircle(
-                                brush = glowBrush,
-                                radius = 1f,
-                                center = Offset.Zero,
-                                alpha = alpha,
-                            )
-                        }
+                        // One transform per star for both glow and 4-point
+                        // core: halves matrix save/restore calls vs. two
+                        // transforms, with no per-frame path or brush creation.
                         withTransform({
                             translate(cx, cy)
                             rotate(rotation, pivot = Offset.Zero)
                             scale(radiusPx * 2f, radiusPx * 2f, pivot = Offset.Zero)
                         }) {
+                            drawCircle(
+                                brush = glowBrush,
+                                radius = 1.3f,
+                                center = Offset.Zero,
+                                alpha = alpha,
+                            )
                             drawPath(starPath, Color.White.copy(alpha = alpha))
                         }
                     }
@@ -206,29 +214,25 @@ fun LampRoomBackdrop(
                             val start = Offset(-90f * unit, height * 0.08f)
                             val travel = Offset(520f * unit, 170f * unit)
                             val headBase = Offset(start.x + travel.x * progress, start.y + travel.y * progress)
-                            val angle = 18f * PI.toFloat() / 180f
-                            val dir = Offset(cos(angle), sin(angle))
                             val length = 80f * unit
-                            val tail = Offset(headBase.x - dir.x * length, headBase.y - dir.y * length)
-                            drawLine(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = fade),
-                                    ),
-                                    start = tail,
-                                    end = headBase,
-                                ),
-                                start = tail,
-                                end = headBase,
-                                strokeWidth = (2f * unit).coerceIn(1f, 8f),
-                                cap = StrokeCap.Round,
-                            )
-                            drawCircle(
-                                Color.White.copy(alpha = (fade * 0.8f).coerceIn(0f, 1f)),
-                                radius = (1.4f * unit).coerceIn(0.8f, 6f),
-                                center = headBase,
-                            )
+                            withTransform({
+                                translate(headBase.x, headBase.y)
+                                rotate(18f, pivot = Offset.Zero)
+                            }) {
+                                drawLine(
+                                    brush = shootingTailBrush,
+                                    start = Offset(-length, 0f),
+                                    end = Offset.Zero,
+                                    alpha = fade,
+                                    strokeWidth = (2f * unit).coerceIn(1f, 8f),
+                                    cap = StrokeCap.Round,
+                                )
+                                drawCircle(
+                                    Color.White.copy(alpha = (fade * 0.8f).coerceIn(0f, 1f)),
+                                    radius = (1.4f * unit).coerceIn(0.8f, 6f),
+                                    center = Offset.Zero,
+                                )
+                            }
                         }
                     }
                 }

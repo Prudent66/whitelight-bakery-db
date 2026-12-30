@@ -25,12 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -160,15 +162,11 @@ internal fun Modifier.lampGlassSheen(
     phase: State<Float>?,
     highlight: Color = Color.White,
     alpha: Float = 0.12f,
-): Modifier = drawBehind {
-    val rawPhase = phase?.value ?: return@drawBehind
-    if (!rawPhase.isFinite() || rawPhase < 0f) return@drawBehind
+): Modifier = drawWithCache {
     val width = size.width
     val height = size.height
-    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@drawBehind
-    val safePhase = rawPhase.coerceIn(0f, 1f)
+    val drawable = width.isFinite() && height.isFinite() && width > 0f && height > 0f
     val safeAlpha = if (alpha.isFinite()) alpha.coerceIn(0f, 0.25f) else 0f
-    if (safeAlpha <= 0.002f) return@drawBehind
     val minBand = 18.dp.toPx().coerceAtMost(width * 0.5f)
     val maxBand = (96.dp.toPx()).coerceAtMost(width * 0.6f)
     val lowerBand = minOf(minBand, maxBand)
@@ -179,29 +177,45 @@ internal fun Modifier.lampGlassSheen(
         if (it.isFinite()) it.coerceIn(0f, 4096f) else 0f
     }
     val travel = width + bandWidth * 2f + skew * 2f
-    if (!travel.isFinite() || travel <= 0f) return@drawBehind
-    val center = (-bandWidth - skew + safePhase * travel).let {
-        if (it.isFinite()) it.coerceIn(-bandWidth - skew, width + bandWidth + skew) else 0f
+    // Band path and gradient are built once per size/highlight; the animated
+    // sweeps only translate that cached band in the draw phase.
+    val bandPath = if (drawable && travel.isFinite() && travel > 0f && safeAlpha > 0.002f) {
+        Path().apply {
+            moveTo(-skew, 0f)
+            lineTo(bandWidth - skew, 0f)
+            lineTo(bandWidth + skew, height)
+            lineTo(skew, height)
+            close()
+        }
+    } else {
+        null
     }
-    val path = Path().apply {
-        moveTo(center - skew, 0f)
-        lineTo(center + bandWidth - skew, 0f)
-        lineTo(center + bandWidth + skew, height)
-        lineTo(center + skew, height)
-        close()
-    }
-    clipRect(0f, 0f, width, height) {
-        drawPath(
-            path = path,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    highlight.copy(alpha = safeAlpha),
-                    Color.Transparent,
-                ),
-                start = Offset(center - bandWidth - skew, 0f),
-                end = Offset(center + bandWidth + skew, height),
+    val sheenBrush = if (bandPath != null) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.Transparent,
+                highlight.copy(alpha = safeAlpha),
+                Color.Transparent,
             ),
+            start = Offset(-bandWidth - skew, 0f),
+            end = Offset(bandWidth + skew, height),
         )
+    } else {
+        null
+    }
+    onDrawBehind {
+        val rawPhase = phase?.value ?: return@onDrawBehind
+        if (!rawPhase.isFinite() || rawPhase < 0f) return@onDrawBehind
+        if (bandPath == null || sheenBrush == null) return@onDrawBehind
+        val safePhase = rawPhase.coerceIn(0f, 1f)
+        val center = (-bandWidth - skew + safePhase * travel).coerceIn(
+            -bandWidth - skew,
+            width + bandWidth + skew,
+        )
+        clipRect(0f, 0f, width, height) {
+            withTransform({ translate(center, 0f) }) {
+                drawPath(path = bandPath, brush = sheenBrush)
+            }
+        }
     }
 }

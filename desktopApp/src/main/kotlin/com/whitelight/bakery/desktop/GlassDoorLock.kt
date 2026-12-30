@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -612,18 +611,27 @@ private val LockStarShape: Path = Path().apply {
     close()
 }
 
-private fun DrawScope.drawLockStar(
+private fun DrawScope.drawLockStarDust(
     center: Offset,
     radius: Float,
     angleDegrees: Float,
-    color: Color,
+    accent: Color,
+    alpha: Float,
 ) {
+    // One outer matrix save/restore per particle; the shared unit star path is
+    // reused under scale transforms with no per-frame path allocations.
     withTransform({
         translate(center.x, center.y)
         rotate(angleDegrees, pivot = Offset.Zero)
         scale(radius, radius, pivot = Offset.Zero)
     }) {
-        drawPath(LockStarShape, color)
+        withTransform({ scale(1.75f, 1.75f, pivot = Offset.Zero) }) {
+            drawPath(LockStarShape, accent.copy(alpha = (alpha * 0.10f).coerceIn(0f, 1f)))
+        }
+        withTransform({ scale(1.32f, 1.32f, pivot = Offset.Zero) }) {
+            drawPath(LockStarShape, accent.copy(alpha = (alpha * 0.20f).coerceIn(0f, 1f)))
+        }
+        drawPath(LockStarShape, Color.White.copy(alpha = alpha))
     }
 }
 /**
@@ -1019,26 +1027,12 @@ private fun LockDust(
                 (raw * twoPi * 2f + particle.phase) * (180f / PI.toFloat())
             }
             val center = Offset(x, y)
-            // Layered accent halos approximate the reference accent/white
-            // drop shadows around each 4-point star. One shared unit path is
-            // reused under scale transforms so no paths are allocated per frame.
-            drawLockStar(
-                center = center,
-                radius = radius * 1.75f,
-                angleDegrees = angleDegrees,
-                color = accent.copy(alpha = (alpha * 0.10f).coerceIn(0f, 1f)),
-            )
-            drawLockStar(
-                center = center,
-                radius = radius * 1.32f,
-                angleDegrees = angleDegrees,
-                color = accent.copy(alpha = (alpha * 0.20f).coerceIn(0f, 1f)),
-            )
-            drawLockStar(
+            drawLockStarDust(
                 center = center,
                 radius = radius,
                 angleDegrees = angleDegrees,
-                color = Color.White.copy(alpha = alpha),
+                accent = accent,
+                alpha = alpha,
             )
         }
     }
