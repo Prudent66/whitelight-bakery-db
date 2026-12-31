@@ -182,16 +182,19 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                 kindIndex.toString(),
                             ) { kindIndex = it.toIntOrNull() ?: 0 }
                             if (isRawMaterialIssue) {
+                                val roleAllowed = state.canIssueProductionMaterials
+                                val factoryAllowed =
+                                    roleAllowed && state.canIssueProductionMaterialsFor(selectedWarehouse?.factoryId)
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = if (state.canIssueProductionMaterials) {
-                                        "Store stock is deducted now. A pending raw-material receipt is created for the " +
+                                    text = when {
+                                        factoryAllowed -> "Store stock is deducted now. A pending raw-material receipt is created for the " +
                                             "Production Supervisor to approve into production."
-                                    } else {
-                                        "Only the owner or store keeper can issue raw materials to production."
+                                        roleAllowed -> "Store keepers can only issue raw materials for their assigned factory."
+                                        else -> "Only the owner or store keeper can issue raw materials to production."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (state.canIssueProductionMaterials) DesktopMuted else MaterialTheme.colorScheme.error,
+                                    color = if (factoryAllowed) DesktopMuted else MaterialTheme.colorScheme.error,
                                 )
                             }
                         }
@@ -239,6 +242,10 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                         formError = "Choose a warehouse and item, then enter a positive quantity."
                                     } else if (isRawMaterialIssue && !state.canIssueProductionMaterials) {
                                         formError = "Only the owner or store keeper can issue raw materials to production."
+                                    } else if (isRawMaterialIssue &&
+                                        !state.canIssueProductionMaterialsFor(selectedWarehouse.factoryId)
+                                    ) {
+                                        formError = "Store keepers can only issue raw materials for their assigned factory."
                                     } else if (isRawMaterialIssue && quantity != floor(quantity)) {
                                         formError = "Raw material issues must be a whole number of physical units."
                                     } else {

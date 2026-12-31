@@ -175,18 +175,24 @@ class BakeryAppState(private val scope: CoroutineScope) {
     val canManageProduction: Boolean get() = role == BakeryRole.OWNER ||
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
-    /** Only the owner and store keeper may send store stock to production. */
+    /**
+     * Only the owner and store keeper may send store stock to production.
+     * This deliberately does NOT require the production module flag: the
+     * store keeper dispatches from the Stock module and the server helper
+     * can_issue_production_materials() (migration 028) has no module gate.
+     */
     val canIssueProductionMaterials: Boolean
-        get() = roleCanIssueProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
+        get() = roleCanIssueProductionMaterials(role)
     /** Only the production supervisor (or owner) may receive/approve that stock. */
     val canApproveProductionMaterials: Boolean
         get() = roleCanApproveProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
 
     /** True when a store keeper may dispatch raw materials for [factoryId]. */
     fun canIssueProductionMaterialsFor(factoryId: String?): Boolean {
-        if (!canIssueProductionMaterials || factoryId == null) return false
+        if (!canIssueProductionMaterials) return false
         if (isOwner) return true
-        return repository.session.factoryId == factoryId
+        val assignedFactory = repository.session.factoryId ?: return false
+        return factoryId == null || assignedFactory == factoryId
     }
 
     /** Owners and approved all-factories staff may choose the factory scope. */

@@ -116,18 +116,22 @@ class DesktopAppState(private val scope: CoroutineScope) {
     /**
      * Owner may dispatch/accept for any factory; a store keeper may dispatch
      * only for the factory assigned on their profile, and a production
-     * supervisor may accept for their assigned factory.
+     * supervisor may accept for their assigned factory. Issuing raw materials
+     * does NOT require the production module flag: the store keeper dispatches
+     * from the Stock module and the server helper can_issue_production_materials()
+     * (migration 028) has no module gate.
      */
     val canIssueProductionMaterials: Boolean
-        get() = roleCanIssueProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
+        get() = roleCanIssueProductionMaterials(role)
     val canApproveProductionMaterials: Boolean
         get() = roleCanApproveProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
 
     /** True when the signed-in user may dispatch raw materials for [factoryId]. */
     fun canIssueProductionMaterialsFor(factoryId: String?): Boolean {
-        if (!canIssueProductionMaterials || factoryId == null) return false
+        if (!canIssueProductionMaterials) return false
         if (isOwner) return true
-        return repository.session.factoryId == factoryId
+        val assignedFactory = repository.session.factoryId ?: return false
+        return factoryId == null || assignedFactory == factoryId
     }
 
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
