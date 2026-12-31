@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.BakeryAppContainer
 import com.whitelight.bakery.shared.AppModules
+import com.whitelight.bakery.shared.canApproveProductionMaterials as roleCanApproveProductionMaterials
+import com.whitelight.bakery.shared.canIssueProductionMaterials as roleCanIssueProductionMaterials
 import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
 import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
 import com.whitelight.bakery.shared.isStockForbiddenForRole
@@ -174,11 +176,18 @@ class BakeryAppState(private val scope: CoroutineScope) {
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
     /** Only the owner and store keeper may send store stock to production. */
-    val canIssueProductionMaterials: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.STORE_KEEPER
+    val canIssueProductionMaterials: Boolean
+        get() = roleCanIssueProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
     /** Only the production supervisor (or owner) may receive/approve that stock. */
-    val canApproveProductionMaterials: Boolean get() = role == BakeryRole.OWNER ||
-        role == BakeryRole.PRODUCTION_SUPERVISOR
+    val canApproveProductionMaterials: Boolean
+        get() = roleCanApproveProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
+
+    /** True when a store keeper may dispatch raw materials for [factoryId]. */
+    fun canIssueProductionMaterialsFor(factoryId: String?): Boolean {
+        if (!canIssueProductionMaterials || factoryId == null) return false
+        if (isOwner) return true
+        return repository.session.factoryId == factoryId
+    }
 
     /** Owners and approved all-factories staff may choose the factory scope. */
     val canSelectAllFactories: Boolean get() = isOwner || allFactories
@@ -609,6 +618,23 @@ class BakeryAppState(private val scope: CoroutineScope) {
                 ?: "Unable to load bakery data. Please try again."
         } finally {
             isLoading = false
+        }
+    }
+
+    /**
+     * Lightweight refresh of the store -> production queue so a supervisor who
+     * opens Raw Materials sees newly dispatched pending issues without a full
+     * reload of every screen's data.
+     */
+    suspend fun refreshProductionMaterials() {
+        if (!repository.isSignedIn() || !isApproved || isRemoved) return
+        try {
+            productionMaterialBalances = repository.listProductionMaterialBalances(selectedFactoryId)
+            productionMaterialIssues = repository.listProductionMaterialIssues(selectedFactoryId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep the last known list if the background refresh fails.
         }
     }
 

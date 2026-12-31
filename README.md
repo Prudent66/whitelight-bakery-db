@@ -89,6 +89,7 @@ the end of the migration) and assign every other user to exactly one factory.
 | `supabase/migrations/024_phase24_store_issue_linkage_transfers_and_account_approval.sql` | Link Stock/Ledger raw-material `Issue / stock out` to a pending Production Supervisor receipt (no double deduction; rejection restores store stock), restrict Transfers creation to owner/store keeper unless the stock module is explicitly granted, and confirm/unban approved accounts atomically so approved staff can sign in immediately |
 | `supabase/migrations/025_fix_payment_rpc_signature.sql` | Default the optional `p_reference` / `p_notes` payment RPC arguments so PostgREST resolves `record_supplier_payment` and `record_sales_payment` when the clients omit them, while keeping `p_reference` ignored and `REF-YYYYMM-000001` auto-generated |
 | `supabase/migrations/026_prevent_overpayment_and_prod_nav.sql` | Block supplier/sales payments (and owner payment corrections) when Total Paid would exceed Total Balance, and force-hide Stock / Ledger / Transfers from Production Supervisor in module permissions, transfer helpers and transfer RLS |
+| `supabase/migrations/027_harden_raw_material_dispatch_permissions.sql` | Harden the store -> production raw-material helpers: only an approved, active, non-removed owner or store keeper assigned to that factory may dispatch, and only an approved, active, non-removed owner or production supervisor assigned to that factory may accept/reject. No stock math or RLS policy changes |
 
 ## Roles and platform access
 

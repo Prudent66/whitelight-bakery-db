@@ -1185,21 +1185,52 @@ class BakeryRepository(
         quantity: Double,
         issueDate: String,
         notes: String? = null,
-    ): String = rpcReturning(
-        "issue_raw_material_to_production",
-        IssueProductionMaterialRequest(factoryId, warehouseId, itemId, quantity, issueDate, notes),
-    )
+    ): String {
+        // Client-side guard mirroring can_issue_production_materials(): the
+        // owner may dispatch for any factory, a store keeper only for the
+        // factory assigned on their profile, and every other role is blocked.
+        val role = session.role
+        if (!canIssueProductionMaterials(role)) {
+            throw BakeryException("Only the owner or store keeper can send raw materials to production.")
+        }
+        if (role == BakeryRole.STORE_KEEPER) {
+            val assignedFactory = session.factoryId
+            if (assignedFactory == null || assignedFactory != factoryId) {
+                throw BakeryException(
+                    "Store keepers can only send raw materials for their assigned factory.",
+                )
+            }
+        }
+        return rpcReturning(
+            "issue_raw_material_to_production",
+            IssueProductionMaterialRequest(factoryId, warehouseId, itemId, quantity, issueDate, notes),
+        )
+    }
 
-    suspend fun approveRawMaterialIssue(issueId: String): String = rpcReturning(
-        "approve_raw_material_issue",
-        ProductionMaterialIssueIdRequest(issueId),
-    )
+    suspend fun approveRawMaterialIssue(issueId: String): String {
+        requireProductionMaterialAcceptance()
+        return rpcReturning(
+            "approve_raw_material_issue",
+            ProductionMaterialIssueIdRequest(issueId),
+        )
+    }
 
-    suspend fun rejectRawMaterialIssue(issueId: String, reason: String? = null): String =
-        rpcReturning(
+    suspend fun rejectRawMaterialIssue(issueId: String, reason: String? = null): String {
+        requireProductionMaterialAcceptance()
+        return rpcReturning(
             "reject_raw_material_issue",
             RejectProductionMaterialRequest(issueId, reason),
         )
+    }
+
+    /** Only the production supervisor or owner may accept/reject a store issue. */
+    private fun requireProductionMaterialAcceptance() {
+        if (!canApproveProductionMaterials(session.role)) {
+            throw BakeryException(
+                "Only the production supervisor or owner can accept raw material issues.",
+            )
+        }
+    }
 
     suspend fun createRecipe(
         factoryId: String,

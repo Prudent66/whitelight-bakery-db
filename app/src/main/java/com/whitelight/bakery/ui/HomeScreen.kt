@@ -29,6 +29,8 @@ fun HomeScreen(
     val itemsCount = rememberAnimatedCount(state.items.size, counterToken)
     val transferCount = rememberAnimatedCount(state.transfers.size, counterToken)
     val salesOrderCount = rememberAnimatedCount(state.salesOrders.size, counterToken)
+    val pendingMaterialIssues = state.productionMaterialIssues.count { it.status == "pending_approval" }
+    val pendingMaterialsCount = rememberAnimatedCount(pendingMaterialIssues, counterToken)
     val roleLabel = (state.role ?: BakeryRole.STORE_KEEPER).name
         .lowercase()
         .replace('_', ' ')
@@ -95,6 +97,34 @@ fun HomeScreen(
             } else {
                 emptyList()
             }
+        val pendingMaterialsCard: List<@Composable () -> Unit> =
+            if (state.canApproveProductionMaterials || state.canIssueProductionMaterials) {
+                listOf<@Composable () -> Unit>(
+                    {
+                        StaggeredReveal(
+                            index = 7,
+                            trigger = revealToken,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            InfoCard(
+                                title = if (state.canApproveProductionMaterials) {
+                                    "Pending raw materials"
+                                } else {
+                                    "Sent to production"
+                                },
+                                value = "$pendingMaterialsCount",
+                                subtitle = if (state.canApproveProductionMaterials) {
+                                    "awaiting your acceptance"
+                                } else {
+                                    "awaiting supervisor acceptance"
+                                },
+                            )
+                        }
+                    },
+                )
+            } else {
+                emptyList()
+            }
         val staggeredOverview: List<@Composable () -> Unit> =
             listOf<@Composable () -> Unit>(
                 {
@@ -115,7 +145,7 @@ fun HomeScreen(
                         InfoCard("Items", "$itemsCount", "catalogue entries")
                     }
                 },
-            ) + transferCard + listOf<@Composable () -> Unit>(
+            ) + transferCard + pendingMaterialsCard + listOf<@Composable () -> Unit>(
                 {
                     StaggeredReveal(
                         index = 6,

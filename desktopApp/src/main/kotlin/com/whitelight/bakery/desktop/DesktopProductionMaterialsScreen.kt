@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,11 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var rejectReasons by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    // Pull the latest pending queue whenever the tab opens or the factory changes.
+    LaunchedEffect(state.selectedFactoryId) {
+        state.refreshProductionMaterials()
+    }
 
     val rawItems = state.items.filter { it.kind == "raw_material" }
     val selectedItem = rawItems.firstOrNull { it.id == itemId }
@@ -180,6 +186,12 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = DesktopMuted,
                             )
+                        } else if (!state.canIssueProductionMaterialsFor(factoryId)) {
+                            Text(
+                                "Store keepers can only send raw materials for their assigned factory.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         } else {
                             DesktopPickerMenu(
                                 label = "Raw material",
@@ -244,6 +256,8 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                     val wh = effectiveWarehouseId
                                     if (target == null || wh == null) {
                                         formError = "Choose a raw material and a store warehouse."
+                                    } else if (!state.canIssueProductionMaterialsFor(factoryId)) {
+                                        formError = "Store keepers can only send raw materials for their assigned factory."
                                     } else if (wholeCount <= 0L) {
                                         formError = "Enter a whole positive quantity."
                                     } else if (baseQuantity > storeBase) {

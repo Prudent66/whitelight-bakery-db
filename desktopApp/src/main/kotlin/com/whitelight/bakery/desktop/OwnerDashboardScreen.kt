@@ -55,6 +55,10 @@ fun OwnerDashboardScreen(
     val factoriesCount = rememberAnimatedCount(state.factories.size, counterToken)
     val staffCount = rememberAnimatedCount(state.companyEmployees.size, counterToken)
     val attendanceCount = rememberAnimatedCount(state.attendance.size, counterToken)
+    val pendingMaterialsCount = rememberAnimatedCount(
+        state.productionMaterialIssues.count { it.status == "pending_approval" },
+        counterToken,
+    )
 
     BakeryLazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
@@ -158,6 +162,15 @@ fun OwnerDashboardScreen(
                         DesktopInfoCard("Attendance", "$attendanceCount", state.attendanceDate)
                     }
                 },
+                {
+                    StaggeredReveal(index = 4, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard(
+                            "Pending raw materials",
+                            "$pendingMaterialsCount",
+                            "store -> production",
+                        )
+                    }
+                },
             )
             DesktopResponsiveCardRow(cards = summaryCards)
             Spacer(Modifier.height(24.dp))
@@ -170,6 +183,7 @@ fun OwnerDashboardScreen(
                 Triple("Receive purchase goods", "Purchasing", "Receipts"),
                 Triple("New transfer", "Transfers", null),
                 Triple("New production batch", "Production", "Batches"),
+                Triple("Raw materials", "Production", "Raw Materials"),
                 Triple("Record output / waste", "Production", "Outputs"),
                 Triple("Create payroll run", "Payroll", null),
                 Triple("Record attendance", "Attendance", null),

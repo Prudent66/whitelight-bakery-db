@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.shared.AppModules
+import com.whitelight.bakery.shared.canApproveProductionMaterials as roleCanApproveProductionMaterials
+import com.whitelight.bakery.shared.canIssueProductionMaterials as roleCanIssueProductionMaterials
 import com.whitelight.bakery.shared.canUseProduction as roleCanUseProduction
 import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
 import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
@@ -111,9 +113,22 @@ class DesktopAppState(private val scope: CoroutineScope) {
     val canUseTransfers: Boolean get() = roleCanUseTransfers(role)
     val canUseProduction: Boolean get() = roleCanUseProduction(role)
     val canManageProduction: Boolean get() = isOwner
-    /** The desktop app is owner-only, so the owner may issue and approve. */
-    val canIssueProductionMaterials: Boolean get() = isOwner
-    val canApproveProductionMaterials: Boolean get() = isOwner
+    /**
+     * Owner may dispatch/accept for any factory; a store keeper may dispatch
+     * only for the factory assigned on their profile, and a production
+     * supervisor may accept for their assigned factory.
+     */
+    val canIssueProductionMaterials: Boolean
+        get() = roleCanIssueProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
+    val canApproveProductionMaterials: Boolean
+        get() = roleCanApproveProductionMaterials(role) && isModuleAllowed(AppModules.PRODUCTION)
+
+    /** True when the signed-in user may dispatch raw materials for [factoryId]. */
+    fun canIssueProductionMaterialsFor(factoryId: String?): Boolean {
+        if (!canIssueProductionMaterials || factoryId == null) return false
+        if (isOwner) return true
+        return repository.session.factoryId == factoryId
+    }
 
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
         private set
@@ -495,6 +510,22 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 ?: "Unable to load bakery data. Please try again."
         } finally {
             isLoading = false
+        }
+    }
+
+    /**
+     * Lightweight refresh of the store -> production queue so opening the Raw
+     * Materials tab shows newly dispatched pending issues immediately.
+     */
+    suspend fun refreshProductionMaterials() {
+        if (!repository.isSignedIn() || !isApproved || isRemoved) return
+        try {
+            productionMaterialBalances = repository.listProductionMaterialBalances(selectedFactoryId)
+            productionMaterialIssues = repository.listProductionMaterialIssues(selectedFactoryId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep the last known list if the background refresh fails.
         }
     }
 
