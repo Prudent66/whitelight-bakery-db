@@ -24,10 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.cleanIssueQuantityText
+import com.whitelight.bakery.shared.cleanPackagingNoteText
 import com.whitelight.bakery.shared.formatWholeQuantity
 import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.packagingUnitLabel
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockDisplayWholeQuantity
 import com.whitelight.bakery.shared.stockUnitLabel
@@ -90,7 +93,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
 
     fun issueQuantityText(itemId: String, baseQty: Double, unit: String): String {
         val item = itemFor(itemId)
-        return item?.let { stockBalanceText(it, baseQty) }
+        return item?.let { cleanIssueQuantityText(it, baseQty) }
             ?: "${formatWholeQuantity(baseQty)} $unit"
     }
 
@@ -225,10 +228,11 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (selectedItem != null) {
+                                val issueUnitLabel = selectedSpec?.let { packagingUnitLabel(it) }
+                                    ?: stockUnitLabel(selectedItem)
                                 Text(
                                     text = "Store available: ${stockBalanceText(selectedItem, storeBase)}. " +
-                                        "Issuing: ${formatWholeQuantity(baseQuantity)} " +
-                                        "${stockUnitLabel(selectedItem)}.",
+                                        "Issuing: $wholeCount $issueUnitLabel.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = DesktopMuted,
                                     modifier = Modifier.padding(top = 4.dp),
@@ -364,7 +368,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                 color = DesktopPrimary,
                             )
                         }
-                        issue.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                        cleanPackagingNoteText(issue.notes)?.let { note ->
                             Text(
                                 text = "Note: $note",
                                 style = MaterialTheme.typography.bodySmall,

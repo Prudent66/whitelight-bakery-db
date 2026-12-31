@@ -30,6 +30,7 @@ import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingNote
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingTotal
+import com.whitelight.bakery.shared.packagingUnitLabel
 import com.whitelight.bakery.shared.withPackagingNote
 import kotlin.math.floor
 
@@ -215,8 +216,11 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (total != null && total > 0.0) {
+                                val unitLabel = spec?.let { packagingUnitLabel(it) }
+                                    ?: selectedItem?.let { stockUnitLabel(it) }
+                                    ?: "units"
                                 Text(
-                                    text = "Total = ${formatQuantity(count ?: 0.0)} x " +
+                                    text = "Total: ${formatQuantity(count ?: 0.0)} $unitLabel × " +
                                         "${formatMoney(unitPrice)} = ${formatMoney(total)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = DesktopPrimary,
@@ -270,8 +274,9 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                         ) { error: String? ->
                                             formError = error
                                             if (error == null) {
-                                                val posted = "${formatWholeQuantity(quantity)} x " +
-                                                    "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}"
+                                                val posted = "${formatWholeQuantity(quantity)} " +
+                                                    (packaging?.let { packagingUnitLabel(it) }
+                                                        ?: stockUnitLabel(selectedItem))
                                                 formSuccess = if (isRawMaterialIssue) {
                                                     "Raw material issue posted: $posted. Store stock was deducted and " +
                                                         "a pending receipt was sent to the Production Supervisor."
