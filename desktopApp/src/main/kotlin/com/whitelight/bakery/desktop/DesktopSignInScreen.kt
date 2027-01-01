@@ -65,6 +65,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whitelight.bakery.desktop.lamp.LAMP_START_STAGE
@@ -285,18 +286,51 @@ fun DesktopSignInScreen(
             .background(LampRoom.Background),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val appWidth = minOf(maxWidth, 430.dp)
         // Keep the full login (hero, card and footer pill) above the fold on
         // standard 720p/768p Windows desktops while retaining roomy spacing on
         // taller windows.
         val shortViewport = maxHeight < 840.dp
         val pageTopPadding = if (shortViewport) 6.dp else 14.dp
         val pageBottomPadding = if (shortViewport) 10.dp else 20.dp
-        val heroHeight = if (shortViewport) 120.dp else 170.dp
-        val heroLampWidth = if (shortViewport) 100.dp else 132.dp
-        val heroLampHeight = if (shortViewport) 118.dp else 160.dp
-        val heroHaloSize = if (shortViewport) 120.dp else 154.dp
-        val heroEmblemSize = if (shortViewport) 108.dp else 140.dp
+        // Lamp-off welcome: scale the lamp illustration and the bakery emblem
+        // up (~1.6x) so the dark starfield screen feels properly balanced on a
+        // desktop display. The lit login keeps the compact hero so the form
+        // stays above the fold, and the transition animates between the two.
+        val lampOffScale = if (maxWidth < 520.dp) 1.25f else 1.6f
+        val heroScale = if (lit) 1f else lampOffScale
+        val heroTransition = tween<Dp>(durationMillis = if (reducedMotion) 0 else 320)
+        val heroHeight by animateDpAsState(
+            targetValue = (if (shortViewport) 120.dp else 170.dp) * heroScale,
+            animationSpec = heroTransition,
+            label = "login-hero-height",
+        )
+        val heroLampWidth by animateDpAsState(
+            targetValue = (if (shortViewport) 100.dp else 132.dp) * heroScale,
+            animationSpec = heroTransition,
+            label = "login-hero-lamp-width",
+        )
+        val heroLampHeight by animateDpAsState(
+            targetValue = (if (shortViewport) 118.dp else 160.dp) * heroScale,
+            animationSpec = heroTransition,
+            label = "login-hero-lamp-height",
+        )
+        val heroHaloSize by animateDpAsState(
+            targetValue = (if (shortViewport) 120.dp else 154.dp) * heroScale,
+            animationSpec = heroTransition,
+            label = "login-hero-halo-size",
+        )
+        val heroEmblemSize by animateDpAsState(
+            targetValue = (if (shortViewport) 108.dp else 140.dp) * heroScale,
+            animationSpec = heroTransition,
+            label = "login-hero-emblem-size",
+        )
+        // The lamp-off hero needs a wider column so the enlarged lamp and logo
+        // sit side by side without squeezing; the lit card keeps its 430dp cap.
+        val appWidth by animateDpAsState(
+            targetValue = minOf(maxWidth, if (lit) 430.dp else 580.dp),
+            animationSpec = heroTransition,
+            label = "login-column-width",
+        )
         val cardTopPadding = if (shortViewport) 4.dp else 8.dp
         val footerSpacing = if (shortViewport) 8.dp else 16.dp
         val formSpacing = if (shortViewport) 8.dp else 12.dp

@@ -531,22 +531,19 @@ private fun DesktopSidebar(
                 .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight)
                 .border(1.dp, onPanel.copy(alpha = 0.18f)),
         ) {
-            // Keep the rail's content insets inside the scroll container so the
-            // scrollbar docks at the rail's right edge instead of sitting over
-            // menu buttons and labels. Expanded content keeps its original 14dp
-            // inset, leaving a clear 4dp gutter beside the 10dp scrollbar.
-            BakeryScrollableColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = if (collapsed) 8.dp else 14.dp,
-                        end = if (collapsed) 12.dp else 18.dp,
-                        top = 14.dp,
-                        bottom = 14.dp,
-                    ),
-                scrollbarStyle = sidebarScrollbarStyle,
-                scrollbarTrackColor = sidebarScrollbarTrack,
-            ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Pinned header: the brand card (logo, title/subtitle and the
+                // collapse/expand toggle) plus the lamp row stay fixed at the
+                // top of the rail; only the navigation list below scrolls.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = if (collapsed) 8.dp else 14.dp,
+                            end = if (collapsed) 12.dp else 18.dp,
+                            top = 14.dp,
+                        ),
+                ) {
                 if (collapsed) {
                     // The collapsed rail shows only the expand toggle; the brand
                     // mark and lamp live in the expanded header and in the top bar.
@@ -653,7 +650,24 @@ private fun DesktopSidebar(
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                }
+                // Keep the rail's content insets inside the scroll container so
+                // the scrollbar docks at the rail's right edge instead of sitting
+                // over menu buttons and labels. Expanded content keeps its
+                // original 14dp inset, leaving a clear 4dp gutter beside the
+                // 10dp scrollbar.
+                BakeryScrollableColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = if (collapsed) 8.dp else 14.dp,
+                            end = if (collapsed) 12.dp else 18.dp,
+                            top = 14.dp,
+                            bottom = 14.dp,
+                        ),
+                    scrollbarStyle = sidebarScrollbarStyle,
+                    scrollbarTrackColor = sidebarScrollbarTrack,
+                ) {
                 modules.forEachIndexed { index, module ->
                     val selected = index == selectedTab
                     val itemContent: @Composable () -> Unit = {
@@ -774,6 +788,7 @@ private fun DesktopSidebar(
                         }
                     }
                     Spacer(Modifier.height(3.dp))
+                }
                 }
             }
         }
