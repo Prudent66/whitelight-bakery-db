@@ -12,10 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.state.BakeryAppState
 
-/** Host for Recipes, Production Batches, Outputs and Waste. */
+/** Host for Recipes, Raw Materials, Batches, Outputs, Waste and the sales handoff. */
 @Composable
 fun ProductionScreen(state: BakeryAppState, initialTab: String? = null) {
-    val tabs = listOf("Recipes", "Raw Materials", "Batches", "Outputs", "Waste")
+    val tabs = buildList {
+        add("Recipes")
+        add("Raw Materials")
+        add("Batches")
+        add("Outputs")
+        add("Waste")
+        // Production -> sales handoff only for the roles that take part in it.
+        if (state.canIssueProductionOutputToSales || state.canApproveProductionOutputToSales) {
+            add("Sales Handoff")
+        }
+    }
     var tab by remember(initialTab) {
         mutableStateOf(tabs.indexOf(initialTab ?: "Recipes").takeIf { it >= 0 } ?: 0)
     }
@@ -34,6 +44,7 @@ fun ProductionScreen(state: BakeryAppState, initialTab: String? = null) {
             "Batches" -> ProductionBatchesScreen(state)
             "Outputs" -> ProductionOutputsScreen(state)
             "Waste" -> ProductionWasteScreen(state)
+            "Sales Handoff" -> ProductionToSalesScreen(state)
         }
     }
 }

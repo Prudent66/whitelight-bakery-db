@@ -603,6 +603,52 @@ data class ProductionMaterialIssue(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+/**
+ * Mirrors public.production_to_sales_balances() (029): finished production
+ * output approved into the Sales Manager's available balance. Separate from
+ * the store warehouse balance and the production raw-material balance.
+ */
+@Serializable
+data class ProductionToSalesBalance(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("item_kind") val itemKind: String = "finished_product",
+    @SerialName("item_unit") val itemUnit: String = "pcs",
+    val quantity: Double = 0.0,
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+/**
+ * Mirrors public.production_to_sales_issue_receipts() (029). One row is one
+ * production -> sales receipt shared by the production supervisor and the
+ * Sales Manager (stored role `sales_delivery_officer`).
+ */
+@Serializable
+data class ProductionToSalesIssue(
+    @SerialName("issue_id") val issueId: String,
+    @SerialName("factory_id") val factoryId: String,
+    @SerialName("issue_number") val issueNumber: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_code") val itemCode: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("item_unit") val itemUnit: String,
+    val quantity: Double = 0.0,
+    val unit: String? = null,
+    @SerialName("issue_date") val issueDate: String,
+    @SerialName("sending_destination") val sendingDestination: String = "",
+    @SerialName("receiving_destination") val receivingDestination: String = "",
+    val status: String = "pending",
+    val notes: String? = null,
+    @SerialName("issued_by") val issuedBy: String? = null,
+    @SerialName("issued_by_name") val issuedByName: String? = null,
+    @SerialName("issued_at") val issuedAt: String? = null,
+    @SerialName("approved_by") val approvedBy: String? = null,
+    @SerialName("approved_by_name") val approvedByName: String? = null,
+    @SerialName("approved_at") val approvedAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
 /** Derived from public.production_batch_summaries(uuid). */
 @Serializable
 data class BatchSummary(
@@ -892,6 +938,30 @@ fun canIssueProductionMaterials(role: BakeryRole?): Boolean =
 fun canApproveProductionMaterials(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
+
+/**
+ * Who may send finished production output to the Sales Manager as a pending
+ * receipt. The owner may issue for any factory; a production supervisor is
+ * strictly scoped to the factory assigned on their profile (enforced again by
+ * the RPC).
+ */
+fun canIssueProductionOutputToSales(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR
+
+/** Who may accept (approve) a production -> sales finished-output receipt. */
+fun canApproveProductionOutputToSales(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.SALES_DELIVERY_OFFICER
+
+/**
+ * The Sales Manager role. The database stores it as `sales_delivery_officer`
+ * (the only sales role in public.user_role); its scope is restricted to the
+ * Sales dashboard, the production output balance and the production -> sales
+ * receipts.
+ */
+fun isSalesManagerRole(role: BakeryRole?): Boolean =
+    role == BakeryRole.SALES_DELIVERY_OFFICER
 
 /** Audit trail inspection is owner-only in the UI (SQL still scopes factory reads). */
 fun canViewAuditTrail(role: BakeryRole?): Boolean = role == BakeryRole.OWNER

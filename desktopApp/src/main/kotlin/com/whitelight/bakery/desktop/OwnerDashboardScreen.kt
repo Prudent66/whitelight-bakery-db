@@ -59,6 +59,11 @@ fun OwnerDashboardScreen(
         state.productionMaterialIssues.count { it.status == "pending_approval" },
         counterToken,
     )
+    val pendingOutputCount = rememberAnimatedCount(
+        state.productionToSalesIssues.count { it.status == "pending" },
+        counterToken,
+    )
+    val outputBalanceLines = rememberAnimatedCount(state.productionToSalesBalances.size, counterToken)
 
     BakeryLazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
@@ -171,6 +176,24 @@ fun OwnerDashboardScreen(
                         )
                     }
                 },
+                {
+                    StaggeredReveal(index = 5, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard(
+                            "Pending output receipts",
+                            "$pendingOutputCount",
+                            "production -> sales",
+                        )
+                    }
+                },
+                {
+                    StaggeredReveal(index = 6, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard(
+                            "Available output",
+                            "$outputBalanceLines",
+                            "approved production lines",
+                        )
+                    }
+                },
             )
             DesktopResponsiveCardRow(cards = summaryCards)
             Spacer(Modifier.height(24.dp))
@@ -184,7 +207,10 @@ fun OwnerDashboardScreen(
                 Triple("New transfer", "Transfers", null),
                 Triple("New production batch", "Production", "Batches"),
                 Triple("Raw materials", "Production", "Raw Materials"),
+                Triple("Send output to sales", "Production", "Sales Handoff"),
                 Triple("Record output / waste", "Production", "Outputs"),
+                Triple("Production output", "Sales", "Production Output"),
+                Triple("Output receipts", "Sales", "Receipts"),
                 Triple("Create payroll run", "Payroll", null),
                 Triple("Record attendance", "Attendance", null),
                 Triple("Post stock movement", "Stock", null),

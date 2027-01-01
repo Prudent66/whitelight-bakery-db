@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.isSalesManagerRole
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.BrandPrimary
 
@@ -31,6 +32,10 @@ fun HomeScreen(
     val salesOrderCount = rememberAnimatedCount(state.salesOrders.size, counterToken)
     val pendingMaterialIssues = state.productionMaterialIssues.count { it.status == "pending_approval" }
     val pendingMaterialsCount = rememberAnimatedCount(pendingMaterialIssues, counterToken)
+    val pendingOutputIssues = state.productionToSalesIssues.count { it.status == "pending" }
+    val pendingOutputCount = rememberAnimatedCount(pendingOutputIssues, counterToken)
+    val outputBalanceLines = rememberAnimatedCount(state.productionToSalesBalances.size, counterToken)
+    val salesManagerScope = isSalesManagerRole(state.role)
     val roleLabel = (state.role ?: BakeryRole.STORE_KEEPER).name
         .lowercase()
         .replace('_', ' ')
@@ -125,27 +130,80 @@ fun HomeScreen(
             } else {
                 emptyList()
             }
+        val outputBalanceCard: List<@Composable () -> Unit> =
+            if (state.canViewProductionToSales && state.canApproveProductionOutputToSales) {
+                listOf<@Composable () -> Unit>(
+                    {
+                        StaggeredReveal(
+                            index = 8,
+                            trigger = revealToken,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            InfoCard(
+                                title = "Available output",
+                                value = "$outputBalanceLines",
+                                subtitle = "approved production lines",
+                            )
+                        }
+                    },
+                )
+            } else {
+                emptyList()
+            }
+        val pendingOutputCard: List<@Composable () -> Unit> =
+            if (state.canViewProductionToSales) {
+                listOf<@Composable () -> Unit>(
+                    {
+                        StaggeredReveal(
+                            index = 9,
+                            trigger = revealToken,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            InfoCard(
+                                title = if (state.canApproveProductionOutputToSales) {
+                                    "Pending output receipts"
+                                } else {
+                                    "Sent to sales"
+                                },
+                                value = "$pendingOutputCount",
+                                subtitle = if (state.canApproveProductionOutputToSales) {
+                                    "awaiting your approval"
+                                } else {
+                                    "awaiting sales approval"
+                                },
+                            )
+                        }
+                    },
+                )
+            } else {
+                emptyList()
+            }
+        val productionSalesCards = outputBalanceCard + pendingOutputCard
         val staggeredOverview: List<@Composable () -> Unit> =
-            listOf<@Composable () -> Unit>(
-                {
-                    StaggeredReveal(
-                        index = 3,
-                        trigger = revealToken,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        InfoCard("Staff", "$staffCount", "employees in scope")
-                    }
-                },
-                {
-                    StaggeredReveal(
-                        index = 4,
-                        trigger = revealToken,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        InfoCard("Items", "$itemsCount", "catalogue entries")
-                    }
-                },
-            ) + transferCard + pendingMaterialsCard + listOf<@Composable () -> Unit>(
+            (if (salesManagerScope) {
+                emptyList<@Composable () -> Unit>()
+            } else {
+                listOf<@Composable () -> Unit>(
+                    {
+                        StaggeredReveal(
+                            index = 3,
+                            trigger = revealToken,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            InfoCard("Staff", "$staffCount", "employees in scope")
+                        }
+                    },
+                    {
+                        StaggeredReveal(
+                            index = 4,
+                            trigger = revealToken,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            InfoCard("Items", "$itemsCount", "catalogue entries")
+                        }
+                    },
+                )
+            }) + transferCard + pendingMaterialsCard + productionSalesCards + listOf<@Composable () -> Unit>(
                 {
                     StaggeredReveal(
                         index = 6,
@@ -218,7 +276,9 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("New transfer", "Transfers", permission = AppModules.STOCK),
         HomeQuickAction("New purchase order", "Purchasing", "Orders", AppModules.PURCHASING),
         HomeQuickAction("Production batch", "Production", "Batches", AppModules.PRODUCTION),
+        HomeQuickAction("Sales handoff", "Production", "Sales Handoff", AppModules.PRODUCTION),
         HomeQuickAction("New sales order", "Sales", "Orders", AppModules.SALES),
+        HomeQuickAction("Output receipts", "Sales", "Receipts", AppModules.SALES),
         HomeQuickAction("Raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
         HomeQuickAction("Record attendance", "Attendance", permission = AppModules.PAYROLL),
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),
@@ -231,6 +291,8 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("Payroll oversight", "Payroll", permission = AppModules.PAYROLL),
     )
     BakeryRole.SALES_DELIVERY_OFFICER -> listOf(
+        HomeQuickAction("Production output", "Sales", "Production Output", AppModules.SALES),
+        HomeQuickAction("Output receipts", "Sales", "Receipts", AppModules.SALES),
         HomeQuickAction("New customer", "Sales", "Customers", AppModules.SALES),
         HomeQuickAction("New sales order", "Sales", "Orders", AppModules.SALES),
         HomeQuickAction("Record customer payment", "Sales", "Payments", AppModules.SALES),
@@ -248,6 +310,7 @@ private fun homeQuickActions(role: BakeryRole?): List<HomeQuickAction> = when (r
         HomeQuickAction("Record output", "Production", "Outputs", AppModules.PRODUCTION),
         HomeQuickAction("Record waste", "Production", "Waste", AppModules.PRODUCTION),
         HomeQuickAction("Approve raw materials", "Production", "Raw Materials", AppModules.PRODUCTION),
+        HomeQuickAction("Send output to sales", "Production", "Sales Handoff", AppModules.PRODUCTION),
     )
     BakeryRole.ACCOUNTS_PAYROLL_OFFICER -> listOf(
         HomeQuickAction("Create payroll run", "Payroll", permission = AppModules.PAYROLL),

@@ -7,6 +7,9 @@ import kotlinx.coroutines.CancellationException
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.canApproveProductionMaterials as roleCanApproveProductionMaterials
 import com.whitelight.bakery.shared.canIssueProductionMaterials as roleCanIssueProductionMaterials
+import com.whitelight.bakery.shared.canApproveProductionOutputToSales as roleCanApproveProductionOutputToSales
+import com.whitelight.bakery.shared.canIssueProductionOutputToSales as roleCanIssueProductionOutputToSales
+import com.whitelight.bakery.shared.isSalesManagerRole
 import com.whitelight.bakery.shared.canUseProduction as roleCanUseProduction
 import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
 import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
@@ -40,6 +43,8 @@ import com.whitelight.bakery.shared.ProductionBatch
 import com.whitelight.bakery.shared.ProductionConsumption
 import com.whitelight.bakery.shared.ProductionMaterialBalance
 import com.whitelight.bakery.shared.ProductionMaterialIssue
+import com.whitelight.bakery.shared.ProductionToSalesBalance
+import com.whitelight.bakery.shared.ProductionToSalesIssue
 import com.whitelight.bakery.shared.ProductionOutput
 import com.whitelight.bakery.shared.ProductionWaste
 import com.whitelight.bakery.shared.PayrollItem
@@ -134,6 +139,28 @@ class DesktopAppState(private val scope: CoroutineScope) {
         return factoryId == null || assignedFactory == factoryId
     }
 
+    /**
+     * Production Supervisor (assigned factory) or owner may send finished
+     * production output to the Sales Manager. No module gate: the server helper
+     * can_issue_production_to_sales() is role + factory scoped.
+     */
+    val canIssueProductionOutputToSales: Boolean
+        get() = roleCanIssueProductionOutputToSales(role)
+    /** Sales Manager (`sales_delivery_officer`, assigned factory) or owner may approve. */
+    val canApproveProductionOutputToSales: Boolean
+        get() = roleCanApproveProductionOutputToSales(role)
+    /** True for the roles that take part in the production -> sales handoff. */
+    val canViewProductionToSales: Boolean
+        get() = canIssueProductionOutputToSales || canApproveProductionOutputToSales
+
+    /** True when the signed-in user may send production output for [factoryId]. */
+    fun canIssueProductionOutputToSalesFor(factoryId: String?): Boolean {
+        if (!canIssueProductionOutputToSales) return false
+        if (isOwner) return true
+        val assignedFactory = repository.session.factoryId ?: return false
+        return factoryId == null || assignedFactory == factoryId
+    }
+
     var factories by mutableStateOf<List<FactoryInfo>>(emptyList())
         private set
     var employees by mutableStateOf<List<Employee>>(emptyList())
@@ -207,6 +234,12 @@ class DesktopAppState(private val scope: CoroutineScope) {
     /** Store -> production issue receipts shared by the store keeper and supervisor. */
     var productionMaterialIssues by mutableStateOf<List<ProductionMaterialIssue>>(emptyList())
         private set
+    /** Production -> sales finished-output balance visible to the Sales Manager. */
+    var productionToSalesBalances by mutableStateOf<List<ProductionToSalesBalance>>(emptyList())
+        private set
+    /** Production -> sales receipts shared by the production supervisor and Sales Manager. */
+    var productionToSalesIssues by mutableStateOf<List<ProductionToSalesIssue>>(emptyList())
+        private set
     var batchSummaries by mutableStateOf<List<BatchSummary>>(emptyList())
         private set
     var factorySnapshots by mutableStateOf<List<FactorySnapshot>>(emptyList())
@@ -273,6 +306,9 @@ class DesktopAppState(private val scope: CoroutineScope) {
 
     fun isModuleAllowed(module: String): Boolean {
         if (isOwner) return true
+        // The Sales Manager role only ever sees the Sales module; every other
+        // module is hidden even when an owner module grant exists.
+        if (isSalesManagerRole(role) && module != AppModules.SALES) return false
         if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
         return modulePermissions.firstOrNull { it.module == module }?.allowed ?: true
     }
@@ -291,6 +327,10 @@ class DesktopAppState(private val scope: CoroutineScope) {
     /** Blocked always wins; otherwise role default or explicit `allowed` override. */
     fun canAccessModule(module: String, roleAllows: Boolean): Boolean {
         if (isOwner) return true
+        // Sales Manager scope: Sales dashboard + production output balance and
+        // receipts only. Stock, ledger, purchasing, production, payroll, staff,
+        // reports and factory management stay blocked regardless of overrides.
+        if (isSalesManagerRole(role) && module != AppModules.SALES) return false
         if (module == AppModules.STOCK && isStockForbiddenForRole(role)) return false
         if (isModuleBlocked(module)) return false
         return roleAllows || isModuleGranted(module)
@@ -313,7 +353,8 @@ class DesktopAppState(private val scope: CoroutineScope) {
      */
     fun canAccessDestination(title: String): Boolean = when (title) {
         "Overview", "Home" -> true
-        "Factories" -> role != BakeryRole.PRODUCTION_SUPERVISOR || factories.size > 1
+        "Factories" -> !isSalesManagerRole(role) &&
+            (role != BakeryRole.PRODUCTION_SUPERVISOR || factories.size > 1)
         "Staff", "Attendance", "Payroll" ->
             canAccessModule(AppModules.PAYROLL, canUseWorkforceTools)
         "Stock", "Ledger" ->
@@ -325,6 +366,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
         "Sales" -> canAccessModule(AppModules.SALES, canUseSales)
         "Reports" -> canAccessModule(AppModules.REPORTS, true)
         "Users", "Compliance", "Owner Controls" -> isOwner
+        "Settings" -> !isSalesManagerRole(role)
         else -> false
     }
 
@@ -492,6 +534,17 @@ class DesktopAppState(private val scope: CoroutineScope) {
                 productionMaterialIssues =
                     repository.listProductionMaterialIssues(selectedFactoryId)
             }
+            // Production -> sales handoff data for the production supervisor,
+            // the Sales Manager and the owner.
+            if (canViewProductionToSales) {
+                productionToSalesBalances =
+                    repository.listProductionToSalesBalances(selectedFactoryId)
+                productionToSalesIssues =
+                    repository.listProductionToSalesIssues(selectedFactoryId)
+            } else {
+                productionToSalesBalances = emptyList()
+                productionToSalesIssues = emptyList()
+            }
             if (isOwner) {
                 factorySnapshots = repository.listFactorySnapshots(selectedFactoryId)
                 lowStockAlerts = repository.listLowStockAlerts(selectedFactoryId)
@@ -526,6 +579,24 @@ class DesktopAppState(private val scope: CoroutineScope) {
         try {
             productionMaterialBalances = repository.listProductionMaterialBalances(selectedFactoryId)
             productionMaterialIssues = repository.listProductionMaterialIssues(selectedFactoryId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep the last known list if the background refresh fails.
+        }
+    }
+
+    /**
+     * Lightweight refresh of the production -> sales handoff so opening the
+     * Sales Handoff / Production Output / Receipts tabs shows newly sent
+     * receipts and approved balances without reloading every screen.
+     */
+    suspend fun refreshProductionToSales() {
+        if (!repository.isSignedIn() || !isApproved || isRemoved) return
+        if (!canViewProductionToSales) return
+        try {
+            productionToSalesBalances = repository.listProductionToSalesBalances(selectedFactoryId)
+            productionToSalesIssues = repository.listProductionToSalesIssues(selectedFactoryId)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -799,6 +870,8 @@ class DesktopAppState(private val scope: CoroutineScope) {
             productionConsumptions = emptyList()
             productionOutputs = emptyList()
             productionWaste = emptyList()
+            productionToSalesBalances = emptyList()
+            productionToSalesIssues = emptyList()
             batchSummaries = emptyList()
             factorySnapshots = emptyList()
             companySnapshot = null
@@ -1091,6 +1164,20 @@ class DesktopAppState(private val scope: CoroutineScope) {
     ) = productionAction(onComplete) {
         repository.rejectRawMaterialIssue(issueId, reason)
     }
+
+    fun issueProductionOutputToSales(
+        factoryId: String,
+        itemId: String,
+        quantity: Double,
+        issueDate: String,
+        notes: String?,
+        onComplete: (String?) -> Unit,
+    ) = productionAction(onComplete) {
+        repository.issueProductionOutputToSales(factoryId, itemId, quantity, issueDate, notes)
+    }
+
+    fun approveProductionToSalesIssue(issueId: String, onComplete: (String?) -> Unit) =
+        productionAction(onComplete) { repository.approveProductionToSalesIssue(issueId) }
 
     private fun productionAction(onComplete: (String?) -> Unit, action: suspend () -> Unit) {
         if (isSaving) {

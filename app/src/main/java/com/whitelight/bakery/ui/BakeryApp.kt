@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.whitelight.bakery.shared.AppModules
 import com.whitelight.bakery.shared.BakeryRole
+import com.whitelight.bakery.shared.isSalesManagerRole
 import com.whitelight.bakery.state.BakeryAppState
 import com.whitelight.bakery.theme.AppBackground
 import com.whitelight.bakery.theme.BakeryHeadingStyle
@@ -240,36 +241,47 @@ private fun BakeryShell(
     revealToken: Int,
     counterToken: Int,
 ) {
+    val salesManagerScope = isSalesManagerRole(state.role)
     val modules = buildList {
-        // A block always hides a module. Otherwise the role default OR an
-        // explicit per-user `allowed` module restriction shows it (Issue 3).
-        if (state.canAccessModule(AppModules.PAYROLL, state.canUseWorkforceTools)) {
-            addAll(listOf("Staff", "Attendance", "Payroll"))
-        }
-        if (state.canUseStockModule) {
-            addAll(listOf("Stock", "Ledger"))
-        }
-        if (state.canUseTransfersModule) {
-            add("Transfers")
-        }
-        if (state.canAccessModule(AppModules.PURCHASING, state.canUsePurchasing)) add("Purchasing")
-        if (state.canAccessModule(AppModules.PRODUCTION, state.canUseProduction)) add("Production")
-        if (state.canAccessModule(AppModules.SALES, state.canUseSales)) add("Sales")
-        if (state.canAccessModule(AppModules.REPORTS, true)) add("Reports")
-        if (state.isOwner) {
-            add("Users")
-            add("Compliance")
-            add("Owner Controls")
+        if (salesManagerScope) {
+            // Sales Manager: only the Sales dashboard (with the production
+            // output balance and production -> sales receipts).
+            if (state.canAccessModule(AppModules.SALES, state.canUseSales)) add("Sales")
+        } else {
+            // A block always hides a module. Otherwise the role default OR an
+            // explicit per-user `allowed` module restriction shows it (Issue 3).
+            if (state.canAccessModule(AppModules.PAYROLL, state.canUseWorkforceTools)) {
+                addAll(listOf("Staff", "Attendance", "Payroll"))
+            }
+            if (state.canUseStockModule) {
+                addAll(listOf("Stock", "Ledger"))
+            }
+            if (state.canUseTransfersModule) {
+                add("Transfers")
+            }
+            if (state.canAccessModule(AppModules.PURCHASING, state.canUsePurchasing)) add("Purchasing")
+            if (state.canAccessModule(AppModules.PRODUCTION, state.canUseProduction)) add("Production")
+            if (state.canAccessModule(AppModules.SALES, state.canUseSales)) add("Sales")
+            if (state.canAccessModule(AppModules.REPORTS, true)) add("Reports")
+            if (state.isOwner) {
+                add("Users")
+                add("Compliance")
+                add("Owner Controls")
+            }
         }
     }
     val destinations = buildList {
         add("Home")
-        // Production Supervisors only get Factories when they cover multiple sites.
-        if (state.role != BakeryRole.PRODUCTION_SUPERVISOR || state.factories.size > 1) {
-            add("Factories")
+        if (!salesManagerScope) {
+            // Production Supervisors only get Factories when they cover multiple sites.
+            if (state.role != BakeryRole.PRODUCTION_SUPERVISOR || state.factories.size > 1) {
+                add("Factories")
+            }
+            addAll(modules)
+            add("Settings")
+        } else {
+            addAll(modules)
         }
-        addAll(modules)
-        add("Settings")
     }
     var selectedDestination by remember { mutableStateOf("Home") }
     val scope = rememberCoroutineScope()

@@ -14,7 +14,17 @@ import androidx.compose.ui.unit.dp
 /** Owner-only production tab host. */
 @Composable
 fun DesktopProductionScreen(state: DesktopAppState, initialTab: String? = null) {
-    val tabs = listOf("Recipes", "Raw Materials", "Batches", "Outputs", "Waste")
+    val tabs = buildList {
+        add("Recipes")
+        add("Raw Materials")
+        add("Batches")
+        add("Outputs")
+        add("Waste")
+        // Production -> sales handoff only for the roles that take part in it.
+        if (state.canIssueProductionOutputToSales || state.canApproveProductionOutputToSales) {
+            add("Sales Handoff")
+        }
+    }
     var tab by remember(initialTab) {
         mutableStateOf(tabs.indexOf(initialTab ?: "Recipes").takeIf { it >= 0 } ?: 0)
     }
@@ -33,6 +43,7 @@ fun DesktopProductionScreen(state: DesktopAppState, initialTab: String? = null) 
             "Batches" -> DesktopProductionBatchesScreen(state)
             "Outputs" -> DesktopProductionOutputsScreen(state)
             "Waste" -> DesktopProductionWasteScreen(state)
+            "Sales Handoff" -> DesktopProductionToSalesScreen(state)
         }
     }
 }

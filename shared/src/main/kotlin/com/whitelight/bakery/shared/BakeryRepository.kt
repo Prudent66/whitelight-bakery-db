@@ -1232,6 +1232,58 @@ class BakeryRepository(
         }
     }
 
+    // -----------------------------------------------------------------------
+    // Phase 29: production supervisor -> sales manager finished-output handoff
+    // -----------------------------------------------------------------------
+    suspend fun listProductionToSalesBalances(factoryId: String?): List<ProductionToSalesBalance> =
+        rpcList("production_to_sales_balances", ProductionFactoryRequest(factoryId))
+
+    suspend fun listProductionToSalesIssues(factoryId: String?): List<ProductionToSalesIssue> =
+        rpcList("production_to_sales_issue_receipts", ProductionFactoryRequest(factoryId))
+
+    /** Issue finished production output to sales. It stays pending until the sales role approves. */
+    suspend fun issueProductionOutputToSales(
+        factoryId: String,
+        itemId: String,
+        quantity: Double,
+        issueDate: String,
+        notes: String? = null,
+    ): String {
+        // Client-side guard mirroring can_issue_production_to_sales(): the
+        // owner may issue for any factory, a production supervisor only for
+        // the factory assigned on their profile, and every other role is blocked.
+        val role = session.role
+        if (!canIssueProductionOutputToSales(role)) {
+            throw BakeryException(
+                "Only the production supervisor or owner can send production output to sales.",
+            )
+        }
+        if (role == BakeryRole.PRODUCTION_SUPERVISOR) {
+            val assignedFactory = session.factoryId
+            if (assignedFactory == null || assignedFactory != factoryId) {
+                throw BakeryException(
+                    "Production supervisors can only send output for their assigned factory.",
+                )
+            }
+        }
+        return rpcReturning(
+            "issue_production_output_to_sales",
+            IssueProductionOutputToSalesRequest(factoryId, itemId, quantity, issueDate, notes),
+        )
+    }
+
+    suspend fun approveProductionToSalesIssue(issueId: String): String {
+        if (!canApproveProductionOutputToSales(session.role)) {
+            throw BakeryException(
+                "Only the sales manager or owner can accept production output receipts.",
+            )
+        }
+        return rpcReturning(
+            "approve_production_to_sales_issue",
+            ProductionToSalesIssueIdRequest(issueId),
+        )
+    }
+
     suspend fun createRecipe(
         factoryId: String,
         code: String,
@@ -1548,6 +1600,20 @@ class BakeryRepository(
     private data class RejectProductionMaterialRequest(
         @SerialName("p_issue_id") val issueId: String,
         @SerialName("p_reason") val reason: String? = null,
+    )
+
+    @Serializable
+    private data class IssueProductionOutputToSalesRequest(
+        @SerialName("p_factory_id") val factoryId: String,
+        @SerialName("p_item_id") val itemId: String,
+        @SerialName("p_quantity") val quantity: Double,
+        @SerialName("p_issue_date") val issueDate: String,
+        @SerialName("p_notes") val notes: String? = null,
+    )
+
+    @Serializable
+    private data class ProductionToSalesIssueIdRequest(
+        @SerialName("p_issue_id") val issueId: String,
     )
 
     @Serializable
