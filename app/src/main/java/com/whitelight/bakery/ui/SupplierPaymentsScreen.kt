@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -114,7 +113,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                             text = "Outstanding: ${money(balance.outstanding.coerceAtLeast(0.0))}  |  " +
                                 "Paid: ${money(balance.paidTotal)} of ${money(balance.totalValue)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                         if (balance.overpaid > 0.0) {
                             Text(
@@ -168,7 +167,7 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                             null
                         },
                     )
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val value = amount.toDoubleOrNull()
                             val supplierHasOrder = supplierId != null &&
@@ -206,8 +205,8 @@ fun SupplierPaymentsScreen(state: BakeryAppState) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandPrimary,
-                            contentColor = White,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text("Save payment", maxLines = 1, softWrap = false)

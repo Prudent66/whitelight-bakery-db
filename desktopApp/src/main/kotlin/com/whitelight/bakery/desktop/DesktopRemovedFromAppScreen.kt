@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,7 +25,7 @@ import androidx.compose.ui.unit.dp
 
 /** Hard gate for accounts removed by the owner. */
 @Composable
-fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
+fun DesktopRemovedFromAppScreen(state: DesktopAppState, onSignOut: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -37,7 +36,7 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             DesktopSurfaceCard(
-                colors = CardDefaults.cardColors(containerColor = DesktopLightBlue, contentColor = DesktopPrimary),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = DesktopPrimary),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             ) {
                 Column(
@@ -66,7 +65,7 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
                     }
                     Spacer(Modifier.height(24.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
+                        DesktopBakeryButton(
                             onClick = {
                                 if (!busy) {
                                     busy = true
@@ -79,7 +78,7 @@ fun DesktopRemovedFromAppScreen(state: DesktopAppState) {
                             },
                             enabled = !busy,
                         ) { Text(if (busy) "Checking..." else "Check again") }
-                        TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                        TextButton(onClick = onSignOut) { Text("Sign out") }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(

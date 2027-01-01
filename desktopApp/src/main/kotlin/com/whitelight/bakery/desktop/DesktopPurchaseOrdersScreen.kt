@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -230,7 +229,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                     DesktopSuccessCard(formSuccess, onDismiss = { formSuccess = null })
                     DesktopErrorCard(formError, onDismiss = { formError = null })
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    DesktopBakeryButton(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             val cost = costText.toDoubleOrNull()
@@ -274,8 +273,8 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DesktopPrimary,
-                            contentColor = DesktopWhite,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text(if (state.isSaving) "Saving..." else "Create order", maxLines = 1, softWrap = false)
@@ -400,25 +399,25 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 Text(
                                     "Total: ${money(balance.orderedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Received: ${money(balance.receivedValue)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Paid: ${money(balance.paid)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     "Outstanding: ${money(balance.outstanding)}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = DesktopAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
                                 )
                             }
@@ -434,7 +433,7 @@ fun DesktopPurchaseOrdersScreen(state: DesktopAppState) {
                                 }
                         }
                         if (order.status == "draft") {
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = {
                                     state.approvePurchaseOrder(order.id) { error ->
                                         actionError = error
@@ -530,7 +529,7 @@ private fun DesktopPurchaseOrderEditForm(
         )
         Spacer(Modifier.height(8.dp))
         DesktopErrorCard(editError, onDismiss = { editError = null })
-        Button(
+        DesktopBakeryButton(
             onClick = {
                 if (editOrderDate.length != 10) {
                     editError = "Choose a valid order date."
@@ -607,7 +606,7 @@ private fun DesktopPurchaseOrderLineEditForm(
         )
         Spacer(Modifier.height(8.dp))
         DesktopErrorCard(editError, onDismiss = { editError = null })
-        Button(
+        DesktopBakeryButton(
             onClick = {
                 val physicalCount = quantityText.toDoubleOrNull()
                 val physicalPrice = priceText.toDoubleOrNull()

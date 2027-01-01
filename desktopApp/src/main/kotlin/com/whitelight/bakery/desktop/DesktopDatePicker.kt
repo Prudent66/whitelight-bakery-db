@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -183,8 +182,8 @@ private fun DesktopPickerDropdown(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                border = BorderStroke(1.dp, DesktopAccent),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
             ) {
                 Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
             }
@@ -277,9 +276,9 @@ private fun DesktopPickerNavButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.height(44.dp).padding(horizontal = 2.dp),
-        border = BorderStroke(1.dp, if (enabled) DesktopAccent else DesktopLightBlue),
+        border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
@@ -326,9 +325,9 @@ private fun DesktopMonthNavHeader(
 private fun DesktopSelectedDateReadout(calendar: Calendar) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = DesktopHighlight,
+        color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DesktopAccent),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -350,9 +349,9 @@ private fun DesktopSelectedDateReadout(calendar: Calendar) {
 private fun DesktopSelectedMonthReadout(calendar: Calendar) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = DesktopHighlight,
+        color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DesktopAccent),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -385,8 +384,8 @@ fun DesktopDatePickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, DesktopAccent),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -445,7 +444,7 @@ private fun DesktopCalendarDialog(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = DesktopWhite,
-            border = BorderStroke(1.dp, DesktopAccent),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
             tonalElevation = 6.dp,
             shadowElevation = 8.dp,
             modifier = Modifier.widthIn(min = 360.dp, max = 480.dp).heightIn(max = 680.dp),
@@ -534,8 +533,8 @@ private fun DesktopCalendarDialog(
                 ) {
                     OutlinedButton(
                         onClick = { selected = normalizedDesktopDate(null) },
-                        border = BorderStroke(1.dp, DesktopAccent),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("Today", fontWeight = FontWeight.SemiBold)
                     }
@@ -551,12 +550,12 @@ private fun DesktopCalendarDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = DesktopMuted) }
-                    Button(
+                    DesktopBakeryButton(
                         onClick = { onConfirm(formatDesktopDate(selected)) },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DesktopPrimary,
-                            contentColor = DesktopWhite,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text("OK", fontWeight = FontWeight.SemiBold)
@@ -587,14 +586,14 @@ private fun DesktopDayTile(
                 .clip(shape)
                 .background(
                     when {
-                        isSelected -> DesktopPrimary
-                        isToday -> DesktopLightBlue
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        isToday -> MaterialTheme.colorScheme.secondaryContainer
                         else -> Color.Transparent
                     },
                 )
                 .then(
                     if (isToday && !isSelected) {
-                        Modifier.border(1.dp, DesktopAccent, shape)
+                        Modifier.border(1.dp, MaterialTheme.colorScheme.primary, shape)
                     } else {
                         Modifier
                     },
@@ -606,7 +605,7 @@ private fun DesktopDayTile(
                 text = day.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = when {
-                    isSelected -> DesktopWhite
+                    isSelected -> MaterialTheme.colorScheme.onPrimary
                     enabled -> DesktopPrimaryDark
                     else -> DesktopMuted.copy(alpha = 0.35f)
                 },
@@ -631,8 +630,8 @@ fun DesktopMonthPickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, DesktopAccent),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -658,7 +657,7 @@ fun DesktopMonthPickerField(
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = DesktopWhite,
-                border = BorderStroke(1.dp, DesktopAccent),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
                 modifier = Modifier.widthIn(min = 360.dp, max = 480.dp),
@@ -708,8 +707,8 @@ fun DesktopMonthPickerField(
                             month = today.get(Calendar.MONTH)
                             year = today.get(Calendar.YEAR).coerceDesktopPickerYear()
                         },
-                        border = BorderStroke(1.dp, DesktopAccent),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("This month", fontWeight = FontWeight.SemiBold)
                     }
@@ -720,15 +719,15 @@ fun DesktopMonthPickerField(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = { showPicker = false }) { Text("Cancel", color = DesktopMuted) }
-                        Button(
+                        DesktopBakeryButton(
                             onClick = {
                                 onValueChange(formatDesktopMonth(year, month))
                                 showPicker = false
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = DesktopPrimary,
-                                contentColor = DesktopWhite,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
                             Text("OK", fontWeight = FontWeight.SemiBold)

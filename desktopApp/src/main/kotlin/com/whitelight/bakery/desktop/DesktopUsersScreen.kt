@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -203,7 +202,7 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                 Text(message, style = MaterialTheme.typography.bodySmall, color = DesktopSuccess)
             }
             Spacer(Modifier.height(10.dp))
-            Button(
+            DesktopBakeryButton(
                 onClick = {
                     when {
                         fullName.isBlank() || email.isBlank() || password.isBlank() -> {
@@ -383,14 +382,14 @@ private fun DesktopUserRow(
             Spacer(Modifier.height(8.dp))
             when {
                 profile.isRemoved -> {
-                    Button(onClick = { saveAccess() }) { Text("Restore / re-approve") }
+                    DesktopBakeryButton(onClick = { saveAccess() }) { Text("Restore / re-approve") }
                 }
                 !profile.isApproved -> {
-                    Button(onClick = { saveAccess() }) { Text("Approve & assign") }
+                    DesktopBakeryButton(onClick = { saveAccess() }) { Text("Approve & assign") }
                 }
                 else -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { saveAccess() }) { Text("Update role / factory") }
+                        DesktopBakeryButton(onClick = { saveAccess() }) { Text("Update role / factory") }
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = {
                             state.setUserAccountActive(profile.id, !profile.isActive) { message ->
@@ -422,7 +421,7 @@ private fun DesktopUserRow(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(onClick = {
+                DesktopBakeryButton(onClick = {
                     if (password.length < 6) {
                         error = "Choose a password with at least 6 characters."
                     } else {
@@ -461,7 +460,7 @@ private fun DesktopUserRow(
                         error = null
                         notice = "Selected ${desktopModuleLabel(selected)}. Choose Block or Allow."
                     }
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         state.setModuleRestriction(
                             profile.id, restrictionModule, true, "Restricted by owner",
                         ) { message ->
@@ -473,7 +472,7 @@ private fun DesktopUserRow(
                             }
                         }
                     }) { Text("Block") }
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         state.setModuleRestriction(
                             profile.id, restrictionModule, false, "Allowed by owner",
                         ) { message ->
@@ -485,7 +484,7 @@ private fun DesktopUserRow(
                             }
                         }
                     }) { Text("Allow") }
-                    Button(onClick = {
+                    DesktopBakeryButton(onClick = {
                         state.removeUserFromApp(profile.id, "Removed by owner") { message ->
                             error = message
                             if (message == null) {

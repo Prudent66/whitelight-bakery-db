@@ -1,16 +1,23 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,12 +27,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Home
@@ -40,8 +49,8 @@ import androidx.compose.material.icons.filled.PrecisionManufacturing
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,13 +65,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.whitelight.bakery.desktop.lamp.LampHeaderControl
+import com.whitelight.bakery.desktop.lamp.lampShade
+
+/** Lamp-tinted translucent glass fill used by every sidebar row and button. */
+private fun sidebarGlassFill(onPanel: Color, accent: Color): Brush {
+    val lightPanel = onPanel.red < 0.5f
+    return Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (lightPanel) 0.44f else 0.16f),
+            accent.copy(alpha = if (lightPanel) 0.10f else 0.08f),
+            Color.White.copy(alpha = if (lightPanel) 0.16f else 0.045f),
+        ),
+    )
+}
+
+/** Active accent glass gradient that only moves away from the chosen ink. */
+private fun sidebarActiveGlassFill(accent: Color, ink: Color): Brush {
+    val away = if (ink.luminance() < 0.5f) Color.White else Color.Black
+    val bottom = lerp(accent, away, 0.10f)
+    return Brush.verticalGradient(listOf(accent, bottom))
+}
+
+/** Crisp 1dp inner hairline tuned for dark and light lamp headers. */
+private fun sidebarGlassHairline(onPanel: Color): Color =
+    desktopHighContrastContent(onPanel).copy(alpha = if (onPanel.red < 0.5f) 0.22f else 0.28f)
 
 private data class DesktopModule(
     val title: String,
@@ -89,7 +131,16 @@ private val DESKTOP_MODULES = listOf(
 
 /** Owner-only host with a collapsible vertical navigation sidebar and a Back/Home top bar. */
 @Composable
-fun DesktopOwnerScreen(state: DesktopAppState) {
+fun DesktopOwnerScreen(
+    state: DesktopAppState,
+    lampStage: Int,
+    onLampStageChanged: (Int) -> Unit,
+    onSignOut: () -> Unit,
+    hideHeaderEmblem: Boolean = false,
+    onHeaderEmblemBoundsChanged: (Rect) -> Unit = {},
+    revealToken: Int = 0,
+    counterToken: Int = 0,
+) {
     var tab by remember { mutableStateOf(0) }
     var collapsed by remember { mutableStateOf(false) }
     var salesInitialTab by remember { mutableStateOf<String?>(null) }
@@ -121,25 +172,31 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
         val selectedModule = visibleModules.getOrNull(tab) ?: visibleModules.firstOrNull()
         val selectedTitle = selectedModule?.title ?: "Overview"
         val expandedSidebarWidth = when {
-            maxWidth < 560.dp -> 200.dp
-            compactWindow -> 220.dp
-            else -> 252.dp
+            maxWidth < 560.dp -> 208.dp
+            compactWindow -> 232.dp
+            else -> 268.dp
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
             DesktopOwnerTopBar(
                 selectedTitle = selectedTitle,
+                lampStage = lampStage,
+                onLampStageChanged = onLampStageChanged,
                 onHome = {
                     salesInitialTab = null
                     purchasingInitialTab = null
                     productionInitialTab = null
                     tab = 0
                 },
+                hideHeaderEmblem = hideHeaderEmblem,
+                onHeaderEmblemBoundsChanged = onHeaderEmblemBoundsChanged,
             )
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 DesktopSidebar(
                     modules = visibleModules,
                     selectedTab = tab,
+                    lampStage = lampStage,
+                    onLampStageChange = onLampStageChanged,
                     collapsed = isCollapsed,
                     expandedWidth = expandedSidebarWidth,
                     onToggle = { collapsed = !collapsed },
@@ -149,12 +206,13 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                         productionInitialTab = null
                         tab = it
                     },
+                    revealToken = revealToken,
                 )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(DesktopBackground),
+                        .background(MaterialTheme.colorScheme.background),
                 ) {
                     // The content inset lives inside each screen's scroll
                     // container, so the right-hand scrollbar sits at the true
@@ -188,6 +246,9 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
                                     val index = visibleModules.indexOfFirst { it.title == module }
                                     if (index >= 0) tab = index
                                 },
+                                onSignOut = onSignOut,
+                                revealToken = revealToken,
+                                counterToken = counterToken,
                             )
                         }
                     }
@@ -200,88 +261,205 @@ fun DesktopOwnerScreen(state: DesktopAppState) {
 @Composable
 private fun DesktopOwnerTopBar(
     selectedTitle: String,
+    lampStage: Int,
+    onLampStageChanged: (Int) -> Unit,
     onHome: () -> Unit,
+    hideHeaderEmblem: Boolean,
+    onHeaderEmblemBoundsChanged: (Rect) -> Unit,
 ) {
-    Surface(color = DesktopWhite, shadowElevation = 2.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 900.dp
-            val veryCompact = maxWidth < 620.dp
+    val palette = lampShade(lampStage)
+    val barSurface = palette.header
+    val onBar = palette.headerText
+    val headerRim = onBar.copy(alpha = 0.22f)
+    val headerSheenPhase = rememberLampSheenPhase("desktop-header-sheen")
+    val headerSheenHighlight = lerp(Color.White, palette.accent, 0.35f)
+    Surface(color = Color.Transparent, shadowElevation = 0.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            barSurface.copy(alpha = 0.96f),
+                            barSurface.copy(alpha = 0.92f),
+                            barSurface.copy(alpha = 0.88f),
+                        ),
+                    ),
+                )
+                .lampGlassSheen(headerSheenPhase, highlight = headerSheenHighlight),
+        ) {
+            // Crisp 1dp top rim for the clean glass header.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 92.dp else 112.dp)
-                    .padding(horizontal = if (compact) 12.dp else 24.dp),
-            ) {
-                // Back navigation sits at the start so the centred brand owns the header.
-                Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                    if (selectedTitle != "Overview") {
-                        if (veryCompact) {
-                            IconButton(onClick = onHome) {
-                                Icon(
+                    .height(1.dp)
+                    .background(headerRim),
+            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 940.dp
+                val veryCompact = maxWidth < 760.dp
+                val showBackLabel = maxWidth >= 1120.dp
+                val showBadge = maxWidth >= 620.dp
+                val sidePadding = if (compact) 12.dp else 24.dp
+                // Reserve the left (back + lamp) and right (role badge) zones
+                // so the centered brand lockup can grow without ever colliding
+                // with either edge, even on standard desktop window sizes.
+                val lampReserved = if (compact) 66.dp else 88.dp
+                val backReserved = if (selectedTitle != "Overview") {
+                    (if (showBackLabel) 208.dp else 56.dp)
+                } else {
+                    0.dp
+                }
+                val leftReserved = backReserved + lampReserved + 12.dp
+                val rightReserved = if (showBadge) 128.dp else 16.dp
+                val brandMaxWidth = (maxWidth - sidePadding * 2 - maxOf(leftReserved, rightReserved) * 2)
+                    .coerceAtLeast(180.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (compact) 112.dp else 134.dp)
+                        .padding(horizontal = sidePadding),
+                ) {
+                    // Top-left stays untouched: back navigation plus the pull-cord
+                    // lamp control, whose beam aims right toward the centered brand.
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (selectedTitle != "Overview") {
+                            if (showBackLabel) {
+                                TextButton(onClick = onHome) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowBack,
+                                        contentDescription = "Back to Overview",
+                                        tint = onBar,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "Back / Home (Overview)",
+                                        color = onBar,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            } else {
+                                LampGlassIconButton(
+                                    onClick = onHome,
                                     imageVector = Icons.Default.ArrowBack,
                                     contentDescription = "Back to Overview",
-                                    tint = DesktopPrimary,
+                                    tint = onBar,
+                                    sheenPhase = headerSheenPhase,
+                                    sheenHighlight = headerSheenHighlight,
                                 )
                             }
-                        } else {
-                            TextButton(onClick = onHome) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowBack,
-                                    contentDescription = "Back to Overview",
-                                    tint = DesktopPrimary,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Back / Home (Overview)",
-                                    color = DesktopPrimary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
+                            Spacer(Modifier.width(if (compact) 6.dp else 12.dp))
+                        }
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChanged,
+                            compact = compact,
+                            showEmblem = false,
+                        )
+                    }
+
+                    // Circular logo + bold all-caps title centered horizontally
+                    // across the whole header bar, sized up cleanly and capped so
+                    // the right-side role badge is never overlapped.
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .widthIn(max = brandMaxWidth),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            val logoSize = when {
+                                veryCompact -> 68.dp
+                                compact -> 82.dp
+                                else -> 108.dp
                             }
+                            Box(
+                                modifier = Modifier
+                                    .size(logoSize)
+                                    .onGloballyPositioned {
+                                        onHeaderEmblemBoundsChanged(it.boundsInRootUnscaled())
+                                    }
+                                    .graphicsLayer {
+                                        alpha = if (hideHeaderEmblem) 0f else 1f
+                                    },
+                            ) {
+                                WhitelightLogo(size = logoSize)
+                            }
+                            val titleGap = if (compact) 8.dp else 12.dp
+                            Spacer(Modifier.width(titleGap))
+                            Text(
+                                "WHITE LIGHT BAKERY",
+                                modifier = Modifier.widthIn(max = (brandMaxWidth - logoSize - titleGap).coerceAtLeast(80.dp)),
+                                style = when {
+                                    veryCompact -> MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 22.sp,
+                                        lineHeight = 26.sp,
+                                    )
+                                    compact -> MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 30.sp,
+                                        lineHeight = 36.sp,
+                                    )
+                                    else -> MaterialTheme.typography.headlineLarge.copy(
+                                        fontSize = 38.sp,
+                                        lineHeight = 44.sp,
+                                    )
+                                },
+                                color = onBar,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!veryCompact) {
+                            Text(
+                                "EST. 2019 · Owner dashboard · $selectedTitle",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = onBar.copy(alpha = 0.78f),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    // Role badge stays pinned to the far right edge.
+                    if (showBadge) {
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
                         }
                     }
                 }
-
-                // Prominent, centred brand block at the top of the app shell.
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WhitelightLogo(size = if (compact) 46.dp else 60.dp)
-                        Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
-                        Text(
-                            "Whitelight Bakery",
-                            style = if (compact) {
-                                MaterialTheme.typography.headlineSmall
-                            } else {
-                                MaterialTheme.typography.headlineMedium
-                            },
-                            color = DesktopPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (!veryCompact) {
-                        Text(
-                            "EST. 2019 · Owner dashboard · $selectedTitle",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = DesktopMuted,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                if (!compact) {
-                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                        DesktopStatusPill("Owner access", DesktopStatusTone.INFO)
-                    }
-                }
             }
+            // 1dp bottom rim + lamp-beam accent line separating header from content.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(headerRim),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                palette.lamp.copy(alpha = 0.80f),
+                                Color.Transparent,
+                            ),
+                        ),
+                    ),
+            )
         }
     }
 }
@@ -291,149 +469,320 @@ private fun DesktopOwnerTopBar(
 private fun DesktopSidebar(
     modules: List<DesktopModule>,
     selectedTab: Int,
+    lampStage: Int,
+    onLampStageChange: (Int) -> Unit,
     collapsed: Boolean,
     expandedWidth: Dp,
     onToggle: () -> Unit,
     onSelect: (Int) -> Unit,
+    revealToken: Int = 0,
 ) {
     val sidebarWidth by animateDpAsState(
         targetValue = if (collapsed) 84.dp else expandedWidth,
         animationSpec = tween(durationMillis = 180),
         label = "desktopSidebarWidth",
     )
-    Box(
+    val palette = lampShade(lampStage)
+    val panelBase = palette.background
+    val panelHeader = palette.header
+    val onPanel = palette.headerText
+    val panelIsLight = onPanel.red < 0.5f
+    val accentFill = palette.accent
+    val onAccentFill = palette.on
+    val selectedRowInk = desktopHighContrastContent(accentFill)
+    val sidebarSheenPhase = rememberLampSheenPhase("desktop-sidebar-sheen")
+    val sidebarSheenHighlight = lerp(Color.White, accentFill, 0.35f)
+    val itemFill = sidebarGlassFill(onPanel, accentFill)
+    val itemHairline = sidebarGlassHairline(onPanel)
+    // High-contrast, fully opaque rail scrollbar: the thumb and track read
+    // clearly against both dark and light lamp shades and sit in their own
+    // right-edge gutter, so they never overlap menu buttons or labels.
+    val sidebarScrollbarStyle = ScrollbarStyle(
+        minimalHeight = 44.dp,
+        thickness = 10.dp,
+        shape = RoundedCornerShape(5.dp),
+        hoverDurationMillis = 150,
+        unhoverColor = lerp(panelHeader, onPanel, 0.78f),
+        hoverColor = onPanel,
+    )
+    val sidebarScrollbarTrack = lerp(panelHeader, onPanel, 0.24f)
+    Row(
         modifier = Modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .background(DesktopHighlight)
-            .padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 14.dp),
+            .clipToBounds()
+            .background(panelBase),
     ) {
-        BakeryScrollableColumn(modifier = Modifier.fillMaxSize()) {
-            if (collapsed) {
-                // The collapsed rail is only 68dp wide inside its padding, so the
-                // toggle and brand mark are stacked instead of competing for width.
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    IconButton(onClick = onToggle) {
-                        Icon(
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // Translucent header gradient matching the Android drawer and
+                // the prototype `aside`, with a 1dp rim.
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            panelHeader.copy(alpha = 0.94f),
+                            panelHeader.copy(alpha = 0.88f),
+                            panelHeader.copy(alpha = 0.82f),
+                        ),
+                    ),
+                )
+                .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight)
+                .border(1.dp, onPanel.copy(alpha = 0.18f)),
+        ) {
+            // Keep the rail's content insets inside the scroll container so the
+            // scrollbar docks at the rail's right edge instead of sitting over
+            // menu buttons and labels. Expanded content keeps its original 14dp
+            // inset, leaving a clear 4dp gutter beside the 10dp scrollbar.
+            BakeryScrollableColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = if (collapsed) 8.dp else 14.dp,
+                        end = if (collapsed) 12.dp else 18.dp,
+                        top = 14.dp,
+                        bottom = 14.dp,
+                    ),
+                scrollbarStyle = sidebarScrollbarStyle,
+                scrollbarTrackColor = sidebarScrollbarTrack,
+            ) {
+                if (collapsed) {
+                    // The collapsed rail shows only the expand toggle; the brand
+                    // mark and lamp live in the expanded header and in the top bar.
+                    val collapsedHeaderShape = RoundedCornerShape(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(itemFill, collapsedHeaderShape)
+                            .border(1.dp, itemHairline, collapsedHeaderShape)
+                            .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.14f)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LampGlassIconButton(
+                            onClick = onToggle,
                             imageVector = Icons.Default.Menu,
                             contentDescription = "Expand navigation",
-                            tint = DesktopPrimary,
+                            tint = onPanel,
+                            sheenPhase = sidebarSheenPhase,
+                            sheenHighlight = sidebarSheenHighlight,
                         )
                     }
-                    WhitelightLogo(size = 40.dp)
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WhitelightLogo(size = 44.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Whitelight Bakery",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = DesktopPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "Owner dashboard",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = DesktopMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    IconButton(onClick = onToggle) {
-                        Icon(
-                            imageVector = Icons.Default.MenuOpen,
-                            contentDescription = "Collapse navigation",
-                            tint = DesktopPrimary,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            modules.forEachIndexed { index, module ->
-                val selected = index == selectedTab
-                val itemContent: @Composable () -> Unit = {
+                } else {
+                    val headerShape = RoundedCornerShape(18.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) DesktopLightBlue else Color.Transparent)
-                            .clickable { onSelect(index) }
-                            .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 11.dp),
+                            .background(itemFill, headerShape)
+                            .border(1.dp, itemHairline, headerShape)
+                            .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.14f)
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Icon(
-                            imageVector = module.icon,
-                            contentDescription = module.title,
-                            tint = if (selected) DesktopPrimary else DesktopMuted,
-                            modifier = Modifier.size(21.dp),
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            WhitelightLogo(size = 68.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "White Light Bakery",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = onPanel,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "Owner dashboard",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = onPanel.copy(alpha = 0.74f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        LampGlassIconButton(
+                            onClick = onToggle,
+                            imageVector = Icons.Default.MenuOpen,
+                            contentDescription = "Collapse navigation",
+                            tint = onPanel,
+                            sheenPhase = sidebarSheenPhase,
+                            sheenHighlight = sidebarSheenHighlight,
                         )
-                        if (!collapsed) {
-                            Spacer(Modifier.width(12.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val lampRowShape = RoundedCornerShape(14.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(itemFill, lampRowShape)
+                            .border(1.dp, itemHairline, lampRowShape)
+                            .lampGlassSheen(sidebarSheenPhase, highlight = sidebarSheenHighlight, alpha = 0.12f)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LampHeaderControl(
+                            stage = lampStage,
+                            onStageChange = onLampStageChange,
+                            compact = false,
+                            showEmblem = false,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                module.title,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (selected) DesktopPrimary else DesktopMuted,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                "LAMP SHADE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = onPanel.copy(alpha = 0.82f),
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false,
+                            )
+                            Text(
+                                "Pull the cord to cycle colors",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onPanel.copy(alpha = 0.72f),
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
-                if (collapsed) {
-                    // A hover label keeps every destination discoverable without
-                    // forcing the full drawer open.
-                    TooltipArea(
-                        tooltip = {
-                            Surface(
-                                color = DesktopPrimary,
-                                contentColor = DesktopWhite,
-                                shape = RoundedCornerShape(8.dp),
-                                shadowElevation = 4.dp,
+                Spacer(Modifier.height(14.dp))
+                modules.forEachIndexed { index, module ->
+                    val selected = index == selectedTab
+                    val itemContent: @Composable () -> Unit = {
+                        val rowContent by animateColorAsState(
+                            targetValue = if (selected) selectedRowInk else onPanel,
+                            animationSpec = tween(durationMillis = 200),
+                            label = "desktop-sidebar-row-content",
+                        )
+                        DesktopBakeryButton(
+                            onClick = { onSelect(index) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(
+                                horizontal = if (collapsed) 0.dp else 12.dp,
+                                vertical = 11.dp,
+                            ),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = rowContent,
+                                disabledContainerColor = Color.Transparent,
+                                disabledContentColor = rowContent.copy(alpha = 0.55f),
+                            ),
+                            containerBrush = if (selected) {
+                                sidebarActiveGlassFill(accentFill, selectedRowInk)
+                            } else {
+                                itemFill
+                            },
+                            lightShadow = Color.Transparent,
+                            darkShadow = Color.Black.copy(alpha = if (panelIsLight) 0.26f else 0.36f),
+                            tightShadow = true,
+                            glassHairline = if (selected) {
+                                selectedRowInk.copy(alpha = 0.32f)
+                            } else {
+                                itemHairline
+                            },
+                            focusRingColor = if (selected) selectedRowInk else accentFill,
+                            rimColor = Color.Transparent,
+                            sheen = true,
+                            sheenPhase = sidebarSheenPhase,
+                            sheenAlpha = 0.22f,
+                            sheenHighlight = if (selected) {
+                                Color.White
+                            } else {
+                                sidebarSheenHighlight
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement =
+                                    if (collapsed) Arrangement.Center else Arrangement.Start,
                             ) {
-                                Text(
-                                    module.title,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                Icon(
+                                    imageVector = module.icon,
+                                    contentDescription = module.title,
+                                    tint = rowContent,
+                                    modifier = Modifier.size(21.dp),
                                 )
+                                if (!collapsed) {
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        module.title,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = rowContent,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Active destination",
+                                            tint = rowContent,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                             }
-                        },
-                        delayMillis = 250,
-                        tooltipPlacement = TooltipPlacement.CursorPoint(
-                            offset = DpOffset(12.dp, 0.dp),
-                        ),
+                        }
+                    }
+                    StaggeredReveal(
+                        index = 5 + index,
+                        trigger = revealToken,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        itemContent()
+                        if (collapsed) {
+                            // A hover label keeps every destination discoverable without
+                            // forcing the full drawer open.
+                            TooltipArea(
+                                tooltip = {
+                                    Surface(
+                                        color = accentFill,
+                                        contentColor = onAccentFill,
+                                        shape = RoundedCornerShape(8.dp),
+                                        shadowElevation = 4.dp,
+                                    ) {
+                                        Text(
+                                            module.title,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                },
+                                delayMillis = 250,
+                                tooltipPlacement = TooltipPlacement.CursorPoint(
+                                    offset = DpOffset(12.dp, 0.dp),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                itemContent()
+                            }
+                        } else {
+                            itemContent()
+                        }
                     }
-                } else {
-                    itemContent()
+                    Spacer(Modifier.height(3.dp))
                 }
-                Spacer(Modifier.height(3.dp))
             }
         }
+        // 1dp lamp-tinted rim along the sidebar's inner edge.
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(onPanel.copy(alpha = 0.30f)),
+        )
     }
 }

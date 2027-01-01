@@ -1,8 +1,14 @@
 package com.whitelight.bakery.desktop
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,12 +46,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,8 +65,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +77,8 @@ import com.whitelight.bakery.shared.DecimalInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.desktop.lamp.rememberReducedMotion
+import kotlinx.coroutines.delay
 
 /** Desktop status tones; mirrors the Android app vocabulary. */
 enum class DesktopStatusTone { NEUTRAL, INFO, POSITIVE, WARNING, DANGER }
@@ -92,13 +101,16 @@ private val DesktopBlueScrollbarStyle = ScrollbarStyle(
     hoverColor = DesktopPrimary.copy(alpha = 0.58f),
 )
 
-/** Standard desktop card: rounded, subtly bordered and softly elevated. */
+/**
+ * Standard desktop card: lamp-reactive vivid container, crisp border, rounded
+ * corners and soft elevation. Explicit call-site [colors] still win.
+ */
 @Composable
 fun DesktopSurfaceCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = DesktopWhite,
-        contentColor = DesktopPrimary,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     content: @Composable ColumnScope.() -> Unit,
@@ -108,7 +120,7 @@ fun DesktopSurfaceCard(
         colors = colors,
         elevation = elevation,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, DesktopBorder),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         content = content,
     )
 }
@@ -170,7 +182,7 @@ private fun DesktopPageHeaderText(
         Text(
             text = eyebrow.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = DesktopAccent,
+            color = MaterialTheme.colorScheme.secondary,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -182,7 +194,7 @@ private fun DesktopPageHeaderText(
             } else {
                 MaterialTheme.typography.headlineLarge
             },
-            color = DesktopPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -191,7 +203,7 @@ private fun DesktopPageHeaderText(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = DesktopMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -204,16 +216,16 @@ private fun DesktopPageHeaderText(
 fun DesktopSectionTitle(text: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(DesktopAccent))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
             Spacer(Modifier.width(8.dp))
             Text(
                 text.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = DesktopPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(DesktopBorder))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
     }
 }
 
@@ -225,30 +237,38 @@ fun DesktopInfoCard(
     subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
     DesktopSurfaceCard(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = DesktopHighlight, contentColor = DesktopPrimary),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = content,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .background(Brush.horizontalGradient(listOf(DesktopPrimary, DesktopAccent))),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(content, MaterialTheme.colorScheme.primary),
+                    ),
+                ),
         )
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = DesktopPrimary)
+            Text(title, style = MaterialTheme.typography.labelLarge, color = content)
             Text(
                 value,
                 style = MaterialTheme.typography.headlineSmall,
-                color = DesktopPrimary,
+                color = content,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = DesktopMuted,
+                    color = content.copy(alpha = 0.78f),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -262,14 +282,17 @@ fun DesktopStatusPill(text: String, tone: DesktopStatusTone = DesktopStatusTone.
         DesktopStatusTone.POSITIVE -> DesktopSuccessContainer to DesktopSuccess
         DesktopStatusTone.WARNING -> DesktopWarningContainer to DesktopWarning
         DesktopStatusTone.DANGER -> DesktopDangerContainer to DesktopDanger
-        DesktopStatusTone.INFO -> DesktopLightBlue to DesktopPrimary
-        DesktopStatusTone.NEUTRAL -> DesktopHighlight to DesktopPrimary
+        DesktopStatusTone.INFO -> MaterialTheme.colorScheme.primary to
+            MaterialTheme.colorScheme.onPrimary
+        DesktopStatusTone.NEUTRAL -> MaterialTheme.colorScheme.secondaryContainer to
+            MaterialTheme.colorScheme.onSecondaryContainer
     }
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        shadowElevation = 0.dp,
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, content.copy(alpha = 0.42f)),
     ) {
         Text(
             text,
@@ -330,9 +353,13 @@ fun DesktopSuccessCard(
 
 @Composable
 fun DesktopEmptyState(text: String) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
     DesktopSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = DesktopHighlight, contentColor = DesktopPrimary),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = content,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -341,7 +368,7 @@ fun DesktopEmptyState(text: String) {
         ) {
             DesktopEmptyStateIllustration()
             Spacer(Modifier.height(12.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = content)
         }
     }
 }
@@ -349,51 +376,109 @@ fun DesktopEmptyState(text: String) {
 /** Tray-and-spark illustration shared by every desktop empty state. */
 @Composable
 private fun DesktopEmptyStateIllustration() {
+    val soft = MaterialTheme.colorScheme.secondaryContainer
+    val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.size(64.dp)) {
         val s = size.minDimension
-        drawCircle(color = DesktopLightBlue, radius = s * 0.48f)
+        drawCircle(color = soft, radius = s * 0.48f)
         drawRoundRect(
-            color = DesktopPrimary,
+            color = accent,
             topLeft = Offset(s * 0.22f, s * 0.34f),
             size = Size(s * 0.56f, s * 0.34f),
             cornerRadius = CornerRadius(s * 0.06f, s * 0.06f),
             style = Stroke(width = s * 0.045f),
         )
         drawLine(
-            color = DesktopGolden,
+            color = accent,
             start = Offset(s * 0.30f, s * 0.26f),
             end = Offset(s * 0.70f, s * 0.26f),
             strokeWidth = s * 0.05f,
         )
         drawCircle(
-            color = DesktopGoldenDark,
+            color = accent,
             radius = s * 0.055f,
             center = Offset(s * 0.50f, s * 0.51f),
         )
     }
 }
 
-/** Horizontally scrollable sub-tabs with single-line labels. */
+/**
+ * Horizontally scrollable neumorphic desktop segmented tabs mirroring Android
+ * [SubTabRow]: recessed palette-tinted track, safe [DesktopBakeryButton]
+ * clicks, dual soft shadows, spring press-sink, and a selected `--bg` segment
+ * with accent dot/rim + bold dark ink.
+ */
 @Composable
 fun DesktopSubTabRow(
     selectedTabIndex: Int,
     tabs: List<String>,
     onSelect: (Int) -> Unit,
 ) {
-    ScrollableTabRow(selectedTabIndex = selectedTabIndex, edgePadding = 12.dp) {
-        tabs.forEachIndexed { index, title ->
-            Tab(
-                selected = selectedTabIndex == index,
-                onClick = { onSelect(index) },
-                text = {
-                    Text(
-                        text = title,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                },
-            )
+    val scheme = MaterialTheme.colorScheme
+    val trackFill = scheme.secondaryContainer.copy(alpha = 0.58f)
+    val trackRim = scheme.onBackground.copy(alpha = 0.14f)
+    val selectedFill = scheme.background
+    val selectedInk = scheme.onBackground
+    val selectedDot = scheme.primary
+    val idleFill = scheme.background.copy(alpha = 0.56f)
+    val idleInk = scheme.onBackground.copy(alpha = 0.80f)
+    val trackShape = RoundedCornerShape(30.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(trackShape)
+            .background(trackFill)
+            .border(1.dp, trackRim, trackShape),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            tabs.forEachIndexed { index, title ->
+                val selected = selectedTabIndex == index
+                DesktopBakeryButton(
+                    onClick = { onSelect(index) },
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) selectedFill else idleFill,
+                        contentColor = if (selected) selectedInk else idleInk,
+                        disabledContainerColor = idleFill.copy(alpha = 0.4f),
+                        disabledContentColor = idleInk.copy(alpha = 0.5f),
+                    ),
+                    lightShadow = Color.White.copy(alpha = if (selected) 0.92f else 0.58f),
+                    darkShadow = Color.Black.copy(alpha = if (selected) 0.32f else 0.18f),
+                    focusRingColor = selectedDot,
+                    rimColor = if (selected) selectedDot.copy(alpha = 0.52f) else selectedInk.copy(alpha = 0.14f),
+                    sheen = false,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        if (selected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(selectedDot),
+                            )
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -405,10 +490,14 @@ fun DesktopLoadingState(message: String = "Loading bakery data...") {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = DesktopAccent,
+                color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.width(12.dp))
-            Text(message, style = MaterialTheme.typography.bodyMedium, color = DesktopPrimary)
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }
@@ -519,6 +608,8 @@ fun BakeryScrollableColumn(
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    scrollbarStyle: ScrollbarStyle = DesktopBlueScrollbarStyle,
+    scrollbarTrackColor: Color = Color.Transparent,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -543,13 +634,24 @@ fun BakeryScrollableColumn(
             content()
             Spacer(Modifier.height(96.dp))
         }
+        // Optional opaque track docked at the extreme right edge so the thumb
+        // reads clearly against a dark rail and never overlaps menu items.
+        if (scrollbarTrackColor.alpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(scrollbarStyle.thickness)
+                    .background(scrollbarTrackColor),
+            )
+        }
         VerticalScrollbar(
             adapter = rememberScrollbarAdapter(scrollState),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .width(10.dp),
-            style = DesktopBlueScrollbarStyle,
+                .width(scrollbarStyle.thickness),
+            style = scrollbarStyle,
         )
     }
 }
@@ -559,8 +661,8 @@ fun BakeryScrollableColumn(
 fun DesktopFormCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = DesktopWhite,
-        contentColor = DesktopPrimary,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     content: @Composable ColumnScope.() -> Unit,
@@ -598,7 +700,9 @@ fun DesktopPickerMenu(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = DesktopPrimary),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary,
+                ),
             ) {
                 Text(labelText, maxLines = 1)
             }
@@ -671,16 +775,94 @@ fun DesktopTwoPane(
                 Box(
                     Modifier
                         .width(240.dp)
-                        .background(DesktopHighlight)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(16.dp),
                 ) { navigation() }
                 Box(Modifier.weight(1f).padding(24.dp)) { content() }
             }
         } else {
             Column {
-                Box(Modifier.fillMaxWidth().background(DesktopHighlight).padding(12.dp)) { navigation() }
+                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)) { navigation() }
                 Box(Modifier.weight(1f).padding(16.dp)) { content() }
             }
         }
     }
+}
+
+private val StaggerEase = CubicBezierEasing(0.65f, 0f, 0.25f, 1f)
+
+/**
+ * `bakery_glass_doors2.html` workspace reveal: opacity 0->1,
+ * translateY 70px->0 and scale .92->1 over 1100ms, delayed 900+n*220ms.
+ * Reduced motion and the inactive token render content directly.
+ */
+@Composable
+fun StaggeredReveal(
+    index: Int,
+    trigger: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val reducedMotion = rememberReducedMotion()
+    if (reducedMotion || trigger <= 0) {
+        Box(modifier = modifier) { content() }
+    } else {
+        StaggeredRevealContent(index = index, trigger = trigger, modifier = modifier, content = content)
+    }
+}
+
+@Composable
+private fun StaggeredRevealContent(
+    index: Int,
+    trigger: Int,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(trigger, index) {
+        progress.snapTo(0f)
+        delay(900L + index.coerceAtLeast(0) * 220L)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1100, easing = StaggerEase),
+        )
+    }
+    Box(modifier = modifier.graphicsLayer {
+        val value = progress.value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        alpha = value
+        translationY = (1f - value) * 70.dp.toPx()
+        val scale = 0.92f + 0.08f * value
+        scaleX = scale
+        scaleY = scale
+    }) {
+        content()
+    }
+}
+
+/** Numeric counter ticking at the reference 140ms cadence after the enter reveal. */
+@Composable
+fun rememberAnimatedCount(target: Int, trigger: Int): Int {
+    val reducedMotion = rememberReducedMotion()
+    return if (reducedMotion || trigger <= 0) {
+        target
+    } else {
+        AnimatedCountValue(target = target, trigger = trigger)
+    }
+}
+
+@Composable
+private fun AnimatedCountValue(target: Int, trigger: Int): Int {
+    var value by remember(target, trigger) { mutableStateOf(0) }
+    LaunchedEffect(target, trigger) {
+        value = 0
+        if (target > 0) {
+            val ticks = minOf(target, 24)
+            for (tick in 1..ticks) {
+                delay(140L)
+                value = if (target <= 24) tick else ((target.toLong() * tick) / ticks).toInt()
+            }
+            value = target
+        }
+    }
+    return value
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -52,7 +51,7 @@ fun DesktopProductionEntryCard(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Button(onClick = { expanded = !expanded }) {
+        DesktopBakeryButton(onClick = { expanded = !expanded }) {
             Text(
                 when {
                     expanded && requireWaste -> "Hide waste entry"
@@ -86,7 +85,7 @@ fun DesktopProductionEntryCard(
                         ) { batchId = it }
                         if (plannedBatch != null) {
                             Spacer(Modifier.height(8.dp))
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = { state.startProductionBatch(plannedBatch.id) { formError = it } },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !state.isSaving,
@@ -122,7 +121,7 @@ fun DesktopProductionEntryCard(
                             )
                             Spacer(Modifier.height(8.dp))
                             DesktopErrorCard(formError, onDismiss = { formError = null })
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = {
                                     val produced = producedText.toDoubleOrNull()
                                     val waste = wasteText.toDoubleOrNull()

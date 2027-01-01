@@ -38,6 +38,7 @@ fun SettingsScreen(
             title = "Signed in as",
             value = state.email ?: "unknown",
             subtitle = "Name: ${state.displayName ?: "not set"}",
+            valueMaxLines = 1,
         )
 
         Spacer(Modifier.height(12.dp))

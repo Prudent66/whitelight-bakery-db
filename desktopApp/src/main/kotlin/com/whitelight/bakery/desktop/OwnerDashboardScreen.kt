@@ -36,6 +36,9 @@ import java.util.Locale
 fun OwnerDashboardScreen(
     state: DesktopAppState,
     onOpenModule: (String, String?) -> Unit = { _, _ -> },
+    onSignOut: () -> Unit,
+    revealToken: Int = 0,
+    counterToken: Int = 0,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selected = state.factories.firstOrNull { it.id == state.selectedFactoryId }
@@ -49,6 +52,13 @@ fun OwnerDashboardScreen(
     val selectedRunIds = selectedRuns.map { it.id }.toSet()
     val activeStaff = state.companyEmployees.count { it.status == "active" }
     val companyNet = state.companyItems.filter { it.payrollRunId in selectedRunIds }.sumOf { it.netPay }
+    val factoriesCount = rememberAnimatedCount(state.factories.size, counterToken)
+    val staffCount = rememberAnimatedCount(state.companyEmployees.size, counterToken)
+    val attendanceCount = rememberAnimatedCount(state.attendance.size, counterToken)
+    val pendingMaterialsCount = rememberAnimatedCount(
+        state.productionMaterialIssues.count { it.status == "pending_approval" },
+        counterToken,
+    )
 
     BakeryLazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
@@ -61,8 +71,6 @@ fun OwnerDashboardScreen(
                         modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        WhitelightLogo(size = 34.dp, showMonogram = false)
-                        Spacer(Modifier.width(10.dp))
                         Text(
                             "Signed in as ${state.email}",
                             modifier = Modifier.weight(1f),
@@ -73,7 +81,7 @@ fun OwnerDashboardScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                        TextButton(onClick = onSignOut) { Text("Sign out") }
                     }
                 },
             )
@@ -134,10 +142,35 @@ fun OwnerDashboardScreen(
             Spacer(Modifier.height(16.dp))
             DesktopSectionTitle("Company-wide summary")
             val summaryCards: List<@Composable () -> Unit> = listOf(
-                { DesktopInfoCard("Factories", "${state.factories.size}", "frozen sites") },
-                { DesktopInfoCard("Staff", "${state.companyEmployees.size}", "$activeStaff active") },
-                { DesktopInfoCard("Latest payroll", money(companyNet), latestPeriod) },
-                { DesktopInfoCard("Attendance", "${state.attendance.size}", state.attendanceDate) },
+                {
+                    StaggeredReveal(index = 0, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard("Factories", "$factoriesCount", "frozen sites")
+                    }
+                },
+                {
+                    StaggeredReveal(index = 1, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard("Staff", "$staffCount", "$activeStaff active")
+                    }
+                },
+                {
+                    StaggeredReveal(index = 2, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard("Latest payroll", money(companyNet), latestPeriod)
+                    }
+                },
+                {
+                    StaggeredReveal(index = 3, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard("Attendance", "$attendanceCount", state.attendanceDate)
+                    }
+                },
+                {
+                    StaggeredReveal(index = 4, trigger = revealToken, modifier = Modifier.fillMaxWidth()) {
+                        DesktopInfoCard(
+                            "Pending raw materials",
+                            "$pendingMaterialsCount",
+                            "store -> production",
+                        )
+                    }
+                },
             )
             DesktopResponsiveCardRow(cards = summaryCards)
             Spacer(Modifier.height(24.dp))
@@ -150,6 +183,7 @@ fun OwnerDashboardScreen(
                 Triple("Receive purchase goods", "Purchasing", "Receipts"),
                 Triple("New transfer", "Transfers", null),
                 Triple("New production batch", "Production", "Batches"),
+                Triple("Raw materials", "Production", "Raw Materials"),
                 Triple("Record output / waste", "Production", "Outputs"),
                 Triple("Create payroll run", "Payroll", null),
                 Triple("Record attendance", "Attendance", null),

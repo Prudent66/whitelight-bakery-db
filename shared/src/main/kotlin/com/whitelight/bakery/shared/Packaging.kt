@@ -153,6 +153,19 @@ fun packagingBaseUnitCost(spec: PackagingSpec, unitPricePerPack: Double): Double
 fun packagingDisplayUnitPrice(item: Item, baseUnitCost: Double): Double =
     baseUnitCost * packagingSpecFor(item).unitsPerPack
 
+/** Clean plural unit label (no container size such as "20L gallon" or "50 bag"). */
+fun packagingUnitLabel(spec: PackagingSpec): String = when (spec.kind) {
+    PackagingKind.FLOUR_SUGAR -> "bags"
+    PackagingKind.SALT -> "bags"
+    PackagingKind.OIL -> "gallons"
+    PackagingKind.CRATE -> "crates"
+    PackagingKind.PIECE -> "pcs"
+    PackagingKind.GENERIC -> {
+        val unit = spec.baseUnit.trim().ifBlank { "unit" }
+        if (unit.equals("unit", ignoreCase = true)) "units" else unit
+    }
+}
+
 /** Human-readable packaging metadata stored in notes / ledger metadata. */
 fun packagingNote(
     spec: PackagingSpec,
@@ -162,8 +175,8 @@ fun packagingNote(
 ): String {
     val total = packagingTotal(count, unitPricePerPack)
     val baseQty = packagingBaseQuantity(spec, count)
-    val prefix = "Packaging: ${formatQuantity(count)} x ${spec.packSizeLabel} " +
-        "@ ${formatMoney(unitPricePerPack)}/pack = ${formatMoney(total)}"
+    val prefix = "Total: ${formatQuantity(count)} ${packagingUnitLabel(spec)} " +
+        "× ${formatMoney(unitPricePerPack)} = ${formatMoney(total)}"
     return if (includeBaseQuantity) {
         "$prefix; stock quantity ${formatQuantity(baseQty)} ${spec.baseUnit}"
     } else {
@@ -175,6 +188,23 @@ fun packagingNote(
 fun withPackagingNote(userNotes: String?, packaging: String): String =
     listOfNotNull(userNotes?.trim()?.takeIf { it.isNotBlank() }, packaging)
         .joinToString(" | ")
+
+/**
+ * Strips legacy "Packaging: ..." segments from stored notes before display so
+ * old receipts never show container strings such as "20L gallon" or "/pack".
+ */
+fun cleanPackagingNoteText(notes: String?): String? =
+    notes
+        ?.split("|")
+        ?.map { it.trim() }
+        ?.filterNot { it.startsWith("Packaging:") }
+        ?.filter { it.isNotBlank() }
+        ?.joinToString(" | ")
+        ?.takeIf { it.isNotBlank() }
+
+/** Clean "<whole count> <unit>" summary, e.g. "10 gallons" or "10 bags". */
+fun cleanIssueQuantityText(item: Item, baseQuantity: Double): String =
+    "${stockDisplayWholeQuantity(item, baseQuantity)} ${packagingUnitLabel(packagingSpecFor(item))}"
 
 /**
  * Human-readable unit label for an item's live stock balance. Flour and sugar
@@ -270,6 +300,10 @@ fun formatPackSize(value: Double): String = formatQuantity(value)
 
 /** Integer-only count used by production totals and other stock summaries. */
 fun formatWholeQuantity(value: Double): String = round(value).toLong().toString()
+
+/** Whole-number display with thousand separators, e.g. 50,824. */
+fun formatWholeQuantityGrouped(value: Double): String =
+    String.format(java.util.Locale.US, "%,d", round(value).toLong())
 
 fun formatQuantity(value: Double): String {
     val rounded = round(value * 1000.0) / 1000.0

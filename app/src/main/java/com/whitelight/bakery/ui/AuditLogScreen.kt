@@ -51,7 +51,7 @@ fun AuditLogScreen(state: BakeryAppState) {
             Text(
                 "Recent activity (${visibleLogs.size})",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
         }

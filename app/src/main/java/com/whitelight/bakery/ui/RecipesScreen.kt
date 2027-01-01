@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -97,7 +96,7 @@ fun RecipesScreen(state: BakeryAppState) {
         item {
             Column {
         if (state.canManageProduction) {
-            Button(onClick = { showForm = !showForm }) {
+            BakeryButton(onClick = { showForm = !showForm }) {
                 Text(if (showForm) "Hide recipe form" else "New recipe")
             }
         }
@@ -178,7 +177,7 @@ fun RecipesScreen(state: BakeryAppState) {
                     }
                     TextButton(onClick = { drafts.add(IngredientDraft()) }) { Text("+ Add ingredient") }
                     ErrorBanner(formError, onDismiss = { formError = null })
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val quantity = outputQuantity.toDoubleOrNull()
                             val lines = drafts.mapNotNull { draft ->
@@ -413,7 +412,7 @@ private fun RecipeEditForm(
         TextButton(onClick = { drafts.add(IngredientDraft()) }) { Text("+ Add ingredient") }
         Spacer(Modifier.height(8.dp))
         ErrorBanner(formError, onDismiss = { formError = null })
-        Button(
+        BakeryButton(
             onClick = {
                 val quantity = outputQuantity.toDoubleOrNull()
                 val lines = drafts.mapNotNull { draft ->

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +26,7 @@ import com.whitelight.bakery.theme.Warning
 
 /** Shown immediately after sign-in for accounts not yet approved by the owner. */
 @Composable
-fun AwaitingApprovalScreen(state: BakeryAppState) {
+fun AwaitingApprovalScreen(state: BakeryAppState, onSignOut: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -67,7 +66,7 @@ fun AwaitingApprovalScreen(state: BakeryAppState) {
                 }
                 Spacer(Modifier.height(24.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
+                    BakeryButton(
                         onClick = {
                             if (!busy) {
                                 busy = true
@@ -80,7 +79,7 @@ fun AwaitingApprovalScreen(state: BakeryAppState) {
                         },
                         enabled = !busy,
                     ) { Text(if (busy) "Checking..." else "Check again") }
-                    TextButton(onClick = { state.signOut {} }) { Text("Sign out") }
+                    TextButton(onClick = onSignOut) { Text("Sign out") }
                 }
             }
         }

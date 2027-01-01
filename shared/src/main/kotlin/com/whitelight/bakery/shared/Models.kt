@@ -879,6 +879,20 @@ fun canManageProduction(role: BakeryRole?): Boolean =
         role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
 
+/**
+ * Who may send store raw materials to production as a pending issue.
+ * The owner may dispatch for any factory; a store keeper is strictly scoped
+ * to the factory assigned on their profile (enforced again by the RPC).
+ */
+fun canIssueProductionMaterials(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.STORE_KEEPER
+
+/** Who may accept (approve) or reject a store -> production raw material issue. */
+fun canApproveProductionMaterials(role: BakeryRole?): Boolean =
+    role == BakeryRole.OWNER ||
+        role == BakeryRole.PRODUCTION_SUPERVISOR
+
 /** Audit trail inspection is owner-only in the UI (SQL still scopes factory reads). */
 fun canViewAuditTrail(role: BakeryRole?): Boolean = role == BakeryRole.OWNER
 

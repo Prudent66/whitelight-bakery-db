@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,10 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.cleanIssueQuantityText
+import com.whitelight.bakery.shared.cleanPackagingNoteText
 import com.whitelight.bakery.shared.formatWholeQuantity
 import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingSpecFor
+import com.whitelight.bakery.shared.packagingUnitLabel
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockDisplayWholeQuantity
 import com.whitelight.bakery.shared.stockUnitLabel
@@ -48,6 +51,11 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
     var formError by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var rejectReasons by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    // Pull the latest pending queue whenever the tab opens or the factory changes.
+    LaunchedEffect(state.selectedFactoryId) {
+        state.refreshProductionMaterials()
+    }
 
     val rawItems = state.items.filter { it.kind == "raw_material" }
     val selectedItem = rawItems.firstOrNull { it.id == itemId }
@@ -85,7 +93,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
 
     fun issueQuantityText(itemId: String, baseQty: Double, unit: String): String {
         val item = itemFor(itemId)
-        return item?.let { stockBalanceText(it, baseQty) }
+        return item?.let { cleanIssueQuantityText(it, baseQty) }
             ?: "${formatWholeQuantity(baseQty)} $unit"
     }
 
@@ -181,6 +189,12 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = DesktopMuted,
                             )
+                        } else if (!state.canIssueProductionMaterialsFor(factoryId)) {
+                            Text(
+                                "Store keepers can only send raw materials for their assigned factory.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         } else {
                             DesktopPickerMenu(
                                 label = "Raw material",
@@ -214,10 +228,11 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (selectedItem != null) {
+                                val issueUnitLabel = selectedSpec?.let { packagingUnitLabel(it) }
+                                    ?: stockUnitLabel(selectedItem)
                                 Text(
                                     text = "Store available: ${stockBalanceText(selectedItem, storeBase)}. " +
-                                        "Issuing: ${formatWholeQuantity(baseQuantity)} " +
-                                        "${stockUnitLabel(selectedItem)}.",
+                                        "Issuing: $wholeCount $issueUnitLabel.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = DesktopMuted,
                                     modifier = Modifier.padding(top = 4.dp),
@@ -239,12 +254,14 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                             )
                             Spacer(Modifier.height(8.dp))
                             DesktopErrorCard(formError, onDismiss = { formError = null })
-                            Button(
+                            DesktopBakeryButton(
                                 onClick = {
                                     val target = selectedItem
                                     val wh = effectiveWarehouseId
                                     if (target == null || wh == null) {
                                         formError = "Choose a raw material and a store warehouse."
+                                    } else if (!state.canIssueProductionMaterialsFor(factoryId)) {
+                                        formError = "Store keepers can only send raw materials for their assigned factory."
                                     } else if (wholeCount <= 0L) {
                                         formError = "Enter a whole positive quantity."
                                     } else if (baseQuantity > storeBase) {
@@ -351,7 +368,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                 color = DesktopPrimary,
                             )
                         }
-                        issue.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                        cleanPackagingNoteText(issue.notes)?.let { note ->
                             Text(
                                 text = "Note: $note",
                                 style = MaterialTheme.typography.bodySmall,
@@ -371,7 +388,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
+                                DesktopBakeryButton(
                                     onClick = {
                                         state.approveProductionMaterialIssue(issue.issueId) { error ->
                                             actionError = error

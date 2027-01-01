@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -192,7 +191,7 @@ private fun PickerDropdown(
                     onClick = { expanded = true },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     border = BorderStroke(1.dp, BrandPrimary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                 ) {
                     Text(text, maxLines = 1, fontWeight = FontWeight.SemiBold)
                 }
@@ -286,9 +285,9 @@ private fun PickerNavButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.height(44.dp).padding(horizontal = 2.dp),
-        border = BorderStroke(1.dp, if (enabled) BrandPrimary else LightBlue),
+        border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
@@ -335,9 +334,9 @@ private fun MonthNavHeader(
 private fun SelectedDateReadout(calendar: Calendar) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Highlight,
+        color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, BrandPrimary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -359,9 +358,9 @@ private fun SelectedDateReadout(calendar: Calendar) {
 private fun SelectedMonthReadout(calendar: Calendar) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Highlight,
+        color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, BrandPrimary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -394,8 +393,8 @@ fun BakeryDatePickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, BrandPrimary),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -540,7 +539,7 @@ private fun BakeryCalendarDialog(
                     OutlinedButton(
                         onClick = { selected = normalizedPickerDate(null) },
                         border = BorderStroke(1.dp, BrandPrimary),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("Today", fontWeight = FontWeight.SemiBold)
                     }
@@ -557,12 +556,12 @@ private fun BakeryCalendarDialog(
                 ) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = MutedText) }
                     Spacer(Modifier.height(0.dp))
-                    Button(
+                    BakeryButton(
                         onClick = { onConfirm(formatIsoDate(selected)) },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandPrimary,
-                            contentColor = White,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text("OK", fontWeight = FontWeight.SemiBold)
@@ -593,13 +592,13 @@ private fun DayTile(
                 .clip(shape)
                 .background(
                     when {
-                        isSelected -> BrandPrimary
-                        isToday -> LightBlue
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        isToday -> MaterialTheme.colorScheme.secondaryContainer
                         else -> Color.Transparent
                     },
                 )
                 .then(
-                    if (isToday && !isSelected) Modifier.border(1.dp, BrandPrimary, shape) else Modifier,
+                    if (isToday && !isSelected) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier,
                 )
                 .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -608,7 +607,7 @@ private fun DayTile(
                 text = day.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = when {
-                    isSelected -> White
+                    isSelected -> MaterialTheme.colorScheme.onPrimary
                     enabled -> BrandPrimaryDark
                     else -> MutedText.copy(alpha = 0.35f)
                 },
@@ -633,8 +632,8 @@ fun BakeryMonthPickerField(
     OutlinedButton(
         onClick = { showPicker = true },
         modifier = modifier.fillMaxWidth().height(58.dp),
-        border = BorderStroke(1.dp, BrandPrimary),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -711,7 +710,7 @@ fun BakeryMonthPickerField(
                             year = today.get(Calendar.YEAR).coercePickerYear()
                         },
                         border = BorderStroke(1.dp, BrandPrimary),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
                     ) {
                         Text("This month", fontWeight = FontWeight.SemiBold)
                     }
@@ -722,15 +721,15 @@ fun BakeryMonthPickerField(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = { showPicker = false }) { Text("Cancel", color = MutedText) }
-                        Button(
+                        BakeryButton(
                             onClick = {
                                 onValueChange(formatIsoMonth(year, month))
                                 showPicker = false
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandPrimary,
-                                contentColor = White,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
                             Text("OK", fontWeight = FontWeight.SemiBold)

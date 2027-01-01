@@ -67,7 +67,7 @@ fun ReportsOverviewScreen(state: BakeryAppState) {
 private fun FactoryReportCard(state: BakeryAppState, snapshot: FactorySnapshot) {
     SurfaceCard(
         colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = com.whitelight.bakery.theme.Highlight,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = BrandPrimary,
         ),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 1.dp),

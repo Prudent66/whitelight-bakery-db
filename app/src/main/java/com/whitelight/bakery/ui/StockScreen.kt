@@ -20,9 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.formatWholeQuantityGrouped
 import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockDisplayWholeQuantity
 import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.shared.stockUnitLabel
 import com.whitelight.bakery.state.BakeryAppState
@@ -148,11 +150,19 @@ fun StockScreen(
                             text = item?.let { stockBalanceText(it, balance.quantity) } ?: balance.quantity.toString(),
                             style = MaterialTheme.typography.titleMedium,
                         )
+                        val displayQuantity = item
+                            ?.let { stockDisplayWholeQuantity(it, balance.quantity).toDouble() }
+                            ?: balance.quantity
                         val displayUnitCost = item
                             ?.let { packagingDisplayUnitPrice(it, balance.weightedAvgCost) }
                             ?: balance.weightedAvgCost
+                        val totalCost = displayQuantity * displayUnitCost
                         Text(
-                            text = "Unit Cost: ${formatWholeQuantity(displayUnitCost)}",
+                            text = "Unit Cost = ${formatWholeQuantityGrouped(displayUnitCost)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = "Total Cost = ${formatMoney(totalCost)}",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,6 +30,7 @@ import com.whitelight.bakery.shared.packagingBaseUnitCost
 import com.whitelight.bakery.shared.packagingNote
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingTotal
+import com.whitelight.bakery.shared.packagingUnitLabel
 import com.whitelight.bakery.shared.withPackagingNote
 import com.whitelight.bakery.state.BakeryAppState
 import kotlin.math.floor
@@ -89,7 +89,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
     val total = if (count != null) packagingTotal(count, unitPrice) else null
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Button(onClick = { expanded = !expanded }) {
+        BakeryButton(onClick = { expanded = !expanded }) {
             Text(if (expanded) "Hide stock entry" else "Record stock movement")
         }
         if (expanded) {
@@ -185,16 +185,19 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                         onSelect = { kindIndex = it.toIntOrNull() ?: 0 },
                     )
                     if (isRawMaterialIssue) {
+                        val roleAllowed = state.canIssueProductionMaterials
+                        val factoryAllowed =
+                            roleAllowed && state.canIssueProductionMaterialsFor(selectedWarehouse?.factoryId)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = if (state.canIssueProductionMaterials) {
-                                "Store stock is deducted now. A pending raw-material receipt is created for the " +
+                            text = when {
+                                factoryAllowed -> "Store stock is deducted now. A pending raw-material receipt is created for the " +
                                     "Production Supervisor to approve into production."
-                            } else {
-                                "Only the owner or store keeper can issue raw materials to production."
+                                roleAllowed -> "Store keepers can only issue raw materials for their assigned factory."
+                                else -> "Only the owner or store keeper can issue raw materials to production."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (state.canIssueProductionMaterials) {
+                            color = if (factoryAllowed) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             } else {
                                 MaterialTheme.colorScheme.error
@@ -216,11 +219,14 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (total != null && total > 0.0) {
+                        val unitLabel = spec?.let { packagingUnitLabel(it) }
+                            ?: selectedItem?.let { stockUnitLabel(it) }
+                            ?: "units"
                         Text(
-                            text = "Total = ${formatQuantity(count ?: 0.0)} x " +
+                            text = "Total: ${formatQuantity(count ?: 0.0)} $unitLabel × " +
                                 "${formatMoney(unitPrice)} = ${formatMoney(total)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -233,7 +239,7 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                     Spacer(Modifier.height(8.dp))
                     SuccessBanner(formSuccess, onDismiss = { formSuccess = null })
                     ErrorBanner(formError, onDismiss = { formError = null })
-                    Button(
+                    BakeryButton(
                         onClick = {
                             val quantity = quantityText.toDoubleOrNull()
                             val price = unitCostText.toDoubleOrNull() ?: 0.0
@@ -243,6 +249,10 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                                 formError = "Choose a warehouse and item, then enter a positive quantity."
                             } else if (isRawMaterialIssue && !state.canIssueProductionMaterials) {
                                 formError = "Only the owner or store keeper can issue raw materials to production."
+                            } else if (isRawMaterialIssue &&
+                                !state.canIssueProductionMaterialsFor(selectedWarehouse.factoryId)
+                            ) {
+                                formError = "Store keepers can only issue raw materials for their assigned factory."
                             } else if (isRawMaterialIssue && quantity != floor(quantity)) {
                                 formError = "Raw material issues must be a whole number of physical units."
                             } else {
@@ -267,8 +277,9 @@ fun StockMovementEntryCard(state: BakeryAppState) {
                                 ) { error: String? ->
                                     formError = error
                                     if (error == null) {
-                                        val posted = "${formatWholeQuantity(quantity)} x " +
-                                            "${packaging?.packSizeLabel ?: stockUnitLabel(selectedItem)}"
+                                        val posted = "${formatWholeQuantity(quantity)} " +
+                                            (packaging?.let { packagingUnitLabel(it) }
+                                                ?: stockUnitLabel(selectedItem))
                                         formSuccess = if (isRawMaterialIssue) {
                                             "Raw material issue posted: $posted. Store stock was deducted and " +
                                                 "a pending receipt was sent to the Production Supervisor."
