@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.receiptActorLabel
 import com.whitelight.bakery.shared.signedStockQuantityText
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
@@ -96,6 +97,13 @@ fun LedgerScreen(state: BakeryAppState) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (entry.createdByName != null || entry.createdByRole != null) {
+                                    Text(
+                                        text = "By ${receiptActorLabel(entry.createdByName, entry.createdByRole)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                             Column {
                                 Text(

@@ -208,6 +208,8 @@ data class StockLedgerEntry(
     @SerialName("reference_id") val referenceId: String? = null,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("created_by_name") val createdByName: String? = null,
+    @SerialName("created_by_role") val createdByRole: String? = null,
 )
 
 /** Mirrors public.inter_factory_transfers (003). */
@@ -592,12 +594,15 @@ data class ProductionMaterialIssue(
     val notes: String? = null,
     @SerialName("issued_by") val issuedBy: String? = null,
     @SerialName("issued_by_name") val issuedByName: String? = null,
+    @SerialName("issued_by_role") val issuedByRole: String? = null,
     @SerialName("issued_at") val issuedAt: String? = null,
     @SerialName("approved_by") val approvedBy: String? = null,
     @SerialName("approved_by_name") val approvedByName: String? = null,
+    @SerialName("approved_by_role") val approvedByRole: String? = null,
     @SerialName("approved_at") val approvedAt: String? = null,
     @SerialName("rejected_by") val rejectedBy: String? = null,
     @SerialName("rejected_by_name") val rejectedByName: String? = null,
+    @SerialName("rejected_by_role") val rejectedByRole: String? = null,
     @SerialName("rejected_at") val rejectedAt: String? = null,
     @SerialName("rejection_reason") val rejectionReason: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
@@ -642,9 +647,11 @@ data class ProductionToSalesIssue(
     val notes: String? = null,
     @SerialName("issued_by") val issuedBy: String? = null,
     @SerialName("issued_by_name") val issuedByName: String? = null,
+    @SerialName("issued_by_role") val issuedByRole: String? = null,
     @SerialName("issued_at") val issuedAt: String? = null,
     @SerialName("approved_by") val approvedBy: String? = null,
     @SerialName("approved_by_name") val approvedByName: String? = null,
+    @SerialName("approved_by_role") val approvedByRole: String? = null,
     @SerialName("approved_at") val approvedAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -909,6 +916,7 @@ fun canConfirmSalesOrders(role: BakeryRole?): Boolean =
 /** Who may record customer payments. */
 fun canRecordSalesPayments(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.ACCOUNTS_PAYROLL_OFFICER ||
         role == BakeryRole.SALES_DELIVERY_OFFICER
 
@@ -927,31 +935,36 @@ fun canManageProduction(role: BakeryRole?): Boolean =
 
 /**
  * Who may send store raw materials to production as a pending issue.
- * The owner may dispatch for any factory; a store keeper is strictly scoped
- * to the factory assigned on their profile (enforced again by the RPC).
+ * The owner may dispatch for any factory; a store keeper or factory manager
+ * is strictly scoped to the factory assigned on their profile (enforced again
+ * by the RPC).
  */
 fun canIssueProductionMaterials(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.STORE_KEEPER
 
 /** Who may accept (approve) or reject a store -> production raw material issue. */
 fun canApproveProductionMaterials(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
 
 /**
  * Who may send finished production output to the Sales Manager as a pending
- * receipt. The owner may issue for any factory; a production supervisor is
- * strictly scoped to the factory assigned on their profile (enforced again by
- * the RPC).
+ * receipt. The owner may issue for any factory; a production supervisor or
+ * factory manager is strictly scoped to the factory assigned on their profile
+ * (enforced again by the RPC).
  */
 fun canIssueProductionOutputToSales(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.PRODUCTION_SUPERVISOR
 
 /** Who may accept (approve) a production -> sales finished-output receipt. */
 fun canApproveProductionOutputToSales(role: BakeryRole?): Boolean =
     role == BakeryRole.OWNER ||
+        role == BakeryRole.FACTORY_MANAGER ||
         role == BakeryRole.SALES_DELIVERY_OFFICER
 
 /**
@@ -1002,4 +1015,33 @@ fun appModuleForTab(tab: String): String? = when (tab) {
     "Production" -> AppModules.PRODUCTION
     "Reports" -> AppModules.REPORTS
     else -> null
+}
+
+/** Human-readable label for a public.profiles.role value stored on a record. */
+fun roleDisplayLabel(role: String?): String? {
+    val normalized = role?.trim()?.lowercase().orEmpty()
+    if (normalized.isEmpty()) return null
+    return when (normalized) {
+        "owner" -> "Owner"
+        "factory_manager" -> "Factory Manager"
+        "production_supervisor" -> "Production Supervisor"
+        "store_keeper" -> "Store Keeper"
+        "sales_delivery_officer" -> "Sales Manager"
+        "accounts_payroll_officer" -> "Accounts / Payroll Officer"
+        else -> normalized.split('_')
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+    }
+}
+
+/** Display the real actor name and role captured from the database row. */
+fun receiptActorLabel(name: String?, role: String?): String {
+    val cleanName = name?.trim()?.takeIf { it.isNotEmpty() }
+    val cleanRole = roleDisplayLabel(role)
+    return when {
+        cleanName != null && cleanRole != null -> "$cleanName ($cleanRole)"
+        cleanName != null -> cleanName
+        cleanRole != null -> cleanRole
+        else -> "Unknown"
+    }
 }

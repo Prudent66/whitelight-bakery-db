@@ -32,8 +32,11 @@ import com.whitelight.bakery.shared.label
 
 private const val DESKTOP_ALL_FACTORIES_ID = "__all_factories__"
 
-private fun desktopFactoryOptions(factories: List<FactoryInfo>): List<Pair<String, String>> =
-    listOf(DESKTOP_ALL_FACTORIES_ID to "All factories") +
+private fun desktopFactoryOptions(
+    factories: List<FactoryInfo>,
+    allowAllFactories: Boolean,
+): List<Pair<String, String>> =
+    (if (allowAllFactories) listOf(DESKTOP_ALL_FACTORIES_ID to "All factories") else emptyList()) +
         factories.map { it.id to "${it.code} - ${it.name}" }
 
 private fun desktopModuleLabel(module: String): String =
@@ -169,14 +172,23 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                         if (role == BakeryRole.OWNER) {
                             factoryId = null
                             allFactories = false
+                        } else if (role == BakeryRole.FACTORY_MANAGER) {
+                            allFactories = false
                         }
                     }
                     if (role != BakeryRole.OWNER) {
                         Spacer(Modifier.height(8.dp))
                         DesktopPickerMenu(
                             "Factory",
-                            desktopFactoryOptions(factories),
-                            if (allFactories) DESKTOP_ALL_FACTORIES_ID else factoryId,
+                            desktopFactoryOptions(
+                                factories,
+                                allowAllFactories = role != BakeryRole.FACTORY_MANAGER,
+                            ),
+                            if (allFactories && role != BakeryRole.FACTORY_MANAGER) {
+                                DESKTOP_ALL_FACTORIES_ID
+                            } else {
+                                factoryId
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         ) { id ->
                             if (id == DESKTOP_ALL_FACTORIES_ID) {
@@ -188,8 +200,12 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                             }
                         }
                         Text(
-                            if (allFactories) "This staff member will access every factory."
-                            else "Choose one factory or All factories.",
+                            when {
+                                role == BakeryRole.FACTORY_MANAGER ->
+                                    "Choose one factory for the Factory Manager."
+                                allFactories -> "This staff member will access every factory."
+                                else -> "Choose one factory or All factories."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,
                         )
@@ -211,6 +227,9 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                         password.length < 6 -> {
                             error = "Choose a password with at least 6 characters."
                         }
+                        role == BakeryRole.FACTORY_MANAGER && factoryId == null -> {
+                            error = "Choose one factory for the Factory Manager."
+                        }
                         role != BakeryRole.OWNER && !allFactories && factoryId == null -> {
                             error = "Choose a factory or All factories for this role."
                         }
@@ -223,7 +242,14 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                                 email = email.trim(),
                                 password = password,
                                 role = role,
-                                factoryId = if (role == BakeryRole.OWNER || allFactories) null else factoryId,
+                                factoryId = if (
+                                    role == BakeryRole.OWNER ||
+                                    (allFactories && role != BakeryRole.FACTORY_MANAGER)
+                                ) {
+                                    null
+                                } else {
+                                    factoryId
+                                },
                             ) { message ->
                                 busy = false
                                 error = message
@@ -255,7 +281,9 @@ private fun DesktopUserRow(
 ) {
     var role by remember(profile.id) { mutableStateOf(profile.role) }
     var factoryId by remember(profile.id) { mutableStateOf(profile.factoryId) }
-    var allFactories by remember(profile.id) { mutableStateOf(profile.allFactories) }
+    var allFactories by remember(profile.id) {
+        mutableStateOf(profile.allFactories && profile.role != BakeryRole.FACTORY_MANAGER)
+    }
     var fullName by remember(profile.id) { mutableStateOf(profile.fullName.orEmpty()) }
     var restrictionModule by remember(profile.id) { mutableStateOf(AppModules.ALL_MODULES.first()) }
     var error by remember(profile.id) { mutableStateOf<String?>(null) }
@@ -264,7 +292,9 @@ private fun DesktopUserRow(
     var showPasswordReset by remember(profile.id) { mutableStateOf(false) }
 
     fun saveAccess() {
-        if (role != BakeryRole.OWNER && !allFactories && factoryId == null) {
+        if (role == BakeryRole.FACTORY_MANAGER && factoryId == null) {
+            error = "Choose one factory for the Factory Manager."
+        } else if (role != BakeryRole.OWNER && !allFactories && factoryId == null) {
             error = "Choose a factory or All factories for this role."
         } else {
             error = null
@@ -272,7 +302,11 @@ private fun DesktopUserRow(
             state.approveUserAccount(
                 profile.id,
                 role,
-                if (role == BakeryRole.OWNER || allFactories) null else factoryId,
+                if (role == BakeryRole.OWNER || (allFactories && role != BakeryRole.FACTORY_MANAGER)) {
+                    null
+                } else {
+                    factoryId
+                },
                 fullName.takeIf { it.isNotBlank() },
             ) { message ->
                 error = message
@@ -305,7 +339,7 @@ private fun DesktopUserRow(
                 color = DesktopPrimary,
             )
             val currentFactory = when {
-                profile.allFactories -> "All factories"
+                profile.allFactories && profile.role != BakeryRole.FACTORY_MANAGER -> "All factories"
                 profile.factoryCode != null -> profile.factoryCode
                 else -> null
             }
@@ -334,6 +368,8 @@ private fun DesktopUserRow(
                         if (role == BakeryRole.OWNER) {
                             factoryId = null
                             allFactories = false
+                        } else if (role == BakeryRole.FACTORY_MANAGER) {
+                            allFactories = false
                         }
                     }
                     if (!profile.isApproved && !profile.isRemoved) {
@@ -351,8 +387,15 @@ private fun DesktopUserRow(
                     if (role != BakeryRole.OWNER) {
                         DesktopPickerMenu(
                             "Factory",
-                            desktopFactoryOptions(factories),
-                            if (allFactories) DESKTOP_ALL_FACTORIES_ID else factoryId,
+                            desktopFactoryOptions(
+                                factories,
+                                allowAllFactories = role != BakeryRole.FACTORY_MANAGER,
+                            ),
+                            if (allFactories && role != BakeryRole.FACTORY_MANAGER) {
+                                DESKTOP_ALL_FACTORIES_ID
+                            } else {
+                                factoryId
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         ) { id ->
                             if (id == DESKTOP_ALL_FACTORIES_ID) {
@@ -364,8 +407,12 @@ private fun DesktopUserRow(
                             }
                         }
                         Text(
-                            if (allFactories) "This user will access every factory."
-                            else "Choose one factory or All factories.",
+                            when {
+                                role == BakeryRole.FACTORY_MANAGER ->
+                                    "Choose one factory for the Factory Manager."
+                                allFactories -> "This user will access every factory."
+                                else -> "Choose one factory or All factories."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,
                         )
@@ -484,17 +531,18 @@ private fun DesktopUserRow(
                             }
                         }
                     }) { Text("Allow") }
-                    DesktopBakeryButton(onClick = {
-                        state.removeUserFromApp(profile.id, "Removed by owner") { message ->
-                            error = message
-                            if (message == null) {
-                                notice = "User removed. Find them under Removed."
-                            } else {
-                                notice = null
-                            }
-                        }
-                    }) { Text("Remove from app") }
                 }
+                Spacer(Modifier.height(8.dp))
+                DesktopBakeryButton(onClick = {
+                    state.removeUserFromApp(profile.id, "Removed by owner") { message ->
+                        error = message
+                        if (message == null) {
+                            notice = "User removed. Find them under Removed."
+                        } else {
+                            notice = null
+                        }
+                    }
+                }) { Text("Remove from app", maxLines = 1, softWrap = false) }
             }
 
             notice?.let { message ->

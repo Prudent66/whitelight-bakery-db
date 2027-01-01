@@ -27,6 +27,7 @@ import com.whitelight.bakery.shared.ProductionToSalesIssue
 import com.whitelight.bakery.shared.cleanPackagingNoteText
 import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isSellableFinishedProduct
+import com.whitelight.bakery.shared.receiptActorLabel
 
 /**
  * Desktop owner view of the Production Supervisor -> Sales Manager
@@ -88,7 +89,7 @@ fun DesktopProductionToSalesScreen(state: DesktopAppState) {
                             )
                         } else if (!state.canIssueProductionOutputToSalesFor(factoryId)) {
                             Text(
-                                "Production supervisors can only send output for their assigned factory.",
+                                "Production supervisors and factory managers can only send output for their assigned factory.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -146,7 +147,7 @@ fun DesktopProductionToSalesScreen(state: DesktopAppState) {
                                     if (target == null || fid == null) {
                                         formError = "Choose a finished product."
                                     } else if (!state.canIssueProductionOutputToSalesFor(fid)) {
-                                        formError = "Production supervisors can only send output for their assigned factory."
+                                        formError = "Production supervisors and factory managers can only send output for their assigned factory."
                                     } else if (quantity <= 0.0) {
                                         formError = "Enter a positive quantity."
                                     } else {
@@ -281,7 +282,7 @@ internal fun DesktopProductionToSalesReceiptsSection(state: DesktopAppState) {
             color = DesktopPrimary,
         )
         Text(
-            "The production supervisor and Sales Manager see the same receipt number.",
+            "The production supervisor, assigned factory manager and Sales Manager see the same receipt number.",
             style = MaterialTheme.typography.bodyMedium,
             color = DesktopMuted,
         )
@@ -351,7 +352,7 @@ private fun DesktopProductionToSalesReceiptCard(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Sent by ${issue.issuedByName ?: "Production Supervisor"}" +
+                text = "Sent by ${receiptActorLabel(issue.issuedByName, issue.issuedByRole)}" +
                     " on ${issue.issueDate}",
                 style = MaterialTheme.typography.bodySmall,
                 color = DesktopPrimary,
@@ -359,7 +360,7 @@ private fun DesktopProductionToSalesReceiptCard(
             val approvedAt = issue.approvedAt
             if (approvedAt != null) {
                 Text(
-                    text = "Approved by ${issue.approvedByName ?: "Sales Manager"}" +
+                    text = "Approved by ${receiptActorLabel(issue.approvedByName, issue.approvedByRole)}" +
                         " on ${approvedAt.take(10)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = DesktopPrimary,

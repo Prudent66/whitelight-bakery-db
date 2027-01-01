@@ -11,6 +11,8 @@ import com.whitelight.bakery.shared.canApproveProductionOutputToSales as roleCan
 import com.whitelight.bakery.shared.canIssueProductionOutputToSales as roleCanIssueProductionOutputToSales
 import com.whitelight.bakery.shared.isSalesManagerRole
 import com.whitelight.bakery.shared.canUseProduction as roleCanUseProduction
+import com.whitelight.bakery.shared.canManageProduction as roleCanManageProduction
+import com.whitelight.bakery.shared.canRecordSalesPayments as roleCanRecordSalesPayments
 import com.whitelight.bakery.shared.canUseStockTools as roleCanUseStockTools
 import com.whitelight.bakery.shared.canUseTransfers as roleCanUseTransfers
 import com.whitelight.bakery.shared.canUseWorkforceTools as roleCanUseWorkforceTools
@@ -109,7 +111,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
     val canCreateCustomers: Boolean get() = isOwner
     val canCreateSalesOrders: Boolean get() = isOwner
     val canConfirmSalesOrders: Boolean get() = isOwner
-    val canRecordSalesPayments: Boolean get() = isOwner
+    val canRecordSalesPayments: Boolean get() = roleCanRecordSalesPayments(role)
     val canCreatePayrollRun: Boolean get() = isOwner
     val canUseWorkforceTools: Boolean get() = roleCanUseWorkforceTools(role)
     // Owner-only desktop: full stock and production control across every factory.
@@ -117,14 +119,15 @@ class DesktopAppState(private val scope: CoroutineScope) {
     /** Transfers are strictly for the owner and store keeper unless the stock module is explicitly granted. */
     val canUseTransfers: Boolean get() = roleCanUseTransfers(role)
     val canUseProduction: Boolean get() = roleCanUseProduction(role)
-    val canManageProduction: Boolean get() = isOwner
+    val canManageProduction: Boolean get() = roleCanManageProduction(role)
     /**
-     * Owner may dispatch/accept for any factory; a store keeper may dispatch
-     * only for the factory assigned on their profile, and a production
-     * supervisor may accept for their assigned factory. Issuing raw materials
-     * does NOT require the production module flag: the store keeper dispatches
-     * from the Stock module and the server helper can_issue_production_materials()
-     * (migration 028) has no module gate.
+     * Owner may dispatch/accept for any factory; a store keeper or factory
+     * manager may dispatch only for the factory assigned on their profile, and
+     * a production supervisor/factory manager may accept for their assigned
+     * factory. Issuing raw materials does NOT require the production module
+     * flag: the store keeper/factory manager dispatches from the Stock module
+     * and the server helper can_issue_production_materials() has no module gate
+     * for those roles.
      */
     val canIssueProductionMaterials: Boolean
         get() = roleCanIssueProductionMaterials(role)
@@ -136,17 +139,20 @@ class DesktopAppState(private val scope: CoroutineScope) {
         if (!canIssueProductionMaterials) return false
         if (isOwner) return true
         val assignedFactory = repository.session.factoryId ?: return false
+        if (role == BakeryRole.FACTORY_MANAGER) {
+            return factoryId != null && assignedFactory == factoryId
+        }
         return factoryId == null || assignedFactory == factoryId
     }
 
     /**
-     * Production Supervisor (assigned factory) or owner may send finished
-     * production output to the Sales Manager. No module gate: the server helper
-     * can_issue_production_to_sales() is role + factory scoped.
+     * Production Supervisor, assigned Factory Manager, or owner may send
+     * finished production output to the Sales Manager. No module gate: the
+     * server helper can_issue_production_to_sales() is role + factory scoped.
      */
     val canIssueProductionOutputToSales: Boolean
         get() = roleCanIssueProductionOutputToSales(role)
-    /** Sales Manager (`sales_delivery_officer`, assigned factory) or owner may approve. */
+    /** Sales Manager (`sales_delivery_officer`), assigned Factory Manager, or owner may approve. */
     val canApproveProductionOutputToSales: Boolean
         get() = roleCanApproveProductionOutputToSales(role)
     /** True for the roles that take part in the production -> sales handoff. */
@@ -158,6 +164,9 @@ class DesktopAppState(private val scope: CoroutineScope) {
         if (!canIssueProductionOutputToSales) return false
         if (isOwner) return true
         val assignedFactory = repository.session.factoryId ?: return false
+        if (role == BakeryRole.FACTORY_MANAGER) {
+            return factoryId != null && assignedFactory == factoryId
+        }
         return factoryId == null || assignedFactory == factoryId
     }
 
@@ -267,9 +276,13 @@ class DesktopAppState(private val scope: CoroutineScope) {
     var myRecordEditPermissions by mutableStateOf<Map<String, RecordEditPermission>>(emptyMap())
         private set
 
-    /** Owner or an active unexpired temporary grant for this record type. */
+    /** Owner, assigned factory manager, or an active unexpired temporary grant for this record type. */
     fun canEditRecord(recordType: String): Boolean {
         if (isOwner) return true
+        if (role == BakeryRole.FACTORY_MANAGER) {
+            val assignedFactory = repository.session.factoryId ?: return false
+            return selectedFactoryId == null || selectedFactoryId == assignedFactory
+        }
         val permission = myRecordEditPermissions[recordType] ?: return false
         if (!permission.allowed) return false
         val expiresAt = permission.expiresAtMs ?: return true

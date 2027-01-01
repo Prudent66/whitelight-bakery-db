@@ -35,8 +35,11 @@ import com.whitelight.bakery.theme.Success
 
 private const val ALL_FACTORIES_ID = "__all_factories__"
 
-private fun factoryOptions(factories: List<FactoryInfo>): List<Pair<String, String>> =
-    listOf(ALL_FACTORIES_ID to "All factories") +
+private fun factoryOptions(
+    factories: List<FactoryInfo>,
+    allowAllFactories: Boolean,
+): List<Pair<String, String>> =
+    (if (allowAllFactories) listOf(ALL_FACTORIES_ID to "All factories") else emptyList()) +
         factories.map { it.id to "${it.code} - ${it.name}" }
 
 private fun moduleLabel(module: String): String =
@@ -172,6 +175,8 @@ private fun InviteStaffCard(state: BakeryAppState) {
                     if (role == BakeryRole.OWNER) {
                         factoryId = null
                         allFactories = false
+                    } else if (role == BakeryRole.FACTORY_MANAGER) {
+                        allFactories = false
                     }
                 },
             )
@@ -179,8 +184,15 @@ private fun InviteStaffCard(state: BakeryAppState) {
                 Spacer(Modifier.height(8.dp))
                 PickerMenu(
                     label = "Factory",
-                    options = factoryOptions(factories),
-                    selectedId = if (allFactories) ALL_FACTORIES_ID else factoryId,
+                    options = factoryOptions(
+                        factories,
+                        allowAllFactories = role != BakeryRole.FACTORY_MANAGER,
+                    ),
+                    selectedId = if (allFactories && role != BakeryRole.FACTORY_MANAGER) {
+                        ALL_FACTORIES_ID
+                    } else {
+                        factoryId
+                    },
                     onSelect = { id ->
                         if (id == ALL_FACTORIES_ID) {
                             allFactories = true
@@ -192,8 +204,11 @@ private fun InviteStaffCard(state: BakeryAppState) {
                     },
                 )
                 Text(
-                    text = if (allFactories) "This staff member will access every factory."
-                    else "Choose one factory or All factories.",
+                    text = when {
+                        role == BakeryRole.FACTORY_MANAGER -> "Choose one factory for the Factory Manager."
+                        allFactories -> "This staff member will access every factory."
+                        else -> "Choose one factory or All factories."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -216,6 +231,9 @@ private fun InviteStaffCard(state: BakeryAppState) {
                         password.length < 6 -> {
                             error = "Choose a password with at least 6 characters."
                         }
+                        role == BakeryRole.FACTORY_MANAGER && factoryId == null -> {
+                            error = "Choose one factory for the Factory Manager."
+                        }
                         role != BakeryRole.OWNER && !allFactories && factoryId == null -> {
                             error = "Choose a factory or All factories for this role."
                         }
@@ -228,7 +246,14 @@ private fun InviteStaffCard(state: BakeryAppState) {
                                 email = email.trim(),
                                 password = password,
                                 role = role,
-                                factoryId = if (role == BakeryRole.OWNER || allFactories) null else factoryId,
+                                factoryId = if (
+                                    role == BakeryRole.OWNER ||
+                                    (allFactories && role != BakeryRole.FACTORY_MANAGER)
+                                ) {
+                                    null
+                                } else {
+                                    factoryId
+                                },
                             ) { message ->
                                 busy = false
                                 error = message
@@ -262,7 +287,9 @@ private fun UserRow(
 ) {
     var role by remember(profile.id) { mutableStateOf(profile.role) }
     var factoryId by remember(profile.id) { mutableStateOf(profile.factoryId) }
-    var allFactories by remember(profile.id) { mutableStateOf(profile.allFactories) }
+    var allFactories by remember(profile.id) {
+        mutableStateOf(profile.allFactories && profile.role != BakeryRole.FACTORY_MANAGER)
+    }
     var fullName by remember(profile.id) { mutableStateOf(profile.fullName.orEmpty()) }
     var restrictionModule by remember(profile.id) { mutableStateOf(AppModules.ALL_MODULES.first()) }
     var error by remember(profile.id) { mutableStateOf<String?>(null) }
@@ -271,7 +298,9 @@ private fun UserRow(
     var showPasswordReset by remember(profile.id) { mutableStateOf(false) }
 
     fun saveAccess() {
-        if (role != BakeryRole.OWNER && !allFactories && factoryId == null) {
+        if (role == BakeryRole.FACTORY_MANAGER && factoryId == null) {
+            error = "Choose one factory for the Factory Manager."
+        } else if (role != BakeryRole.OWNER && !allFactories && factoryId == null) {
             error = "Choose a factory or All factories for this role."
         } else {
             error = null
@@ -279,7 +308,14 @@ private fun UserRow(
             state.approveUserAccount(
                 userId = profile.id,
                 role = role,
-                factoryId = if (role == BakeryRole.OWNER || allFactories) null else factoryId,
+                factoryId = if (
+                    role == BakeryRole.OWNER ||
+                    (allFactories && role != BakeryRole.FACTORY_MANAGER)
+                ) {
+                    null
+                } else {
+                    factoryId
+                },
                 fullName = fullName.takeIf { it.isNotBlank() },
             ) { message ->
                 error = message
@@ -312,7 +348,7 @@ private fun UserRow(
                 style = MaterialTheme.typography.bodySmall,
             )
             val currentFactory = when {
-                profile.allFactories -> "All factories"
+                profile.allFactories && profile.role != BakeryRole.FACTORY_MANAGER -> "All factories"
                 profile.factoryCode != null -> profile.factoryCode
                 else -> null
             }
@@ -338,6 +374,8 @@ private fun UserRow(
                     if (role == BakeryRole.OWNER) {
                         factoryId = null
                         allFactories = false
+                    } else if (role == BakeryRole.FACTORY_MANAGER) {
+                        allFactories = false
                     }
                 },
             )
@@ -345,8 +383,15 @@ private fun UserRow(
                 Spacer(Modifier.height(8.dp))
                 PickerMenu(
                     label = "Factory",
-                    options = factoryOptions(factories),
-                    selectedId = if (allFactories) ALL_FACTORIES_ID else factoryId,
+                    options = factoryOptions(
+                        factories,
+                        allowAllFactories = role != BakeryRole.FACTORY_MANAGER,
+                    ),
+                    selectedId = if (allFactories && role != BakeryRole.FACTORY_MANAGER) {
+                        ALL_FACTORIES_ID
+                    } else {
+                        factoryId
+                    },
                     onSelect = { id ->
                         if (id == ALL_FACTORIES_ID) {
                             allFactories = true
@@ -358,8 +403,11 @@ private fun UserRow(
                     },
                 )
                 Text(
-                    text = if (allFactories) "This user will access every factory."
-                    else "Choose one factory or All factories.",
+                    text = when {
+                        role == BakeryRole.FACTORY_MANAGER -> "Choose one factory for the Factory Manager."
+                        allFactories -> "This user will access every factory."
+                        else -> "Choose one factory or All factories."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {

@@ -31,6 +31,7 @@ import com.whitelight.bakery.shared.itemPickerLabel
 import com.whitelight.bakery.shared.packagingBaseQuantity
 import com.whitelight.bakery.shared.packagingSpecFor
 import com.whitelight.bakery.shared.packagingUnitLabel
+import com.whitelight.bakery.shared.receiptActorLabel
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockDisplayWholeQuantity
 import com.whitelight.bakery.shared.stockUnitLabel
@@ -191,7 +192,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                             )
                         } else if (!state.canIssueProductionMaterialsFor(factoryId)) {
                             Text(
-                                "Store keepers can only send raw materials for their assigned factory.",
+                                "Store keepers and factory managers can only send raw materials for their assigned factory.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -261,7 +262,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                                     if (target == null || wh == null) {
                                         formError = "Choose a raw material and a store warehouse."
                                     } else if (!state.canIssueProductionMaterialsFor(factoryId)) {
-                                        formError = "Store keepers can only send raw materials for their assigned factory."
+                                        formError = "Store keepers and factory managers can only send raw materials for their assigned factory."
                                     } else if (wholeCount <= 0L) {
                                         formError = "Enter a whole positive quantity."
                                     } else if (baseQuantity > storeBase) {
@@ -301,7 +302,7 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                 color = DesktopPrimary,
             )
             Text(
-                "The store keeper and production supervisor see the same receipt number.",
+                "The store keeper, production supervisor and assigned factory manager see the same receipt number.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = DesktopMuted,
             )
@@ -348,21 +349,21 @@ fun DesktopProductionMaterialsScreen(state: DesktopAppState) {
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Issued by ${issue.issuedByName ?: "store keeper"}" +
+                            text = "Issued by ${receiptActorLabel(issue.issuedByName, issue.issuedByRole)}" +
                                 " on ${issue.issueDate}",
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopPrimary,
                         )
                         if (issue.approvedAt != null) {
                             Text(
-                                text = "Approved by ${issue.approvedByName ?: "production supervisor"}",
+                                text = "Approved by ${receiptActorLabel(issue.approvedByName, issue.approvedByRole)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopPrimary,
                             )
                         }
                         if (issue.rejectedAt != null) {
                             Text(
-                                text = "Rejected by ${issue.rejectedByName ?: "production supervisor"}" +
+                                text = "Rejected by ${receiptActorLabel(issue.rejectedByName, issue.rejectedByRole)}" +
                                     (issue.rejectionReason?.let { ": $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopPrimary,

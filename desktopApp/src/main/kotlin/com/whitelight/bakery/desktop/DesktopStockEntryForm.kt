@@ -191,8 +191,8 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                     text = when {
                                         factoryAllowed -> "Store stock is deducted now. A pending raw-material receipt is created for the " +
                                             "Production Supervisor to approve into production."
-                                        roleAllowed -> "Store keepers can only issue raw materials for their assigned factory."
-                                        else -> "Only the owner or store keeper can issue raw materials to production."
+                                        roleAllowed -> "Store keepers and factory managers can only issue raw materials for their assigned factory."
+                                        else -> "Only the owner, store keeper, or assigned factory manager can issue raw materials to production."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (factoryAllowed) DesktopMuted else MaterialTheme.colorScheme.error,
@@ -245,11 +245,11 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                     ) {
                                         formError = "Choose a warehouse and item, then enter a positive quantity."
                                     } else if (isRawMaterialIssue && !state.canIssueProductionMaterials) {
-                                        formError = "Only the owner or store keeper can issue raw materials to production."
+                                        formError = "Only the owner, store keeper, or assigned factory manager can issue raw materials to production."
                                     } else if (isRawMaterialIssue &&
                                         !state.canIssueProductionMaterialsFor(selectedWarehouse.factoryId)
                                     ) {
-                                        formError = "Store keepers can only issue raw materials for their assigned factory."
+                                        formError = "Store keepers and factory managers can only issue raw materials for their assigned factory."
                                     } else if (isRawMaterialIssue && quantity != floor(quantity)) {
                                         formError = "Raw material issues must be a whole number of physical units."
                                     } else {

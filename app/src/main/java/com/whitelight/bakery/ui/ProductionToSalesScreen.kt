@@ -28,14 +28,16 @@ import com.whitelight.bakery.shared.ProductionToSalesIssue
 import com.whitelight.bakery.shared.cleanPackagingNoteText
 import com.whitelight.bakery.shared.formatQuantity
 import com.whitelight.bakery.shared.isSellableFinishedProduct
+import com.whitelight.bakery.shared.receiptActorLabel
 import com.whitelight.bakery.state.BakeryAppState
 
 /**
  * Production Supervisor -> Sales Manager finished-output handoff (029).
  *
- * The production supervisor (assigned factory) or owner sends finished
- * production output as a pending receipt. The Sales Manager (stored role
- * `sales_delivery_officer`, assigned factory) or owner approves it, which
+ * The production supervisor (assigned factory), assigned factory manager, or
+ * owner sends finished production output as a pending receipt. The Sales
+ * Manager (stored role `sales_delivery_officer`, assigned factory), assigned
+ * factory manager, or owner approves it, which
  * credits the Sales Manager's production output balance. Both sides see the
  * same receipt number, destinations, sender/receiver names and dates.
  */
@@ -99,7 +101,7 @@ fun ProductionToSalesScreen(state: BakeryAppState) {
                             )
                         } else if (!state.canIssueProductionOutputToSalesFor(factoryId)) {
                             Text(
-                                "Production supervisors can only send output for their assigned factory.",
+                                "Production supervisors and factory managers can only send output for their assigned factory.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -156,7 +158,7 @@ fun ProductionToSalesScreen(state: BakeryAppState) {
                                     if (target == null || fid == null) {
                                         formError = "Choose a finished product."
                                     } else if (!state.canIssueProductionOutputToSalesFor(fid)) {
-                                        formError = "Production supervisors can only send output for their assigned factory."
+                                        formError = "Production supervisors and factory managers can only send output for their assigned factory."
                                     } else if (quantity <= 0.0) {
                                         formError = "Enter a positive quantity."
                                     } else {
@@ -297,7 +299,7 @@ internal fun ProductionToSalesReceiptsSection(state: BakeryAppState) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "The production supervisor and Sales Manager see the same receipt number.",
+            "The production supervisor, assigned factory manager and Sales Manager see the same receipt number.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -370,14 +372,14 @@ private fun ProductionToSalesReceiptCard(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Sent by ${issue.issuedByName ?: "Production Supervisor"}" +
+                text = "Sent by ${receiptActorLabel(issue.issuedByName, issue.issuedByRole)}" +
                     " on ${issue.issueDate}",
                 style = MaterialTheme.typography.bodySmall,
             )
             val approvedAt = issue.approvedAt
             if (approvedAt != null) {
                 Text(
-                    text = "Approved by ${issue.approvedByName ?: "Sales Manager"}" +
+                    text = "Approved by ${receiptActorLabel(issue.approvedByName, issue.approvedByRole)}" +
                         " on ${approvedAt.take(10)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,

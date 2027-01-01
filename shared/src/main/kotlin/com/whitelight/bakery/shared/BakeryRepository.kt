@@ -383,6 +383,7 @@ class BakeryRepository(
             session.isApproved = profile.isApproved
             session.isRemoved = profile.isRemoved
             session.allFactories = profile.role != BakeryRole.OWNER &&
+            profile.role != BakeryRole.FACTORY_MANAGER &&
             profile.factoryId == null &&
             (profile.isApproved || profile.isRemoved)
         } catch (e: BakeryException) {
@@ -420,6 +421,7 @@ class BakeryRepository(
         session.isApproved = profile.isApproved
         session.isRemoved = profile.isRemoved
         session.allFactories = profile.role != BakeryRole.OWNER &&
+            profile.role != BakeryRole.FACTORY_MANAGER &&
             profile.factoryId == null &&
             (profile.isApproved || profile.isRemoved)
     }
@@ -609,7 +611,7 @@ class BakeryRepository(
 
     suspend fun listStockLedger(factoryId: String?, limit: Int = 50): List<StockLedgerEntry> {
         val filters = buildList {
-            add("select" to "id,factory_id,warehouse_id,item_id,movement_type,quantity_change,unit_cost,balance_after,reference_type,reference_id,notes,created_at")
+            add("select" to "id,factory_id,warehouse_id,item_id,movement_type,quantity_change,unit_cost,balance_after,reference_type,reference_id,notes,created_at,created_by_name,created_by_role")
             add("order" to "created_at.desc")
             add("limit" to limit.toString())
             if (factoryId != null) add("factory_id" to "eq.$factoryId")
@@ -1187,17 +1189,19 @@ class BakeryRepository(
         notes: String? = null,
     ): String {
         // Client-side guard mirroring can_issue_production_materials(): the
-        // owner may dispatch for any factory, a store keeper only for the
-        // factory assigned on their profile, and every other role is blocked.
+        // owner may dispatch for any factory; a store keeper or factory manager
+        // only for the factory assigned on their profile.
         val role = session.role
         if (!canIssueProductionMaterials(role)) {
-            throw BakeryException("Only the owner or store keeper can send raw materials to production.")
+            throw BakeryException(
+                "Only the owner, store keeper, or assigned factory manager can send raw materials to production.",
+            )
         }
-        if (role == BakeryRole.STORE_KEEPER) {
+        if (role == BakeryRole.STORE_KEEPER || role == BakeryRole.FACTORY_MANAGER) {
             val assignedFactory = session.factoryId
             if (assignedFactory == null || assignedFactory != factoryId) {
                 throw BakeryException(
-                    "Store keepers can only send raw materials for their assigned factory.",
+                    "Store keepers and factory managers can only send raw materials for their assigned factory.",
                 )
             }
         }
@@ -1223,11 +1227,11 @@ class BakeryRepository(
         )
     }
 
-    /** Only the production supervisor or owner may accept/reject a store issue. */
+    /** Only the production supervisor, assigned factory manager, or owner may accept/reject a store issue. */
     private fun requireProductionMaterialAcceptance() {
         if (!canApproveProductionMaterials(session.role)) {
             throw BakeryException(
-                "Only the production supervisor or owner can accept raw material issues.",
+                "Only the production supervisor, assigned factory manager, or owner can accept raw material issues.",
             )
         }
     }
@@ -1250,19 +1254,19 @@ class BakeryRepository(
         notes: String? = null,
     ): String {
         // Client-side guard mirroring can_issue_production_to_sales(): the
-        // owner may issue for any factory, a production supervisor only for
-        // the factory assigned on their profile, and every other role is blocked.
+        // owner may issue for any factory; a production supervisor or factory
+        // manager only for the factory assigned on their profile.
         val role = session.role
         if (!canIssueProductionOutputToSales(role)) {
             throw BakeryException(
-                "Only the production supervisor or owner can send production output to sales.",
+                "Only the production supervisor, assigned factory manager, or owner can send production output to sales.",
             )
         }
-        if (role == BakeryRole.PRODUCTION_SUPERVISOR) {
+        if (role == BakeryRole.PRODUCTION_SUPERVISOR || role == BakeryRole.FACTORY_MANAGER) {
             val assignedFactory = session.factoryId
             if (assignedFactory == null || assignedFactory != factoryId) {
                 throw BakeryException(
-                    "Production supervisors can only send output for their assigned factory.",
+                    "Production supervisors and factory managers can only send output for their assigned factory.",
                 )
             }
         }
@@ -1275,7 +1279,7 @@ class BakeryRepository(
     suspend fun approveProductionToSalesIssue(issueId: String): String {
         if (!canApproveProductionOutputToSales(session.role)) {
             throw BakeryException(
-                "Only the sales manager or owner can accept production output receipts.",
+                "Only the sales manager, assigned factory manager, or owner can accept production output receipts.",
             )
         }
         return rpcReturning(
