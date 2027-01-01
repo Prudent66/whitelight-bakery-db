@@ -18,12 +18,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.whitelight.bakery.shared.LedgerPeriodSummary
+import com.whitelight.bakery.shared.formatQuantity
+import com.whitelight.bakery.shared.monthlyLedgerSummaries
 import com.whitelight.bakery.shared.receiptActorLabel
 import com.whitelight.bakery.shared.signedStockQuantityText
 import com.whitelight.bakery.shared.stockBalanceText
 import com.whitelight.bakery.shared.stockItemName
+import com.whitelight.bakery.shared.weeklyLedgerSummaries
 import com.whitelight.bakery.state.BakeryAppState
 import kotlin.math.abs
 
@@ -130,5 +136,94 @@ fun LedgerScreen(state: BakeryAppState) {
                     }
                 }
         }
+        item {
+            Column(modifier = Modifier.padding(top = 8.dp)) {
+                LedgerSummarySection(
+                    title = "Weekly summary",
+                    summaries = weeklyLedgerSummaries(visibleEntries),
+                )
+                Spacer(Modifier.height(12.dp))
+                LedgerSummarySection(
+                    title = "Monthly summary",
+                    summaries = monthlyLedgerSummaries(visibleEntries),
+                )
+            }
+        }
+    }
+}
+
+/** Weekly / Monthly In-Out-Net totals for the currently visible ledger entries. */
+@Composable
+private fun LedgerSummarySection(title: String, summaries: List<LedgerPeriodSummary>) {
+    if (summaries.isEmpty()) return
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        summaries.forEach { summary ->
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "${summary.periodLabel} (${summary.transactionCount} movements)",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Period",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(0.22f),
+                        )
+                        Text(
+                            text = "Qty",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(0.38f),
+                        )
+                        Text(
+                            text = "Amount",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(0.4f),
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                    LedgerSummaryLine(label = "In", qty = summary.totalInQty, amount = summary.totalInAmount)
+                    LedgerSummaryLine(label = "Out", qty = summary.totalOutQty, amount = summary.totalOutAmount)
+                    LedgerSummaryLine(label = "Net", qty = summary.netQty, amount = summary.netAmount)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LedgerSummaryLine(label: String, qty: Double, amount: Double) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(0.22f),
+        )
+        Text(
+            text = formatQuantity(qty),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(0.38f),
+        )
+        Text(
+            text = money(amount),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(0.4f),
+            textAlign = TextAlign.End,
+        )
     }
 }
