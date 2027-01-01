@@ -374,10 +374,11 @@ private fun ProductionToSalesReceiptCard(
                     " on ${issue.issueDate}",
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (issue.approvedAt != null) {
+            val approvedAt = issue.approvedAt
+            if (approvedAt != null) {
                 Text(
                     text = "Approved by ${issue.approvedByName ?: "Sales Manager"}" +
-                        " on ${issue.approvedAt.take(10)}",
+                        " on ${approvedAt.take(10)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                 )
