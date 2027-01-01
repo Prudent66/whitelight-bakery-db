@@ -185,66 +185,70 @@ internal fun LampNavigationDrawer(
                 )
             }
 
-            DrawerRule(color = onBackground)
-
-            val lampRowShape = RoundedCornerShape(14.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(itemFill, lampRowShape)
-                    .border(1.dp, itemHairline, lampRowShape)
-                    .lampGlassSheen(drawerSheenPhase, highlight = drawerSheenHighlight, alpha = 0.12f)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LampHeaderControl(
-                    stage = lampStage,
-                    onStageChange = onStageChange,
-                    compact = false,
-                    showEmblem = false,
-                )
-                Spacer(Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "LAMP SHADE",
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 2.2.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = onBackground.copy(alpha = 0.78f),
-                    )
-                    Text(
-                        text = "Pull the cord to cycle colors",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = onBackground.copy(alpha = 0.68f),
-                    )
-                }
-            }
-
-            DrawerRule(color = onBackground)
-
-            Text(
-                text = "DESTINATIONS",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 2.4.sp,
-                fontWeight = FontWeight.Bold,
-                color = onBackground.copy(alpha = 0.80f),
-                modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 8.dp),
-            )
-
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(scrollState),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                destinations.forEach { title ->
-                    LampDrawerRow(
-                        title = title,
-                        active = title == currentModule,
-                        palette = palette,
-                        sheenPhase = drawerSheenPhase,
-                        onClick = { onSelect(title) },
+                DrawerRule(color = onBackground)
+
+                val lampRowShape = RoundedCornerShape(14.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(itemFill, lampRowShape)
+                        .border(1.dp, itemHairline, lampRowShape)
+                        .lampGlassSheen(drawerSheenPhase, highlight = drawerSheenHighlight, alpha = 0.12f)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LampHeaderControl(
+                        stage = lampStage,
+                        onStageChange = onStageChange,
+                        compact = false,
+                        showEmblem = false,
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "LAMP SHADE",
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 2.2.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = onBackground.copy(alpha = 0.78f),
+                        )
+                        Text(
+                            text = "Pull the cord to cycle colors",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = onBackground.copy(alpha = 0.68f),
+                        )
+                    }
+                }
+
+                DrawerRule(color = onBackground)
+
+                Text(
+                    text = "DESTINATIONS",
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 2.4.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = onBackground.copy(alpha = 0.80f),
+                    modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 8.dp),
+                )
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    destinations.forEach { title ->
+                        LampDrawerRow(
+                            title = title,
+                            active = title == currentModule,
+                            palette = palette,
+                            sheenPhase = drawerSheenPhase,
+                            onClick = { onSelect(title) },
+                        )
+                    }
                 }
             }
 
