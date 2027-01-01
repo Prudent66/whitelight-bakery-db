@@ -4,8 +4,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -42,6 +45,9 @@ fun HttpClientConfig<*>.configureBakerySerialization() {
     install(ContentNegotiation) {
         json(BakeryJson)
     }
+    // Installed without defaults so engine timeouts stay unchanged; individual
+    // calls opt into a longer timeout with `timeout { ... }` (see postStockMovement).
+    install(HttpTimeout)
 }
 
 /**
@@ -56,6 +62,16 @@ private fun isJwt(value: String?): Boolean {
 private const val MAX_TRANSIENT_RETRIES = 3
 private const val INITIAL_BACKOFF_MS = 400L
 private const val TOKEN_REFRESH_MARGIN_MS = 50L * 60L * 1000L
+
+/** Longer per-request timeout for stock postings; the RPC can be slow under load. */
+private const val STOCK_MOVEMENT_TIMEOUT_MS = 60_000L
+
+/** True when the client gave up waiting, so the server may already have committed. */
+private fun Throwable.isTimeoutFailure(): Boolean {
+    if (this is SocketTimeoutException || this is HttpRequestTimeoutException) return true
+    val text = message?.lowercase() ?: return false
+    return text.contains("timed out") || text.contains("timeout") || text.contains("took too long")
+}
 
 private fun isTransientNetworkFailure(e: Throwable): Boolean = when (e) {
     is UnknownHostException, is SocketTimeoutException, is ConnectException -> true
@@ -79,7 +95,8 @@ private suspend fun <T> retryTransientNetwork(block: suspend () -> T): T {
 /** Friendly, URL-free messages for connectivity and validation failures. */
 private fun friendlyNetworkMessage(e: Exception): String = when (e) {
     is UnknownHostException -> "No internet connection. Check your connection and try again."
-    is SocketTimeoutException -> "The server took too long to respond. Please try again."
+    is SocketTimeoutException, is HttpRequestTimeoutException ->
+        "The server took too long to respond. Please try again."
     is ConnectException -> "Cannot connect to the server. Check your connection and try again."
     else -> "Unable to reach the server. Check your connection and try again."
 }
@@ -259,6 +276,7 @@ class BakeryRepository(
         else -> BakeryException(
             if (e is IOException) friendlyNetworkMessage(e)
             else "Something went wrong. Please try again.",
+            isTimeout = e.isTimeoutFailure(),
         )
     }
 
@@ -298,12 +316,19 @@ class BakeryRepository(
     private suspend inline fun <reified R, reified T : Any> rpcReturning(
         function: String,
         body: T,
+        requestTimeoutMillis: Long? = null,
     ): R = try {
         val text = executeWithAuthRefresh {
             client.post("$baseUrl/rest/v1/rpc/$function") {
                 supabaseHeaders()
                 contentType(ContentType.Application.Json)
                 setBody(body)
+                if (requestTimeoutMillis != null) {
+                    timeout {
+                        this.requestTimeoutMillis = requestTimeoutMillis
+                        this.socketTimeoutMillis = requestTimeoutMillis
+                    }
+                }
             }
         }
         BakeryJson.decodeFromString<R>(text)
@@ -649,7 +674,13 @@ class BakeryRepository(
     suspend fun cancelTransfer(transferId: String) =
         rpc("cancel_inter_factory_transfer", TransferIdRequest(transferId))
 
-    /** General stock posting; transfer_out/in are reserved for the transfer RPCs. */
+    /**
+     * General stock posting; transfer_out/in are reserved for the transfer RPCs.
+     *
+     * [clientRequestId] is an idempotency key: the form keeps the same UUID when
+     * retrying after a timeout so a movement that already committed on Supabase is
+     * returned instead of posted (and deducted) a second time.
+     */
     suspend fun postStockMovement(
         factoryId: String,
         warehouseId: String,
@@ -658,9 +689,11 @@ class BakeryRepository(
         quantityChange: Double,
         unitCost: Double = 0.0,
         notes: String? = null,
+        clientRequestId: String? = null,
     ): String = rpcReturning(
         "post_stock_movement",
-        StockMovementRequest(factoryId, warehouseId, itemId, movementType, quantityChange, unitCost, notes),
+        StockMovementRequest(factoryId, warehouseId, itemId, movementType, quantityChange, unitCost, notes, clientRequestId),
+        requestTimeoutMillis = STOCK_MOVEMENT_TIMEOUT_MS,
     )
 
     // -----------------------------------------------------------------------
@@ -1485,6 +1518,7 @@ class BakeryRepository(
         @SerialName("p_quantity_change") val quantityChange: Double,
         @SerialName("p_unit_cost") val unitCost: Double = 0.0,
         @SerialName("p_notes") val notes: String? = null,
+        @SerialName("p_client_request_id") val clientRequestId: String? = null,
     )
 
     @Serializable

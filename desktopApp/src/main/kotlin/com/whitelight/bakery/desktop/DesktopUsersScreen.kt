@@ -1,7 +1,10 @@
 package com.whitelight.bakery.desktop
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +34,9 @@ import com.whitelight.bakery.shared.UserProfileInfo
 import com.whitelight.bakery.shared.label
 
 private const val DESKTOP_ALL_FACTORIES_ID = "__all_factories__"
+
+/** Below this card width, two-column rows stack vertically so labels never squeeze. */
+private val COMPACT_CARD_WIDTH = 560.dp
 
 private fun desktopFactoryOptions(
     factories: List<FactoryInfo>,
@@ -134,8 +140,8 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                 color = DesktopMuted,
             )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
+            val detailsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
+                Column(modifier = columnModifier) {
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
@@ -161,7 +167,9 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
+            }
+            val assignmentColumn: @Composable (Modifier) -> Unit = { columnModifier ->
+                Column(modifier = columnModifier) {
                     DesktopPickerMenu(
                         "Role",
                         ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() },
@@ -209,6 +217,22 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
                             style = MaterialTheme.typography.bodySmall,
                             color = DesktopMuted,
                         )
+                    }
+                }
+            }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth < COMPACT_CARD_WIDTH) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        detailsColumn(Modifier.fillMaxWidth())
+                        assignmentColumn(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        detailsColumn(Modifier.weight(1f))
+                        assignmentColumn(Modifier.weight(1f))
                     }
                 }
             }
@@ -273,6 +297,7 @@ private fun DesktopInviteStaffCard(state: DesktopAppState) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DesktopUserRow(
     state: DesktopAppState,
@@ -356,8 +381,8 @@ private fun DesktopUserRow(
             }
 
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
+            val roleColumn: @Composable (Modifier) -> Unit = { columnModifier ->
+                Column(modifier = columnModifier) {
                     DesktopPickerMenu(
                         "Role",
                         ASSIGNABLE_ROLES.map { it.name.lowercase() to it.label() },
@@ -383,7 +408,9 @@ private fun DesktopUserRow(
                         )
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
+            }
+            val factoryColumn: @Composable (Modifier) -> Unit = { columnModifier ->
+                Column(modifier = columnModifier) {
                     if (role != BakeryRole.OWNER) {
                         DesktopPickerMenu(
                             "Factory",
@@ -425,6 +452,22 @@ private fun DesktopUserRow(
                     }
                 }
             }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth < COMPACT_CARD_WIDTH) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        roleColumn(Modifier.fillMaxWidth())
+                        factoryColumn(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        roleColumn(Modifier.weight(1f))
+                        factoryColumn(Modifier.weight(1f))
+                    }
+                }
+            }
 
             Spacer(Modifier.height(8.dp))
             when {
@@ -435,23 +478,56 @@ private fun DesktopUserRow(
                     DesktopBakeryButton(onClick = { saveAccess() }) { Text("Approve & assign") }
                 }
                 else -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        DesktopBakeryButton(onClick = { saveAccess() }) { Text("Update role / factory") }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = {
-                            state.setUserAccountActive(profile.id, !profile.isActive) { message ->
-                                error = message
-                                if (message == null) {
-                                    notice = if (profile.isActive) {
-                                        "Account deactivated."
-                                    } else {
-                                        "Account activated."
-                                    }
+                    val toggleActive: () -> Unit = {
+                        state.setUserAccountActive(profile.id, !profile.isActive) { message ->
+                            error = message
+                            if (message == null) {
+                                notice = if (profile.isActive) {
+                                    "Account deactivated."
                                 } else {
-                                    notice = null
+                                    "Account activated."
+                                }
+                            } else {
+                                notice = null
+                            }
+                        }
+                    }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        if (maxWidth < COMPACT_CARD_WIDTH) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopBakeryButton(onClick = { saveAccess() }) {
+                                    Text("Update role / factory", maxLines = 1, softWrap = false)
+                                }
+                                TextButton(onClick = toggleActive) {
+                                    Text(
+                                        if (profile.isActive) "Deactivate" else "Activate",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
                             }
-                        }) { Text(if (profile.isActive) "Deactivate" else "Activate") }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                DesktopBakeryButton(onClick = { saveAccess() }) {
+                                    Text("Update role / factory", maxLines = 1, softWrap = false)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = toggleActive) {
+                                    Text(
+                                        if (profile.isActive) "Deactivate" else "Activate",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -496,41 +572,78 @@ private fun DesktopUserRow(
                         color = DesktopPrimary,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val modulePicker: @Composable (Modifier) -> Unit = { pickerModifier ->
                     DesktopPickerMenu(
                         "Module",
                         (listOf(AppModules.ALL) + AppModules.ALL_MODULES)
                             .map { it to desktopModuleLabel(it) },
                         restrictionModule,
+                        modifier = pickerModifier,
                     ) { selected ->
                         restrictionModule = selected
                         error = null
                         notice = "Selected ${desktopModuleLabel(selected)}. Choose Block or Allow."
                     }
-                    DesktopBakeryButton(onClick = {
-                        state.setModuleRestriction(
-                            profile.id, restrictionModule, true, "Restricted by owner",
-                        ) { message ->
-                            error = message
-                            if (message == null) {
-                                notice = "${desktopModuleLabel(restrictionModule)} blocked for this user."
-                            } else {
-                                notice = null
+                }
+                val blockAction: () -> Unit = {
+                    state.setModuleRestriction(
+                        profile.id, restrictionModule, true, "Restricted by owner",
+                    ) { message ->
+                        error = message
+                        if (message == null) {
+                            notice = "${desktopModuleLabel(restrictionModule)} blocked for this user."
+                        } else {
+                            notice = null
+                        }
+                    }
+                }
+                val allowAction: () -> Unit = {
+                    state.setModuleRestriction(
+                        profile.id, restrictionModule, false, "Allowed by owner",
+                    ) { message ->
+                        error = message
+                        if (message == null) {
+                            notice = "${desktopModuleLabel(restrictionModule)} allowed for this user."
+                        } else {
+                            notice = null
+                        }
+                    }
+                }
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    if (maxWidth < COMPACT_CARD_WIDTH) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            modulePicker(Modifier.fillMaxWidth())
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                DesktopBakeryButton(onClick = blockAction) {
+                                    Text("Block", maxLines = 1, softWrap = false)
+                                }
+                                DesktopBakeryButton(onClick = allowAction) {
+                                    Text("Allow", maxLines = 1, softWrap = false)
+                                }
                             }
                         }
-                    }) { Text("Block") }
-                    DesktopBakeryButton(onClick = {
-                        state.setModuleRestriction(
-                            profile.id, restrictionModule, false, "Allowed by owner",
-                        ) { message ->
-                            error = message
-                            if (message == null) {
-                                notice = "${desktopModuleLabel(restrictionModule)} allowed for this user."
-                            } else {
-                                notice = null
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            modulePicker(Modifier.weight(1f))
+                            DesktopBakeryButton(onClick = blockAction) {
+                                Text("Block", maxLines = 1, softWrap = false)
+                            }
+                            DesktopBakeryButton(onClick = allowAction) {
+                                Text("Allow", maxLines = 1, softWrap = false)
                             }
                         }
-                    }) { Text("Allow") }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 DesktopBakeryButton(onClick = {

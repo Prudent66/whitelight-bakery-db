@@ -820,7 +820,15 @@ class AuthSession {
     }
 }
 
-open class BakeryException(message: String) : Exception(message)
+/**
+ * User-facing failure. [isTimeout] is true when the request timed out on the
+ * client; the server may already have committed the change, so callers must
+ * treat such failures as "outcome unknown" rather than a hard failure.
+ */
+open class BakeryException(
+    message: String,
+    val isTimeout: Boolean = false,
+) : Exception(message)
 
 /** A 401 from PostgREST/GoTrue; the repository attempts one token refresh and retry. */
 class BakeryAuthException(message: String) : BakeryException(message)

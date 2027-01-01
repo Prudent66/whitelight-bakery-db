@@ -10,12 +10,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.util.UUID
 import com.whitelight.bakery.shared.PackagingSpec
 import com.whitelight.bakery.shared.finishedGoodPickerLabel
 import com.whitelight.bakery.shared.formatMoney
@@ -69,6 +71,17 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
     var customGallonText by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var formSuccess by remember { mutableStateOf<String?>(null) }
+    // Idempotency key for post_stock_movement: kept across timeout retries so a
+    // movement that already committed on Supabase is not posted twice. Cleared
+    // on success or whenever the user edits the form fields.
+    var pendingRequestId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(
+        warehouseId, itemId, kindIndex, quantityText, unitCostText, notes,
+        bagSizeKg, litresPerGallon, customGallonText,
+    ) {
+        pendingRequestId = null
+    }
 
     val kind = DESKTOP_STOCK_MOVEMENT_KINDS[kindIndex]
     val visibleWarehouses = state.warehouses.filter { warehouse ->
@@ -263,6 +276,8 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                         val finalNotes = packaging
                                             ?.let { withPackagingNote(notes, packagingNote(it, quantity, price)) }
                                             ?: notes.takeIf { it.isNotBlank() }
+                                        val requestId = pendingRequestId
+                                            ?: UUID.randomUUID().toString().also { pendingRequestId = it }
                                         state.postStockMovement(
                                             factoryId = selectedWarehouse.factoryId,
                                             warehouseId = selectedWarehouse.id,
@@ -271,9 +286,11 @@ fun DesktopStockMovementEntryCard(state: DesktopAppState) {
                                             quantityChange = baseQuantity * kind.sign,
                                             unitCost = baseUnitCost,
                                             notes = finalNotes,
+                                            clientRequestId = requestId,
                                         ) { error: String? ->
                                             formError = error
                                             if (error == null) {
+                                                pendingRequestId = null
                                                 val posted = "${formatWholeQuantity(quantity)} " +
                                                     (packaging?.let { packagingUnitLabel(it) }
                                                         ?: stockUnitLabel(selectedItem))

@@ -789,6 +789,7 @@ class DesktopAppState(private val scope: CoroutineScope) {
         quantityChange: Double,
         unitCost: Double,
         notes: String?,
+        clientRequestId: String? = null,
         onComplete: (String?) -> Unit,
     ) {
         if (isSaving) {
@@ -800,11 +801,23 @@ class DesktopAppState(private val scope: CoroutineScope) {
             try {
                 repository.postStockMovement(
                     factoryId, warehouseId, itemId, movementType, quantityChange, unitCost, notes,
+                    clientRequestId,
                 )
                 load()
                 onComplete(null)
             } catch (e: BakeryException) {
-                onComplete(e.message)
+                if (e.isTimeout) {
+                    // The server may have committed the movement after the client gave up.
+                    // Refresh the ledger/balances so the user can check the latest movements;
+                    // retrying with the same client_request_id is idempotent server-side.
+                    scope.launch { runCatching { load() } }
+                    onComplete(
+                        "The server took too long to respond. Latest movements are being refreshed — " +
+                            "check the ledger before retrying. Retrying this form will not duplicate the movement.",
+                    )
+                } else {
+                    onComplete(e.message)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
