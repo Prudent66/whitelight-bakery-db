@@ -20,9 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.whitelight.bakery.shared.formatWholeQuantity
+import com.whitelight.bakery.shared.formatMoney
+import com.whitelight.bakery.shared.formatWholeQuantityGrouped
 import com.whitelight.bakery.shared.packagingDisplayUnitPrice
 import com.whitelight.bakery.shared.stockBalanceText
+import com.whitelight.bakery.shared.stockDisplayWholeQuantity
 import com.whitelight.bakery.shared.stockItemName
 import com.whitelight.bakery.shared.stockUnitLabel
 
@@ -126,17 +128,22 @@ fun DesktopStockScreen(
                                 }
                             }
                             Column {
+                                val item = state.items.firstOrNull { it.id == balance.itemId }
                                 Text(
-                                    state.items.firstOrNull { it.id == balance.itemId }
-                                        ?.let { stockBalanceText(it, balance.quantity) }
+                                    item?.let { stockBalanceText(it, balance.quantity) }
                                         ?: balance.quantity.toString(),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = DesktopPrimary,
                                 )
-                                val displayUnitCost = state.items.firstOrNull { it.id == balance.itemId }
+                                val displayQuantity = item
+                                    ?.let { stockDisplayWholeQuantity(it, balance.quantity).toDouble() }
+                                    ?: balance.quantity
+                                val displayUnitCost = item
                                     ?.let { packagingDisplayUnitPrice(it, balance.weightedAvgCost) }
                                     ?: balance.weightedAvgCost
-                                Text("Unit Cost: ${formatWholeQuantity(displayUnitCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                val totalCost = displayQuantity * displayUnitCost
+                                Text("Unit Cost = ${formatWholeQuantityGrouped(displayUnitCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
+                                Text("Total Cost = ${formatMoney(totalCost)}", style = MaterialTheme.typography.bodySmall, color = DesktopPrimary)
                             }
                         }
                     }

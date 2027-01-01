@@ -301,6 +301,10 @@ fun formatPackSize(value: Double): String = formatQuantity(value)
 /** Integer-only count used by production totals and other stock summaries. */
 fun formatWholeQuantity(value: Double): String = round(value).toLong().toString()
 
+/** Whole-number display with thousand separators, e.g. 50,824. */
+fun formatWholeQuantityGrouped(value: Double): String =
+    String.format(java.util.Locale.US, "%,d", round(value).toLong())
+
 fun formatQuantity(value: Double): String {
     val rounded = round(value * 1000.0) / 1000.0
     return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
